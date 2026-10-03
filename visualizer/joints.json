@@ -1,0 +1,150 @@
+{
+  "version": "1.0.0",
+  "records": [
+    {
+      "id": "butt",
+      "label": "Butt / unmachined edges",
+      "applications": [
+        "wall",
+        "gable",
+        "roof"
+      ],
+      "scope": "coplanar panel side-edge seams only",
+      "nominal_overlap_in": 0,
+      "machining": "No edge profile modeled; fasteners and seam gap require design",
+      "effort": "Overall cost and effort unranked; no automatic cost preference",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 13,
+          "locator": "Butt joint illustration"
+        }
+      ],
+      "structural_approval": false
+    },
+    {
+      "id": "recessed_spline",
+      "label": "Sterling recessed spline",
+      "applications": [
+        "wall",
+        "gable",
+        "roof",
+        "floor"
+      ],
+      "scope": "coplanar panel long side edges only",
+      "nominal_overlap_in": 0,
+      "spline_width_in": 7.75,
+      "preferred_recess_depth_in": 0.75,
+      "edge_hold_in": 4,
+      "machining": "Two edge recesses per seam; plywood spline material separately reported by length, no screw schedule",
+      "effort": "Unranked / manufacturer preferred; do not inherit surface-spline ranking",
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 32,
+          "locator": "Spline detail: 7 3/4 in plywood strip, 3/4 in preferred recess depth, 4 in HOLD from recess shoulder to panel edge, 1/8 in MIN\u20131/4 in MAX TYP strip clearance, 1/4 in MAX panel gap"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 33,
+          "locator": "Preferred spline from standard 4x8 sheet"
+        }
+      ],
+      "structural_approval": false,
+      "recess_width_in": 4,
+      "panel_gap_max_in": 0.25,
+      "spline_edge_clearance_min_in": 0.125,
+      "spline_edge_clearance_max_in": 0.25
+    },
+    {
+      "id": "half_lap",
+      "label": "Sterling half-lap \u00b7 4 in nominal",
+      "applications": [
+        "wall",
+        "gable",
+        "roof",
+        "floor"
+      ],
+      "scope": "coplanar panel long side edges only; no gravity-transfer assumption",
+      "nominal_overlap_in": 4,
+      "machining": "Two half-depth edge profiles per seam; exact depth and assembly tolerances require manufacturer/design review",
+      "effort": "WoodWorks generic floor half-lap comparison: $$ / moderate. Not a Sterling price or wall-installation ranking.",
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 30,
+          "locator": "Half lap details drawing, EQ and 4 in TYP"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 31,
+          "locator": "Lap width reduces coverage"
+        },
+        {
+          "source_id": "woodworks_connections",
+          "pdf_page": 11,
+          "locator": "Table1 row1-4; generic floor connection comparison"
+        }
+      ],
+      "structural_approval": false,
+      "shoulder_clearance_in": 0.25
+    }
+  ],
+  "interpretation": {
+    "butt_and_spline": "Butt edges retain a chosen zero-gap geometric idealization with unresolved fasteners/gap. Recessed splines use a configurable panel gap from 0 to the source maximum of 0.25 inch, default 0.125 inch as an assumption; the centered strip clearance follows from the two 4-inch recesses and 7.75-inch strip. Neither assembly is fabrication approved.",
+    "half_lap": "Each raw half-depth profile is 4 inches wide. The printed horizontal 0.25-inch lip-to-opposing-shoulder clearances give 3.75-inch effective assembled overlap: N raw widths minus (N-1)*3.75 inches = coverage. Shared overlap is assigned once in net installed surface area. Vertical machining tolerances, handedness, hardware and fabrication approval remain unresolved.",
+    "exclusions": [
+      "ridge",
+      "eave",
+      "corners",
+      "bearing supports",
+      "wall-to-gable horizontal joint"
+    ],
+    "unknown_saw_depth": "Manual p33 literally prints depth of x inches; excluded from all numeric rules",
+    "hardware_quantities": null,
+    "relative_cost_currency": null,
+    "triangular_nesting": false,
+    "source_clearance_revision": "Physical profiles use the p30 horizontal 1/4 in lip/shoulder clearances and p32 4 in recesses. Spline panel gap is a configurable chosen value within the source maximum; its strip clearance is derived. Front-flush depth placement and nominal 3/4 in plywood remain geometric assumptions; actual product thickness/grade and fabrication fit are unresolved."
+  },
+  "sources": [
+    {
+      "id": "manual",
+      "path": "sources/20251008_Sterling-Design-Manual_web.pdf",
+      "library_file_id": "libfile_986ada032920819185119d332b1e48b1"
+    },
+    {
+      "id": "woodworks_connections",
+      "path": "sources/woodworks-connections.pdf",
+      "url": "https://www.woodworks.org/wp-content/uploads/wood_solution_paper_Index_Mass_Timber_Connections_05.2024.pdf",
+      "sha256": "2fde22925fc4b37addf68f919050cd426ffb2f726b8d958623c776e8605b5de0",
+      "inspected_pdf_pages": [
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "relative_comparison": {
+    "scope": "WoodWorks Table1 generic floor panel-to-panel in-plane shear, not automatic Sterling product ranking",
+    "single_plywood_surface_spline": {
+      "ordinal_cost": "$",
+      "constructability": "easy",
+      "page": 10,
+      "row": "1-1",
+      "distinct_from_sterling_recessed_spline": true
+    },
+    "half_lap": {
+      "ordinal_cost": "$$",
+      "constructability": "moderate",
+      "page": 11,
+      "row": "1-4"
+    },
+    "diagonal_screw_butt": {
+      "ordinal_cost": "$$",
+      "constructability": "moderate",
+      "page": 11,
+      "row": "1-5"
+    },
+    "currency_amount": null
+  }
+}

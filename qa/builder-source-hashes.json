@@ -1,0 +1,12 @@
+{
+  "data/assumptions.json": "eb12a22fa3e4cb5e6554f71141d12ae09a0b5b56fe09027eb0c8322215fe82df",
+  "data/conditions.json": "7f7210675d581bf2f7d27ff9878da598394bc8552b631916f4d242cf0f32b898",
+  "data/issues.json": "6b6337ac2eb035ca24a4c4d7dff8f7443b0b3d0e66c584ddb6658eac478700f1",
+  "data/openings_modifiers.json": "c40322641fd11a083456b50eb6ee051e3de848e02fe0879b0ea63a0fa3a1fbb4",
+  "data/panels.json": "f3c0f6e0160dea80d639b16e035260a1deadd5d3c5f802bde723a3a20a986ca4",
+  "data/qa_report.json": "7f3176beb23d803cc3fd3e954721dfc68ac0715d0af70804a41f1574a9c1a7a6",
+  "data/reference_values.json": "e975fb5052a9929d184a7713945c7d484bc8fef198fdf9ddc93aaaa5bd65ae87",
+  "data/sources.json": "1e970c5b832cacc46cd8a53f2f828da1acfc3c1904bfa42f3b2f0a32a2e3caff",
+  "data/span_tables.json": "ce5535dede9a76d9c267a2537955afb7a4553d7e464befcf706f54238e5e4d04",
+  "visualizer/joints.json": "93959a6d1b0ca389bebe966de42102337178dc2ed84f6a0687313744bd1b0d5b"
+}

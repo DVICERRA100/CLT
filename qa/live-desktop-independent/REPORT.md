@@ -1,0 +1,38 @@
+# Independent desktop experience review
+
+**Accepted for the delegated desktop experience. No remaining material blocker.** The house remains the main working area, useful issues and fixes appear in the Live row automatically, and the proposed change is identifiable on the model. The user can preview, save and apply it directly without first opening Review.
+
+This judgment is based on independent actual-control journeys and visual inspection at **1440 × 900** and **1920 × 1080**, using fresh isolated Chrome storage. Production implementation and inherited test assertions were not used as proof. The final fresh run followed the explicit production freeze, from **2026-10-03 04:13:25 UTC to 04:14:32 UTC**. No production files were edited. No mobile work was performed.
+
+## What the final experience demonstrates
+
+- **The model dominates.** The inspector starts closed; the fixed Live strip leaves the canvas available. The roofed carriage house and covered second-floor balcony are visible together in the same model, with no startup footprint shrink or wall-wide warning pile. [Current roofed carriage image](screenshots/89-final-carriage-whole-house-1440.png).
+- **Guidance arrives during building.** Adding eligible full transverse room boundaries produces a local CLT suggestion. Switching between the Y 12 ft and Y 6 ft walls changes the actual target; adding a third room finds its own shared boundary. The dashed proposed edge and native Proposed button identify the change, and clicking or pressing Enter on that button selects the existing wall. Short partial rooms stay quiet when there is no measured benefit. [Selected shared boundary](screenshots/72-final-selected-shared-boundary.png), [third room’s target](screenshots/81-final-third-room-live-target.png), [native activation](screenshots/82-final-proposed-activates-exact-wall.png).
+- **The tradeoff is understandable before acceptance.** The final CLT overlay states the longest floor blank changing from **17′ 3¾″ to 11′ 7⅞″**, with **6 additional stock panels and 10 additional cuts**. Room outlines and timber members remain unchanged. Original, Proposed and Overlay work in place. Save preserves the alternative; Use CLT wall changes only the selected boundary; one Undo exports the exact original. [Current CLT overlay](screenshots/91-final-clt-overlay-1920.png), [Original](screenshots/92-final-clt-original-1920.png), [Proposed](screenshots/93-final-clt-proposed-1920.png).
+- **Stock problems are visible without a Review visit.** With Fixed direction selected, the active Floor 1 view still shows “3 panels do not fit available stock,” the width-direction suggestion and its extra cuts. Turn panels applies the direction change directly, preserves architecture and returns exactly in one Undo. Auto direction changes only after a new edit; selecting Auto alone leaves the project unchanged. The earlier initiating room edit and automatic direction adjustment returned together in one Undo. [Current stock-fit action](screenshots/96-final-live-stock-fit-required.png).
+- **Exact and direct editing work together.** Exact… beside tool help opens the form; Enter submits it. Shared-wall context names both rooms, exposes the construction choices and keeps move/resize/split details collapsed until requested. Dragging and fractional exact movement update both room areas. Beam/post, beam/CLT-end and mixed choices preserve the room outlines. A new Bathroom belongs only to Floor 2. A keep-open zone remains independent; column click and native drop inside Open garage reject the placement with one short message at the attempted location and leave the project exact. [Exact shared-wall edit](screenshots/63-final-shared-exact.png), [current garage rejection](screenshots/90-final-garage-column-rejection.png).
+- **The same house can be recovered.** Named alternatives survive refresh; the edited carriage house reloads exactly, and Restore returns the original roof, recess, rooms and zone. A valid stepped footprint changes the same roofed blank model and returns exactly in Undo. Conflicting stepped changes preserve existing work and explain the conflicting zone. [Saved alternatives](screenshots/85-final-proposal-alternatives-refresh.png), [valid stepped model](screenshots/94-final-stepped-roofed-house.png).
+- **Imported work remains editable.** The real v2.7 three-floor fixture retains four assemblies and twenty post identities. Fractional line, beam and individual post edits survive refresh. In the final fresh run the imported support drags from 74.375 to 84 in; its start/end, posts, identities and other assemblies remain unchanged, and Undo restores the exact imported original. [Current retained-support drag](screenshots/95-final-retained-support-drag.png).
+
+## Material friction found and closed
+
+| Observed friction | Final observed behavior |
+| --- | --- |
+| Delayed default card shrank the working house and offered a raw numeric Compare title | Calm arrival, stable model size, fixed Live strip and direct actions |
+| Generic warning markers repeated across walls | Local markers for actual affected parts; broad engineering assumptions stay in requested details |
+| Selected shared wall retained an unrelated global or other-wall proposal | Eligible selected boundary and third edited room drive the exact local target |
+| Partial rooms were offered an opening without a measured panel benefit | Those rooms stay quiet; closed CLT is offered when it provides a measured floor-panel result |
+| Proposed green construction was difficult to distinguish from current walls | Dashed edge and explicit native Proposed label; distinct A/B states |
+| Exact entry required discovering the generic inspector | Contextual Exact… and Enter open the exact tool form |
+| Shared-wall context was missing and advanced controls competed with basic choices | Both room names and length are visible; advanced geometry is collapsed |
+| Snap enabled left an unmatched placement coordinate as an arbitrary pointer fraction | New native and click placement both export **[108, 184] in**: grid-snapped X with the genuine panel-module Y guide. Alt and disabled Snap both retain **[102.0098, 182.5735] in** free placement. Undo/Redo are exact |
+
+Native Column placement during A/B was also independently rechecked after the owner’s parity fix: it exits the temporary comparison, drops into the original physical model, preserves its walls/shell and supports exact Undo/Redo.
+
+## Evidence and scope
+
+Final actual controls, snapshots, screenshot timestamps and exports are recorded in [final-controls-results.json](final-controls-results.json) and [final-controls.mjs](final-controls.mjs). The earlier discovery/calibration is documented in [BASELINE.md](BASELINE.md), [CALIBRATION.md](CALIBRATION.md), the control NDJSON logs and [export-evidence.json](export-evidence.json). The final run had **zero page or console errors**, and **all owned Chrome contexts and browsers were closed**.
+
+QA locator retries are documented in [final-controls-retries.json](final-controls-retries.json). Earlier screens 78–80 are unsuccessful automation attempts after intentionally clearing the eligible selection; they are not acceptance evidence. The final native activation and apply proofs are screens 82, 84 and the fresh final run.
+
+No remaining material issue was observed in the delegated flows. A selected retained support still exposes its source identifier in a small canvas tag; its human-readable type and owner floor are clear in the inspector. Mobile, structural capacity, connection design and pricing are outside this desktop experience review.

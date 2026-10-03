@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Builder canvas verification</title>
+<style>html,body{margin:0;width:100%;height:100%;font-family:system-ui;background:#edf0e9}#stage{position:absolute;inset:0}canvas{width:100%;height:100%;display:block}#status{position:absolute;bottom:8px;left:8px;max-width:90%;padding:8px;background:#fff9;z-index:4;pointer-events:none}</style>
+<div id="stage"><canvas id="canvas"></canvas></div><output id="status">Loading canvas</output>
+<script type="module">
+import {createBuilderProject,applyBuilderCommand,builderSignature} from '/visualizer/builder-model.mjs';
+import {buildBuilderProject} from '/visualizer/builder-build.mjs';
+import {createBuilderCanvas} from '/visualizer/builder-canvas.mjs';
+import {defaults} from '/visualizer/model.mjs';
+import {pushEnclosureWall} from '/visualizer/footprint.mjs';
+const [data,joints]=await Promise.all([fetch('/data/panels.json').then(r=>r.json()),fetch('/visualizer/joints.json').then(r=>r.json())]);
+let project=createBuilderProject({...structuredClone(defaults),storyHeights:[108,108]}),built,selected=null,preview=null,commands=[],errors=[];
+const status=document.querySelector('#status');
+const canvas=await createBuilderCanvas(document.querySelector('canvas'),{onSelect:s=>selected=s,onPreview:p=>{preview=p;status.textContent=p?.message||p?.dimensions?.text||'Ready';},onError:e=>{errors.push(e.message);status.textContent=e.message;},onCommand:command=>{
+ const next=command.type==='moveExterior'?applyBuilderCommand(project,{type:'setShell',shell:pushEnclosureWall(project.shell,command.id,command.offsetIn)}):applyBuilderCommand(project,command);
+ commands.push(command);project=next;render();
+}});
+function render(){built=buildBuilderProject(project,data.records,joints);canvas.setProject(project,built);}
+render();
+window.canvasQA={canvas,get project(){return project},get built(){return built},get selected(){return selected},get preview(){return preview},get commands(){return commands},get errors(){return errors},signature:()=>builderSignature(project),setProject:p=>{project=p;render()},reset:()=>{project=createBuilderProject({...structuredClone(defaults),storyHeights:[108,108]});commands=[];errors=[];render()},command:c=>{project=applyBuilderCommand(project,c);render()}};
+status.textContent='Ready';
+</script>

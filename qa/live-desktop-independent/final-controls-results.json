@@ -1,0 +1,134 @@
+{
+  "startedAt": "2026-10-03T04:13:25.850Z",
+  "completed": true,
+  "passed": true,
+  "viewports": [
+    [
+      1440,
+      900
+    ],
+    [
+      1920,
+      1080
+    ]
+  ],
+  "observations": [
+    {
+      "name": "Native Column exits A/B and snaps unmatched X while retaining real Y panel guide",
+      "evidence": [
+        108,
+        184
+      ],
+      "at": "2026-10-03T04:13:32.281Z"
+    },
+    {
+      "name": "Click and native placement agree exactly; Undo and Redo restore exact projects",
+      "evidence": true,
+      "at": "2026-10-03T04:13:40.898Z"
+    },
+    {
+      "name": "Disabled Snap and held Alt both preserve free pointer placement",
+      "evidence": [
+        102.0098,
+        182.5735
+      ],
+      "at": "2026-10-03T04:13:49.065Z"
+    },
+    {
+      "name": "Final uncluttered A/B shows measured stock/cut tradeoff; Save and direct Use change only selected boundary; Undo exact",
+      "evidence": "wall-12",
+      "at": "2026-10-03T04:13:58.330Z"
+    },
+    {
+      "name": "Final same-model whole carriage house exposes gabled roof and covered second-floor balcony",
+      "evidence": true,
+      "at": "2026-10-03T04:14:03.076Z"
+    },
+    {
+      "name": "Column click and native drop inside Open garage remain rejected with model exact",
+      "evidence": true,
+      "at": "2026-10-03T04:14:05.821Z"
+    },
+    {
+      "name": "Short partial room stays quiet when no measured boundary benefit exists",
+      "evidence": true,
+      "at": "2026-10-03T04:14:08.094Z"
+    },
+    {
+      "name": "Exact per-floor room is independent; reload retains edited model and named Restore returns exact original",
+      "evidence": true,
+      "at": "2026-10-03T04:14:12.803Z"
+    },
+    {
+      "name": "Valid stepped footprint changes same roofed model and Undo restores exact blank house",
+      "evidence": true,
+      "at": "2026-10-03T04:14:17.205Z"
+    },
+    {
+      "name": "Fixed direction keeps exact house while Live offers a visible stock-fit action",
+      "evidence": {
+        "action": "Turn panels",
+        "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview 1\nQuantities\nSave & files\nEditing\nFloor 1\nFloor 2\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nLive\nPanel layout\nAuto direction\nFixed direction\n3 panels do not fit available stock\nSpan the width: 3 panels now fit stock.\n3 panels now fit stock · +5 cuts\nMembers unchanged\nRoom outlines unchanged\nA/B\nTurn panels\nSave\nDetails\nLater\n×\n\nSelect and drag a wall · endpoint handles stretch · right drag pans\n\nInspector\nStructure unverified\nDownloaded sterling-house.json"
+      },
+      "at": "2026-10-03T04:14:20.046Z"
+    },
+    {
+      "name": "Direct live Turn panels changes only direction; one Undo restores exact fixed original",
+      "evidence": true,
+      "at": "2026-10-03T04:14:23.953Z"
+    },
+    {
+      "name": "Imported assembly drags directly; stable exact member identities and other assemblies remain; Undo exact",
+      "evidence": [
+        74.375,
+        84
+      ],
+      "at": "2026-10-03T04:14:32.985Z"
+    }
+  ],
+  "jsErrors": [],
+  "screenshots": [
+    {
+      "file": "./qa/live-desktop-independent/screenshots/87-final-snapped-native-column.png",
+      "at": "2026-10-03T04:13:32.178Z"
+    },
+    {
+      "file": "./qa/live-desktop-independent/screenshots/88-final-snapped-click-guide.png",
+      "at": "2026-10-03T04:13:38.822Z"
+    },
+    {
+      "file": "./qa/live-desktop-independent/screenshots/91-final-clt-overlay-1920.png",
+      "at": "2026-10-03T04:13:53.556Z"
+    },
+    {
+      "file": "./qa/live-desktop-independent/screenshots/92-final-clt-original-1920.png",
+      "at": "2026-10-03T04:13:53.786Z"
+    },
+    {
+      "file": "./qa/live-desktop-independent/screenshots/93-final-clt-proposed-1920.png",
+      "at": "2026-10-03T04:13:53.985Z"
+    },
+    {
+      "file": "./qa/live-desktop-independent/screenshots/89-final-carriage-whole-house-1440.png",
+      "at": "2026-10-03T04:14:03.076Z"
+    },
+    {
+      "file": "./qa/live-desktop-independent/screenshots/90-final-garage-column-rejection.png",
+      "at": "2026-10-03T04:14:03.707Z"
+    },
+    {
+      "file": "./qa/live-desktop-independent/screenshots/94-final-stepped-roofed-house.png",
+      "at": "2026-10-03T04:14:15.310Z"
+    },
+    {
+      "file": "./qa/live-desktop-independent/screenshots/96-final-live-stock-fit-required.png",
+      "at": "2026-10-03T04:14:19.931Z"
+    },
+    {
+      "file": "./qa/live-desktop-independent/screenshots/95-final-retained-support-drag.png",
+      "at": "2026-10-03T04:14:30.820Z"
+    }
+  ],
+  "finishedAt": "2026-10-03T04:14:32.985Z",
+  "ownedContextsClosed": true
+}

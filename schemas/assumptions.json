@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "basis": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "explicit_assumption",
+              "not_site_or_code_approval",
+              "unknown"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "basis",
+          "id",
+          "status",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "records",
+    "version"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sterling-clt:assumptions:1.0.0",
+  "title": "assumptions"
+}

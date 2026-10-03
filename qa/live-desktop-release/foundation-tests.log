@@ -1,0 +1,12 @@
+test_all_schemas (test_foundation.FoundationTests.test_all_schemas) ... ok
+test_catalog_and_takeoff (test_foundation.FoundationTests.test_catalog_and_takeoff) ... ok
+test_complete_unique_grid (test_foundation.FoundationTests.test_complete_unique_grid) ... ok
+test_fail_closed (test_foundation.FoundationTests.test_fail_closed) ... ok
+test_independently_read_boundaries (test_foundation.FoundationTests.test_independently_read_boundaries) ... ok
+test_openings_separate (test_foundation.FoundationTests.test_openings_separate) ... ok
+test_provenance_hashes (test_foundation.FoundationTests.test_provenance_hashes) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.184s
+
+OK

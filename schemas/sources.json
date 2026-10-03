@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "library_file_id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "navigation_only",
+              "primary"
+            ]
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "library_file_id",
+          "path",
+          "role",
+          "sha256"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "records",
+    "version"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sterling-clt:sources:1.0.0",
+  "title": "sources"
+}

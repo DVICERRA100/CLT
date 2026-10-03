@@ -1,0 +1,139 @@
+{
+  "type": "object",
+  "properties": {
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "grade": {
+            "type": "string",
+            "enum": [
+              "V3+"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "major": {
+            "type": "object",
+            "properties": {
+              "EI_million_lb_in2_per_ft": {
+                "type": "number"
+              },
+              "FbS_lb_ft_per_ft": {
+                "type": "number"
+              },
+              "GA_million_lb_per_ft": {
+                "type": "number"
+              },
+              "Vs_lb_per_ft": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "EI_million_lb_in2_per_ft",
+              "FbS_lb_ft_per_ft",
+              "GA_million_lb_per_ft",
+              "Vs_lb_per_ft"
+            ],
+            "additionalProperties": false
+          },
+          "minor": {
+            "type": "object",
+            "properties": {
+              "EI_million_lb_in2_per_ft": {
+                "type": "number"
+              },
+              "FbS_lb_ft_per_ft": {
+                "type": "number"
+              },
+              "GA_million_lb_per_ft": {
+                "type": "number"
+              },
+              "Vs_lb_per_ft": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "EI_million_lb_in2_per_ft",
+              "FbS_lb_ft_per_ft",
+              "GA_million_lb_per_ft",
+              "Vs_lb_per_ft"
+            ],
+            "additionalProperties": false
+          },
+          "provenance": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "locator": {
+                  "type": "string"
+                },
+                "pdf_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "printed_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "source_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "locator",
+                "pdf_page",
+                "printed_page",
+                "source_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "species": {
+            "type": "string",
+            "enum": [
+              "Southern Pine"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unadjusted_ASD_reference_only"
+            ]
+          }
+        },
+        "required": [
+          "grade",
+          "id",
+          "major",
+          "minor",
+          "provenance",
+          "species",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "notes",
+    "records",
+    "version"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sterling-clt:reference_values:1.0.0",
+  "title": "reference_values"
+}

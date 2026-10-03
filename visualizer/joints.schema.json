@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scoped side-edge joint rules",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "records",
+    "interpretation",
+    "sources",
+    "relative_comparison"
+  ],
+  "properties": {
+    "version": {
+      "const": "1.0.0"
+    },
+    "records": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "applications",
+          "scope",
+          "nominal_overlap_in",
+          "machining",
+          "effort",
+          "provenance",
+          "structural_approval"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "butt",
+              "recessed_spline",
+              "half_lap"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "wall",
+                "gable",
+                "roof",
+                "floor"
+              ]
+            }
+          },
+          "scope": {
+            "type": "string"
+          },
+          "nominal_overlap_in": {
+            "enum": [
+              0,
+              4
+            ]
+          },
+          "spline_width_in": {
+            "const": 7.75
+          },
+          "preferred_recess_depth_in": {
+            "const": 0.75
+          },
+          "edge_hold_in": {
+            "const": 4
+          },
+          "machining": {
+            "type": "string"
+          },
+          "effort": {
+            "type": "string"
+          },
+          "provenance": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_id",
+                "pdf_page",
+                "locator"
+              ],
+              "properties": {
+                "source_id": {
+                  "enum": [
+                    "spec",
+                    "manual",
+                    "woodworks_connections"
+                  ]
+                },
+                "pdf_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "locator": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "structural_approval": {
+            "const": false
+          },
+          "shoulder_clearance_in": {
+            "const": 0.25
+          },
+          "recess_width_in": {
+            "const": 4
+          },
+          "panel_gap_max_in": {
+            "const": 0.25
+          },
+          "spline_edge_clearance_min_in": {
+            "const": 0.125
+          },
+          "spline_edge_clearance_max_in": {
+            "const": 0.25
+          }
+        }
+      }
+    },
+    "interpretation": {
+      "type": "object",
+      "required": [
+        "butt_and_spline",
+        "half_lap",
+        "exclusions",
+        "unknown_saw_depth",
+        "hardware_quantities",
+        "relative_cost_currency",
+        "triangular_nesting"
+      ],
+      "properties": {
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "ridge",
+              "eave",
+              "corners",
+              "bearing supports",
+              "wall-to-gable horizontal joint"
+            ]
+          }
+        },
+        "hardware_quantities": {
+          "type": "null"
+        },
+        "relative_cost_currency": {
+          "type": "null"
+        },
+        "triangular_nesting": {
+          "const": false
+        },
+        "unknown_saw_depth": {
+          "type": "string"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "path"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "relative_comparison": {
+      "type": "object",
+      "required": [
+        "scope",
+        "single_plywood_surface_spline",
+        "half_lap",
+        "diagonal_screw_butt",
+        "currency_amount"
+      ],
+      "properties": {
+        "currency_amount": {
+          "type": "null"
+        },
+        "single_plywood_surface_spline": {
+          "type": "object",
+          "required": [
+            "distinct_from_sterling_recessed_spline"
+          ],
+          "properties": {
+            "distinct_from_sterling_recessed_spline": {
+              "const": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

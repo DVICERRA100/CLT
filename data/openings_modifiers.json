@@ -1,0 +1,198 @@
+{
+  "version": "1.0.0",
+  "records": [
+    {
+      "id": "floor_roof_cut_scope",
+      "category": "evaluation_scope",
+      "description": "Cutting, drilling and notching floor/roof panels are not evaluated by ESR-5053.",
+      "parameters": null,
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "esr",
+          "pdf_page": 3,
+          "printed_page": 3,
+          "locator": "Section 5.5"
+        }
+      ]
+    },
+    {
+      "id": "preferred_tool",
+      "category": "fabrication_guidance",
+      "description": "Preferred first-pass CNC bit radius; shop-drawing coordination required.",
+      "parameters": {
+        "radius_in": 1
+      },
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 27,
+          "printed_page": 27,
+          "locator": "Recommendations"
+        }
+      ]
+    },
+    {
+      "id": "concealed_radius",
+      "category": "fabrication_guidance",
+      "description": "Illustrated concealed opening radius; this differs from preferred workhorse bit.",
+      "parameters": {
+        "radius_in": 0.5
+      },
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 27,
+          "printed_page": 27,
+          "locator": "Concealed opening illustration"
+        }
+      ]
+    },
+    {
+      "id": "chiselled_3ply",
+      "category": "fabrication_guidance",
+      "description": "Fabrication guidance for illustrated 3-ply chiselled corner opening; not structural allowance.",
+      "parameters": {
+        "plies": 3,
+        "width_in": 7,
+        "height_in": 7
+      },
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 27,
+          "printed_page": 27,
+          "locator": "Max chiselled corner opening illustration"
+        }
+      ]
+    },
+    {
+      "id": "chiselled_5ply",
+      "category": "fabrication_guidance",
+      "description": "Illustration prints 12X12 without repeated inch symbols; retain literal and do not normalize units.",
+      "parameters": {
+        "plies": 5,
+        "literal_dimensions": "12X12",
+        "unit_status": "not_repeated_in_label"
+      },
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 27,
+          "printed_page": 27,
+          "locator": "Max chiselled corner opening illustration"
+        }
+      ]
+    },
+    {
+      "id": "concealed_edge",
+      "category": "fabrication_guidance",
+      "description": "Illustrated edge clearance recommendation; confirm applicability and measurement in shop drawings.",
+      "parameters": {
+        "avoid_below_in": 4
+      },
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 27,
+          "printed_page": 27,
+          "locator": "Avoid <4-inch concealed openings callout"
+        }
+      ]
+    },
+    {
+      "id": "bevel_edge",
+      "category": "fabrication_guidance",
+      "description": "Retain minimum edge to prevent breaking during bevel/sloped cuts; not a capacity factor.",
+      "parameters": {
+        "minimum_remaining_edge_in": 0.5
+      },
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 28,
+          "printed_page": 28,
+          "locator": "Roof drain / bevels paragraph"
+        }
+      ]
+    },
+    {
+      "id": "door_shipping_base",
+      "category": "fabrication_guidance",
+      "description": "Door opening shipping base keeps panel square; field-cut prior to installation.",
+      "parameters": {
+        "temporary_base_in": 2.5
+      },
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 29,
+          "printed_page": 29,
+          "locator": "Doors paragraph"
+        }
+      ]
+    },
+    {
+      "id": "window_routing",
+      "category": "fabrication_guidance",
+      "description": "Frames can be pre-routed to precise design opening dimensions; illustrated details are not universal limits.",
+      "parameters": null,
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 29,
+          "printed_page": 29,
+          "locator": "Windows paragraph"
+        }
+      ]
+    },
+    {
+      "id": "performance_review",
+      "category": "fabrication_guidance",
+      "description": "Over-machining, edge cuts and routing can compromise structural/fire performance; avoid thin fragile members.",
+      "parameters": null,
+      "capacity_factor": null,
+      "preserves_base_span": false,
+      "engineering_required": true,
+      "provenance": [
+        {
+          "source_id": "manual",
+          "pdf_page": 26,
+          "printed_page": 26,
+          "locator": "Machining"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Separate from unmodified base catalog and span cells. No generic opening allowance or capacity reduction is supplied.",
+    "Manual p27 diagram 1-inch minimum and >2-inch preferred spacing need context-specific shop drawing review; not encoded as universal structural checks.",
+    "No 7-ply chiselled-corner maximum is published in the inspected illustration."
+  ]
+}

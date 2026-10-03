@@ -1,0 +1,73 @@
+{
+  "version": "1.0.0",
+  "records": [
+    {
+      "id": "length_tolerance",
+      "status": "unresolved_conflict",
+      "values": [
+        {
+          "length_plus_minus_in": 0.125,
+          "provenance": {
+            "source_id": "spec",
+            "pdf_page": 9,
+            "printed_page": 9,
+            "locator": "Tolerances"
+          }
+        },
+        {
+          "length_plus_minus_in": 0.25,
+          "provenance": {
+            "source_id": "spec",
+            "pdf_page": 10,
+            "printed_page": 10,
+            "locator": "Product dimensions tolerance row"
+          }
+        },
+        {
+          "length_plus_minus_in": 0.25,
+          "provenance": {
+            "source_id": "manual",
+            "pdf_page": 8,
+            "printed_page": 8,
+            "locator": "Panel dimensions tolerance row"
+          }
+        }
+      ],
+      "resolution": "Confirm with manufacturer; no tolerance selected for fabrication."
+    },
+    {
+      "id": "212_species",
+      "status": "verified",
+      "detail": "Manual p8 stars only 212-inch rows as V3+ SP only; spec p10 footnote has no visible row stars. Dataset deliberately scoped to SP."
+    },
+    {
+      "id": "production",
+      "status": "verified_scope_limit",
+      "detail": "ESR 5.12 covers Phoenix IL; manual p2 mentions Lufkin TX and Phoenix. Do not infer certified Texas production.",
+      "provenance": [
+        {
+          "source_id": "esr",
+          "pdf_page": 3,
+          "printed_page": 3,
+          "locator": "5.12"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 2,
+          "printed_page": 2,
+          "locator": "Company introduction"
+        }
+      ]
+    },
+    {
+      "id": "machining_placeholder",
+      "status": "not_found_in_supplied_version",
+      "detail": "Delegation mentioned unfinished x inches text; extracted manual text and inspected machining pages26-29 do not substantiate a numeric replacement. Do not use that placeholder as a rule."
+    },
+    {
+      "id": "engineering",
+      "status": "engineering_required",
+      "detail": "Support model, bearing, deflection limits, actual site loads, connections, fire, vibration, diaphragm/wall design and opening effects require qualified engineering."
+    }
+  ]
+}

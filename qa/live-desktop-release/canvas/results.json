@@ -1,0 +1,328 @@
+{
+  "phase": "frozen",
+  "checks": [
+    {
+      "name": "Raw generic findings do not create a marker forest before background analysis",
+      "status": "pass",
+      "details": {
+        "count": 1
+      }
+    },
+    {
+      "name": "Desktop local unresolved support marker is quiet, named and small",
+      "status": "pass",
+      "details": {
+        "x": 736.640625,
+        "y": 376.078125,
+        "width": 24,
+        "height": 24
+      }
+    },
+    {
+      "name": "Finding callback follows selection and owner-floor synchronization with exact identities",
+      "status": "pass",
+      "details": {
+        "event": {
+          "objectId": "wall-9",
+          "findingIds": [
+            "bearing-wall-9"
+          ],
+          "selection": {
+            "kind": "wall",
+            "id": "wall-9",
+            "level": 2
+          }
+        },
+        "level": 2,
+        "selected": {
+          "kind": "wall",
+          "id": "wall-9",
+          "level": 2
+        }
+      }
+    },
+    {
+      "name": "Automatic ghost arrival keeps the physical model, camera, preset and editing floor exact",
+      "status": "pass",
+      "details": {
+        "ghosts": [
+          "BW049",
+          "BW050",
+          "P-J036"
+        ]
+      }
+    },
+    {
+      "name": "Proposed solid-wall surfaces show actual candidate edges with green contrast",
+      "status": "pass",
+      "details": {
+        "meshCount": 3,
+        "proposalEdgeCount": 3,
+        "proposals": [
+          {
+            "id": "BW049",
+            "color": "#76ae9a",
+            "opacity": 0.12,
+            "edgeColor": "#2f8069",
+            "edgeOpacity": 0.9
+          },
+          {
+            "id": "BW050",
+            "color": "#76ae9a",
+            "opacity": 0.12,
+            "edgeColor": "#2f8069",
+            "edgeOpacity": 0.9
+          },
+          {
+            "id": "P-J036",
+            "color": "#76ae9a",
+            "opacity": 0.12,
+            "edgeColor": "#2f8069",
+            "edgeOpacity": 0.9
+          }
+        ]
+      }
+    },
+    {
+      "name": "A proposed wall in the current framing gap picks the real existing architecture",
+      "status": "pass",
+      "details": {
+        "screen": [
+          718.1207322206737,
+          506.08977469991237
+        ],
+        "hit": {
+          "kind": "wall",
+          "id": "wall-9",
+          "level": 2
+        }
+      }
+    },
+    {
+      "name": "Small Proposed target names exact candidate geometry and clears selected drag handles",
+      "status": "pass",
+      "details": {
+        "objectId": "wall-9",
+        "selection": {
+          "kind": "wall",
+          "id": "wall-9",
+          "level": 2
+        },
+        "point": [
+          150,
+          72,
+          222.875
+        ],
+        "points": [
+          [
+            60,
+            72,
+            222.875
+          ],
+          [
+            240,
+            72,
+            222.875
+          ]
+        ],
+        "objectLabel": "Wall wall-9",
+        "partIds": [
+          "BW049",
+          "BW050",
+          "P-J036"
+        ],
+        "label": "Proposed",
+        "anchorScreen": [
+          718.1207322206737,
+          439.40593540101895
+        ],
+        "labelRect": {
+          "left": 681.1207322206737,
+          "top": 472.40593540101895,
+          "width": 74,
+          "height": 22
+        }
+      }
+    },
+    {
+      "name": "Proposed label pointer and keyboard choices select the exact wall without a camera or model change",
+      "status": "pass",
+      "details": {
+        "kind": "wall",
+        "id": "wall-9",
+        "level": 2
+      }
+    },
+    {
+      "name": "Only automatic ghosts and Overlay have proposed labels; Original and solid Proposed retain exact camera",
+      "status": "pass",
+      "details": {
+        "counts": {
+          "original": 0,
+          "proposed": 0,
+          "overlay": 1,
+          "live": 1,
+          "closed": 0
+        }
+      }
+    },
+    {
+      "name": "Wide desktop retains exact proposal/floor identities and no annotation-driven camera movement",
+      "status": "pass",
+      "details": {
+        "level": 2,
+        "preset": "top-front-right"
+      }
+    },
+    {
+      "name": "Grouped desktop concern choice emits exact callback after activating the real owner floor",
+      "status": "pass",
+      "details": {
+        "event": {
+          "objectId": "wall-5",
+          "findingIds": [
+            "local-transfer-both-floors"
+          ],
+          "selection": {
+            "kind": "exterior",
+            "id": "wall-5",
+            "level": 2
+          }
+        },
+        "level": 2,
+        "selected": {
+          "kind": "exterior",
+          "id": "wall-5",
+          "level": 2
+        }
+      }
+    },
+    {
+      "name": "Imported source support remains pickable and draggable with a finding and ghost present",
+      "status": "pass",
+      "details": {
+        "assembly": {
+          "id": "recommend-beam-grid-f2-l1",
+          "supportedFloor": 2,
+          "axis": "length",
+          "position": 86.375,
+          "start": 4.125,
+          "end": 355.875,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l1-c1",
+              "at": 7.125,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l1-c2",
+              "at": 93.5625,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l1-c3",
+              "at": 180,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l1-c4",
+              "at": 266.4375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l1-c5",
+              "at": 352.875,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        "command": {
+          "type": "moveSupport",
+          "level": 1,
+          "id": "recommend-beam-grid-f2-l1",
+          "delta": [
+            0,
+            12
+          ]
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "Invalid column preview names the actual keep-open area while preserving raw validation and project",
+      "status": "pass",
+      "details": {
+        "preview": {
+          "kind": "column",
+          "valid": false,
+          "message": "Column column-10 conflicts with keep-open zone Garage aisle",
+          "command": {
+            "type": "addColumn",
+            "level": 1,
+            "point": [
+              96,
+              84
+            ]
+          },
+          "points": [
+            [
+              93,
+              81
+            ],
+            [
+              99,
+              81
+            ],
+            [
+              99,
+              87
+            ],
+            [
+              93,
+              87
+            ]
+          ],
+          "dimensions": {
+            "width": 6,
+            "depth": 6,
+            "text": "8′ 0″, 7′ 0″"
+          },
+          "guides": [],
+          "snapPoint": [
+            95.99999860578794,
+            84.00000218890865
+          ],
+          "altOverride": false
+        },
+        "errors": [
+          "Column column-10 conflicts with keep-open zone Garage aisle"
+        ],
+        "signature": "{\"architecture\":{\"floors\":[{\"columns\":[],\"id\":\"floor-1\",\"level\":1,\"rooms\":[],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-1\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-2\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-3\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-4\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"}],\"zones\":[{\"id\":\"zone-9\",\"locked\":true,\"minHeadroomIn\":null,\"name\":\"Garage aisle\",\"polygon\":[[60,60],[180,60],[180,120],[60,120]]}]},{\"columns\":[],\"id\":\"floor-2\",\"level\":2,\"rooms\":[],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-5\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-6\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-7\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-8\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"}],\"zones\":[]}],\"nextId\":10,\"version\":1},\"requirements\":{\"lockFootprint\":false,\"minAreaFt2\":0},\"shell\":{\"eaveOverhang\":12,\"floorAxis\":\"width\",\"floorPly\":\"TL500S\",\"footprint\":null,\"joint\":\"recessed_spline\",\"kerf\":0.125,\"length\":360,\"pitch\":6,\"rakeOverhang\":12,\"recess\":{\"back\":null,\"front\":null},\"ridge\":\"length\",\"roof\":\"gable\",\"roofPly\":\"TL500S\",\"splinePanelGap\":0.125,\"splineThickness\":0.75,\"storyHeights\":[108,108],\"supportLayout\":{\"assemblies\":[],\"keepOpenZones\":[],\"loads\":{\"livePsf\":null,\"snowPsf\":null,\"superimposedDeadPsf\":null},\"manualTargetBayIn\":96},\"wallPly\":\"TL300S\",\"width\":216},\"version\":3}",
+        "text": [
+          "Garage aisle · 50 ft²",
+          "Column can’t go in Garage aisle.",
+          "0′ 6″",
+          "0′ 6″"
+        ]
+      }
+    }
+  ],
+  "errors": [],
+  "completed": true
+}

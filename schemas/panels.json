@@ -1,0 +1,124 @@
+{
+  "type": "object",
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "availability": {
+            "type": "string"
+          },
+          "grade": {
+            "type": "string",
+            "enum": [
+              "V3+"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "lamination_thickness_in": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "layer_axes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "layup": {
+            "type": "string",
+            "enum": [
+              "TL300S",
+              "TL500S",
+              "TL700S"
+            ]
+          },
+          "length_in": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "plies": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "price_usd": {
+            "type": "null"
+          },
+          "provenance": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "locator": {
+                  "type": "string"
+                },
+                "pdf_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "printed_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "source_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "locator",
+                "pdf_page",
+                "printed_page",
+                "source_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "species": {
+            "type": "string",
+            "enum": [
+              "Southern Pine"
+            ]
+          },
+          "thickness_in": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "width_in": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "availability",
+          "grade",
+          "id",
+          "lamination_thickness_in",
+          "layer_axes",
+          "layup",
+          "length_in",
+          "plies",
+          "price_usd",
+          "provenance",
+          "species",
+          "thickness_in",
+          "width_in"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "records",
+    "version"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sterling-clt:panels:1.0.0",
+  "title": "panels"
+}

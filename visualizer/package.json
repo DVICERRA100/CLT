@@ -1,0 +1,21 @@
+{
+  "name": "sterling-house-builder",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test *.test.mjs",
+    "test:sections": "node viewer-section-check.mjs",
+    "test:builder": "node --test builder-*.test.mjs",
+    "test:browser": "node ../qa/live-desktop-regressions/browser-regressions.mjs",
+    "test:canvas": "node --test builder-canvas.test.mjs"
+  },
+  "devDependencies": {
+    "agent-browser": "0.21.4",
+    "playwright-core": "^1.63.0"
+  },
+  "dependencies": {
+    "three": "^0.186.1"
+  },
+  "version": "3.1.0"
+}

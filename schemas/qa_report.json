@@ -1,0 +1,64 @@
+{
+  "type": "object",
+  "properties": {
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "methods": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cells": {
+            "type": "number"
+          },
+          "matrix": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "raster_vector_agreement": {
+            "type": "boolean"
+          },
+          "table_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cells",
+          "matrix",
+          "raster_vector_agreement",
+          "table_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "scope": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "limitations",
+    "methods",
+    "records",
+    "scope",
+    "version"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sterling-clt:qa_report:1.0.0",
+  "title": "qa_report"
+}

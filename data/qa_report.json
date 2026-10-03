@@ -1,0 +1,160 @@
+{
+  "version": "1.0.0",
+  "scope": "All 13 SP specification floor/snow grids, 954 cells; nine catalog SKUs; three V3+ reference rows",
+  "records": [
+    {
+      "table_id": "floor_live_40",
+      "cells": 90,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCCCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCNCCNCCNCCNCC",
+        "CCCCCCNCCNCCNCCNNC"
+      ]
+    },
+    {
+      "table_id": "floor_live_50",
+      "cells": 90,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCNCCNCCNCCNCC",
+        "CCCCCCNCCNCCNCCNNC"
+      ]
+    },
+    {
+      "table_id": "floor_live_60",
+      "cells": 90,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCNCCNCCNCCNCC",
+        "CCCCCCNCCNCCNCCNNC",
+        "CCCCCCNCCNCCNCCNNC"
+      ]
+    },
+    {
+      "table_id": "floor_live_80",
+      "cells": 90,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCNCCNCCNCCNNC",
+        "CCCCCCNCCNCCNCCNNC",
+        "CCCCCCNCCNCCNCCNNC",
+        "CCCCCCNCCNCCNNCNNC"
+      ]
+    },
+    {
+      "table_id": "floor_live_100",
+      "cells": 90,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCNCCNCCNCCNNC",
+        "CCCCCCNCCNCCNCCNNC",
+        "CCCCCCNCCNCCNNCNNC",
+        "CCCCCCNCCNCCNNCNNC",
+        "CCCCCCNCCNCCNNCNNC"
+      ]
+    },
+    {
+      "table_id": "floor_live_125",
+      "cells": 90,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCNCCNCCNNCNNC",
+        "CCCCCCNCCNCCNNCNNC",
+        "CCCCCCNCCNCCNNCNNC",
+        "CCCNCCNCCNCCNNCNNC",
+        "CCCNCCNCCNCCNNCNNC"
+      ]
+    },
+    {
+      "table_id": "floor_live_150",
+      "cells": 90,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCNCCNCCNCCNNCNNC",
+        "CCCNCCNCCNCCNNCNNC",
+        "CCCNCCNCCNNCNNCNNC",
+        "CCCNCCNCCNNCNNCNNN",
+        "CCCNCCNCCNNCNNCNNN"
+      ]
+    },
+    {
+      "table_id": "roof_snow_30",
+      "cells": 54,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCCCCCCCCCC",
+        "CCCCCCCCCCCCCCCNCC",
+        "CCCCCCCCCCCCNCCNCC"
+      ]
+    },
+    {
+      "table_id": "roof_snow_40",
+      "cells": 54,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCCCCCCCNCC",
+        "CCCCCCCCCCCCNCCNCC",
+        "CCCCCCCCCCCCNCCNCC"
+      ]
+    },
+    {
+      "table_id": "roof_snow_50",
+      "cells": 54,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCCCCCCCNCC",
+        "CCCCCCCCCCCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC"
+      ]
+    },
+    {
+      "table_id": "roof_snow_60",
+      "cells": 54,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCCCCNCCNCC",
+        "CCCCCCCCCCCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC"
+      ]
+    },
+    {
+      "table_id": "roof_snow_80",
+      "cells": 54,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCCCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC"
+      ]
+    },
+    {
+      "table_id": "roof_snow_100",
+      "cells": 54,
+      "raster_vector_agreement": true,
+      "matrix": [
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCCCCNCCNCCNCC",
+        "CCCCCCCCCNCCNCCNNC"
+      ]
+    }
+  ],
+  "methods": [
+    "Visual inspection of rendered actual source pages14-16,18-19 and headers/legends/notes.",
+    "Every cell PDF vector fill independently compared with center pixel in 2x rendered raster.",
+    "Manual p9 60 PSF grid visually corroborated against spec p15.",
+    "Catalog p10 and manual p8 visually corroborated; V3+ reference values compared visually with ESR p5."
+  ],
+  "limitations": [
+    "Visual inspection performed by one agent; no independent licensed engineering review.",
+    "No other species tables or ESR non-V3+ values included."
+  ]
+}

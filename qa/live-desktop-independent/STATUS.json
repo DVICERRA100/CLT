@@ -1,0 +1,56 @@
+{
+  "phase": "complete_desktop_experience_accepted",
+  "completed": true,
+  "experienceAccepted": true,
+  "viewports": [
+    [
+      1440,
+      900
+    ],
+    [
+      1920,
+      1080
+    ]
+  ],
+  "baselineReport": "BASELINE.md",
+  "calibrationReport": "CALIBRATION.md",
+  "baselineObserved": [
+    "fresh first-time arrival",
+    "adjoining room drawing",
+    "shared-wall selection",
+    "exact wall movement and immediate room area changes",
+    "construction change",
+    "selected-room context",
+    "delayed default assistance"
+  ],
+  "materialExperienceFriction": [
+    "automatic card changes working model scale",
+    "numeric Compare default does not offer a direct fix",
+    "repeated generic warning markers",
+    "selected wall retains unrelated global proposal",
+    "shared-room context missing and advanced wall controls exposed together"
+  ],
+  "independentlyObservedImprovements": [
+    "canvas dominates with inspector initially closed",
+    "fixed Live strip does not rescale arrival model",
+    "contextual Exact action opens form directly",
+    "short partial rooms do not trigger an unmeasured opening",
+    "automatic local CLT proposal states measured blank reduction and added stock/cuts",
+    "proposed edge carries explicit dashed Proposed label",
+    "direct A/B Save Use without Review",
+    "shared room names and compact construction inspector",
+    "drag and fractional exact movement update both room areas",
+    "imported exact source support edit retains identities and survives reload",
+    "proposal and import Undo and original recovery are exact"
+  ],
+  "remainingMaterialIssues": [],
+  "remainingRequiredWork": [],
+  "calibrationNoJsErrorsObserved": true,
+  "ownedBrowserContextsStillOpen": false,
+  "baselineBrowserContextsClosed": true,
+  "productionFilesEdited": false,
+  "ownedBrowserContextsClosed": true,
+  "finalReport": "REPORT.md",
+  "results": "results.json",
+  "finalRunFinishedAt": "2026-10-03T04:14:32.985Z"
+}

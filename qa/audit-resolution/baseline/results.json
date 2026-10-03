@@ -1,0 +1,171 @@
+{
+  "phase": "unchanged production before audit fixes",
+  "created": "2026-10-03T01:59:40.025Z",
+  "url": "http://127.0.0.1:4173",
+  "checks": [
+    {
+      "name": "Imported source shell is preserved",
+      "status": "pass",
+      "observed": {
+        "count": 4
+      }
+    },
+    {
+      "name": "Imported support can be selected and edited",
+      "status": "fail",
+      "assertion": "Imported support can be selected and edited",
+      "observed": {
+        "assemblyId": "recommend-beam-grid-f2-l1",
+        "memberId": "recommend-beam-grid-f2-l1-c2",
+        "world": [
+          93.5625,
+          74.375
+        ],
+        "title": "Build in the model",
+        "selected": 0
+      }
+    },
+    {
+      "name": "Same project has complete roofed inspection controls",
+      "status": "fail",
+      "assertion": "Same project has complete roofed inspection controls",
+      "observed": {
+        "controls": 0,
+        "currentFloors": 2,
+        "view": "Floor 2 · iso view"
+      }
+    },
+    {
+      "name": "Initial proposal explains dimensions, location and measured benefit",
+      "status": "fail",
+      "assertion": "Initial proposal explains dimensions, location and measured benefit",
+      "observed": {
+        "reason": "Compare a sourced stock threshold within 12 inches of the current dimensions; existing rooms and constraints are retained."
+      }
+    },
+    {
+      "name": "Dismissal hides unchanged cards in current session",
+      "status": "pass",
+      "observed": {
+        "ids": [
+          "assist-dimensions-n7ncd7",
+          "assist-dimensions-1on64xv",
+          "assist-dimensions-ed7vjx"
+        ]
+      }
+    },
+    {
+      "name": "Dismissal persists across reload",
+      "status": "fail",
+      "assertion": "Dismissal persists across reload",
+      "observed": {
+        "firstId": "assist-dimensions-n7ncd7",
+        "afterId": "assist-dimensions-n7ncd7",
+        "samePhysicalProject": true
+      }
+    },
+    {
+      "name": "Snooze deadline persists across reload",
+      "status": "fail",
+      "assertion": "Snooze deadline persists across reload",
+      "observed": {
+        "snoozed": [
+          "assist-dimensions-n7ncd7",
+          "assist-dimensions-1on64xv",
+          "assist-dimensions-ed7vjx"
+        ],
+        "returned": "assist-dimensions-n7ncd7"
+      }
+    },
+    {
+      "name": "Palette column drag adds a validated column",
+      "status": "fail",
+      "assertion": "Palette column drag adds a validated column",
+      "observed": {
+        "draggable": null,
+        "columnsBefore": 0,
+        "columnsAfter": 0,
+        "destination": [
+          729.5555555555557,
+          572.1642356702089
+        ]
+      }
+    },
+    {
+      "name": "Unresolved support retains spatial marker after snooze",
+      "status": "fail",
+      "assertion": "Unresolved support retains spatial marker after snooze",
+      "observed": {
+        "wallId": "wall-17",
+        "markers": 0,
+        "popupVisible": false,
+        "canvasLabels": "Living · 70 ft²Bedroom · 70 ft²",
+        "review": "Concept geometry and source-based stock fit. Structural capacity, complete load paths, fabrication approval and prices are not evaluated.\n\nAlternatives\n\nCompare actual material changes before applying.\n\nCompare a nearby stock-based footprint\n\nCompare a sourced stock threshold within 12 inches of the current dimensions; existing rooms and constraints are retained.\n\nCompare alternative\nCompare a nearby stock-based footprint\n\nCompare a sourced stock threshold within 12 inches of the current dimensions; existing rooms and constraints are retained.\n\nCompare alternative\nCompare a nearby stock-based footprint\n\nCompare a sourced stock threshold within 12 inches of the current dimensions; existing rooms and constraints are retained.\n\nCompare alternative\nItems to review\nUNVERIFIED\nCandidate support needs a transfer strategy\n\nThis boundary is real construction geometry but has no complete applicable transverse bearing line; panel spans are unchanged and load transfer remains unresolved.\n\nSelect boundary\nUNVERIFIED\nStructural design is not evaluated\n\nStock fit and geometric contacts do not establish structural capacity. Loads, member grade, bearing, fastening, foundation design and a complete load path remain unresolved.\n\nUNVERIFIED\nFraming quantities use chosen generic sections\n\nStuds and plates are modeled at 16-inch nominal spacing with 1.5 × 3.5-inch sections and single top/bottom plates. Partition area is gross; sheathing, openings, blocking, fabrication waste, hardware and stock purchases are not counted. Framing is not catalog CLT.\n\nSelect boundary\nSource / assumption evidence\nUNVERIFIED\nFloor 1 support and load transfer remain unverified\n\nNOT_EVALUATED: geometric contacts and panel bays do not verify loads, panel or member capacity, bearing, connections, transfers or foundations. A complete load path has not been established.\n\nSource / assumption evidence\nUNVERIFIED\nFloor 2 support and load transfer remain unverified\n\nNOT_EVALUATED: geometric contacts and panel bays do not verify loads, panel or member capacity, bearing, connections, transfers or foundations. A complete load path has not been established.\n\nSelect boundary\nSource / assumption evidence"
+      }
+    },
+    {
+      "name": "Review avoids raw engineering status enums",
+      "status": "fail",
+      "assertion": "Review avoids raw engineering status enums",
+      "observed": {
+        "review": "Concept geometry and source-based stock fit. Structural capacity, complete load paths, fabrication approval and prices are not evaluated.\n\nAlternatives\n\nCompare actual material changes before applying.\n\nCompare a nearby stock-based footprint\n\nCompare a sourced stock threshold within 12 inches of the current dimensions; existing rooms and constraints are retained.\n\nCompare alternative\nCompare a nearby stock-based footprint\n\nCompare a sourced stock threshold within 12 inches of the current dimensions; existing rooms and constraints are retained.\n\nCompare alternative\nCompare a nearby stock-based footprint\n\nCompare a sourced stock threshold within 12 inches of the current dimensions; existing rooms and constraints are retained.\n\nCompare alternative\nItems to review\nUNVERIFIED\nCandidate support needs a transfer strategy\n\nThis boundary is real construction geometry but has no complete applicable transverse bearing line; panel spans are unchanged and load transfer remains unresolved.\n\nSelect boundary\nUNVERIFIED\nStructural design is not evaluated\n\nStock fit and geometric contacts do not establish structural capacity. Loads, member grade, bearing, fastening, foundation design and a complete load path remain unresolved.\n\nUNVERIFIED\nFraming quantities use chosen generic sections\n\nStuds and plates are modeled at 16-inch nominal spacing with 1.5 × 3.5-inch sections and single top/bottom plates. Partition area is gross; sheathing, openings, blocking, fabrication waste, hardware and stock purchases are not counted. Framing is not catalog CLT.\n\nSelect boundary\nSource / assumption evidence\nUNVERIFIED\nFloor 1 support and load transfer remain unverified\n\nNOT_EVALUATED: geometric contacts and panel bays do not verify loads, panel or member capacity, bearing, connections, transfers or foundations. A complete load path has not been established.\n\nSource / assumption evidence\nUNVERIFIED\nFloor 2 support and load transfer remain unverified\n\nNOT_EVALUATED: geometric contacts and panel bays do not verify loads, panel or member capacity, bearing, connections, transfers or foundations. A complete load path has not been established.\n\nSelect boundary\nSource / assumption evidence"
+      }
+    },
+    {
+      "name": "Mobile recommendation actions have 44px targets",
+      "status": "fail",
+      "assertion": "Mobile recommendation actions have 44px targets",
+      "observed": {
+        "sizes": [
+          {
+            "text": "Compare",
+            "width": 42.921875,
+            "height": 20
+          },
+          {
+            "text": "Later",
+            "width": 25.609375,
+            "height": 20
+          },
+          {
+            "text": "Dismiss",
+            "width": 37.359375,
+            "height": 20
+          }
+        ]
+      }
+    },
+    {
+      "name": "Mobile edited geometry fits above inspector",
+      "status": "fail",
+      "assertion": "Mobile edited geometry fits above inspector",
+      "observed": {
+        "geometry": {
+          "canvas": {
+            "x": 0,
+            "y": 147,
+            "width": 390,
+            "height": 662
+          },
+          "inspector": {
+            "x": 0,
+            "y": 412.328125,
+            "width": 390,
+            "height": 396.671875
+          },
+          "projectedBounds": {
+            "minX": 57.60162601626015,
+            "maxX": 353.5365853658537,
+            "minY": 382.7267113045633,
+            "maxY": 572.9697576466688
+          }
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "totals": {
+    "pass": 2,
+    "fail": 10
+  }
+}

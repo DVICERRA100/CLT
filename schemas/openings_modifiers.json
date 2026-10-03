@@ -1,0 +1,136 @@
+{
+  "type": "object",
+  "properties": {
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "capacity_factor": {
+            "type": "null"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "evaluation_scope",
+              "fabrication_guidance"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "engineering_required": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "avoid_below_in": {
+                    "type": "number"
+                  },
+                  "height_in": {
+                    "type": "number"
+                  },
+                  "literal_dimensions": {
+                    "type": "string"
+                  },
+                  "minimum_remaining_edge_in": {
+                    "type": "number"
+                  },
+                  "plies": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "radius_in": {
+                    "type": "number"
+                  },
+                  "temporary_base_in": {
+                    "type": "number"
+                  },
+                  "unit_status": {
+                    "type": "string"
+                  },
+                  "width_in": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preserves_base_span": {
+            "type": "boolean"
+          },
+          "provenance": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "locator": {
+                  "type": "string"
+                },
+                "pdf_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "printed_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "source_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "locator",
+                "pdf_page",
+                "printed_page",
+                "source_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "capacity_factor",
+          "category",
+          "description",
+          "engineering_required",
+          "id",
+          "parameters",
+          "preserves_base_span",
+          "provenance"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "notes",
+    "records",
+    "version"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sterling-clt:openings_modifiers:1.0.0",
+  "title": "openings_modifiers"
+}

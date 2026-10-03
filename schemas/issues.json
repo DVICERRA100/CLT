@@ -1,0 +1,119 @@
+{
+  "type": "object",
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "provenance": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "locator": {
+                  "type": "string"
+                },
+                "pdf_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "printed_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "source_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "locator",
+                "pdf_page",
+                "printed_page",
+                "source_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "engineering_required",
+              "not_found_in_supplied_version",
+              "unresolved_conflict",
+              "verified",
+              "verified_scope_limit"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "length_plus_minus_in": {
+                  "type": "number"
+                },
+                "provenance": {
+                  "type": "object",
+                  "properties": {
+                    "locator": {
+                      "type": "string"
+                    },
+                    "pdf_page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "printed_page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "source_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "locator",
+                    "pdf_page",
+                    "printed_page",
+                    "source_id"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "length_plus_minus_in",
+                "provenance"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "records",
+    "version"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sterling-clt:issues:1.0.0",
+  "title": "issues"
+}

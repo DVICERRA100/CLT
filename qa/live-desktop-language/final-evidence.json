@@ -1,0 +1,159 @@
+{
+  "evidence": [
+    {
+      "name": "default-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nReady · edits save locally\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nSelect and drag a wall · endpoint handles stretch · right drag pans\n\nInspector\nStructure unverified"
+    },
+    {
+      "name": "auto-title",
+      "title": "Updates panel direction after edits. Keeps rooms and walls; Undo restores changes"
+    },
+    {
+      "name": "default-1920",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nReady · edits save locally\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nSelect and drag a wall · endpoint handles stretch · right drag pans\n\nInspector\nStructure unverified"
+    },
+    {
+      "name": "selected-wall-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nReady · edits save locally\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\n30′ 0″ · clt\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nSelect and drag a wall · endpoint handles stretch · right drag pans\n\nInspector\nStructure unverified\nSELECTED\nCLT wall\n×\nFloor 1\n30′ 0″\nWall construction\nFramed partition\nCLT wall\nBeam + posts\nBeam + CLT ends\nMixed construction\nSupport role\nNonbearing\nSupport candidate\nLock this boundary\nSet role / lock\nMove, resize & split\nClear selection\nDelete selected\nSource & construction details\nObjects on Floor 1"
+    },
+    {
+      "name": "room-tool-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nReady · edits save locally\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · plan view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nDrag two corners to draw a room · Escape cancels\n\nExact…\nInspector\nStructure unverified"
+    },
+    {
+      "name": "enclosed-room-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · plan view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nDrag two corners to draw a room · Escape cancels\n\nExact…\nInspector\nStructure unverified"
+    },
+    {
+      "name": "contextual-exact-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · plan view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nDrag two corners to draw a room · Escape cancels\n\nExact…\nInspector\nStructure unverified\nSELECTED\nRoom tool\n×\nRoom tool\nEnter exact coordinates\nStart X\nStart Y\nEnd X\nEnd Y\nName\n\nBare numbers mean feet. You can also enter 8' 6 1/2\" or 102.5 in.\n\nAdd room\nObjects on Floor 1"
+    },
+    {
+      "name": "keep-open-conflict-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · plan view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\nColumn can’t go in Keep open 1.\n0′ 6″\n0′ 6″\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nColumn can’t go in Keep open 1."
+    },
+    {
+      "name": "one-click-limits-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · plan view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nHOUSE BUILDER\nReview & alternatives\n×\n\nConcept model · capacity, connections and prices need design.\n\nAll alternatives (3)\nLocal concerns · 0\nEngineering assumptions · 2\nStructural design is not evaluated\n\nStock fit and geometric contacts do not establish structural capacity. Loads, member grade, bearing, fastening, foundation design and a complete load path remain unresolved.\n\nspec · PDF page 14 · Span guidance does not establish the complete support boundary model\n\nspec · PDF page 18 · Preliminary guidance; engineer of record required\n\nFraming quantities use chosen generic sections\n\nStuds and plates are modeled at 16-inch nominal spacing with 1.5 × 3.5-inch sections and single top/bottom plates. Partition area is gross; sheathing, openings, blocking, fabrication waste, hardware and stock purchases are not counted. Framing is not catalog CLT.\n\nchosen_construction_assumptions\n\nColumn can’t go in Keep open 1."
+    },
+    {
+      "name": "requested-option-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · plan view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nHOUSE BUILDER\nReview & alternatives\n×\n\nConcept model · capacity, connections and prices need design.\n\nAll alternatives (3)\n\nOptional architecture changes require your choice.\n\nCLT room boundary\n\nFloor 1 · Room 1 · Y 5′: 90 ft² less modeled framing · floor cuts unchanged.\n\nPreview option\n\n+3 cuts · Room outlines unchanged\n\nReason & tradeoffs\nCLT room boundary\nNearby stock-fitting footprint\nLocal concerns · 0\nEngineering assumptions · 2\nColumn can’t go in Keep open 1."
+    },
+    {
+      "name": "preview-option-placement",
+      "rect": {
+        "x": 1066,
+        "y": 387.671875,
+        "width": 339,
+        "height": 34
+      }
+    },
+    {
+      "name": "clt-overlay-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\nProposed overlay\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\nProposed\nLive\nPanel layout\nAuto direction\nFixed direction\nCLT room boundary\nFloor 1 · Room 1 · Y 5′: 90 ft² less framed wall area · floor cuts unchanged.\n+1 stock panel · +3 cuts\nMembers unchanged\nRoom outlines unchanged\nOriginal\nProposed\nOverlay\nUse CLT wall\nSave\nDetails\n×\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nColumn can’t go in Keep open 1."
+    },
+    {
+      "name": "clt-original-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\nOriginal\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\nLive\nPanel layout\nAuto direction\nFixed direction\nCLT room boundary\nFloor 1 · Room 1 · Y 5′: 90 ft² less framed wall area · floor cuts unchanged.\n+1 stock panel · +3 cuts\nMembers unchanged\nRoom outlines unchanged\nOriginal\nProposed\nOverlay\nUse CLT wall\nSave\nDetails\n×\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nColumn can’t go in Keep open 1."
+    },
+    {
+      "name": "clt-proposed-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\nProposed\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\nLive\nPanel layout\nAuto direction\nFixed direction\nCLT room boundary\nFloor 1 · Room 1 · Y 5′: 90 ft² less framed wall area · floor cuts unchanged.\n+1 stock panel · +3 cuts\nMembers unchanged\nRoom outlines unchanged\nOriginal\nProposed\nOverlay\nUse CLT wall\nSave\nDetails\n×\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nColumn can’t go in Keep open 1."
+    },
+    {
+      "name": "clt-applied-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\n?\nLive\nPanel layout\nAuto direction\nFixed direction\nCLT wall applied · Undo restores wall\nDetails\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nCLT wall applied · Undo restores wall"
+    },
+    {
+      "name": "clt-undone-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\n30′ 0″ × 18′ 0″ · 540 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\nLive\nPanel layout\nAuto direction\nFixed direction\nPanel layout current\nDetails\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nCLT wall applied · Undo restores wall"
+    },
+    {
+      "name": "source-auto-correction-1920",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview\nQuantities\nSave & files\nEditing\nFloor 1\nFloor 2\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\n45′ 0″ × 18′ 0″ · 810 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\nLive\nPanel layout\nAuto direction\nFixed direction\nPanels adjusted · 3 panels now fit stock · +7 cuts\nDetails\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nPanels adjusted · 3 panels now fit stock · +7 cuts"
+    },
+    {
+      "name": "auto-and-undo-control-values",
+      "axisAfterAuto": "width",
+      "undoState": {
+        "axis": "length",
+        "floors": "1"
+      }
+    },
+    {
+      "name": "fixed-direction-1920",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "text": "S\nSTERLING\nHouse builder\nUntitled house\nSaved on this computer\n↶\n↷\nBuilding\nReview 1\nQuantities\nSave & files\nEditing\nFloor 1\nFloor 2\nLower floors\nFloor cutaway\nWhole house\n⌂ Home\nTop\nFit\nSelect\nRoom\nWall\nColumn\nKeep open\nOrbit\nTOP\nFRONT\nRIGHT\nMore camera directions\nMore views\nBack\nLeft\nTop · back right\nTop · back left\nTop · front left\nFront · right edge\nFront · left edge\nBack · right edge\nBack · left edge\nFloor 1 cutaway · angled view\n45′ 0″ × 18′ 0″ · 810 ft²\nSnap\n1 in\n6 in\n1 ft\n2 ft\nAlt to override\nRoom 1 · 90 ft²\nKeep open 1 · 81 ft²\nLive\nPanel layout\nAuto direction\nFixed direction\n3 panels do not fit available stock\nDetails\n\nClick to place a column · select it to move\n\nExact…\nInspector\nStructure unverified\nPanels adjusted · 3 panels now fit stock · +7 cuts"
+    },
+    {
+      "name": "fixed-control-value",
+      "axisWhenFixed": "length"
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

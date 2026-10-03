@@ -1,0 +1,55 @@
+{
+  "completed": true,
+  "checks": [
+    {
+      "name": "Fresh persistent angled-overhead canvas hides roof and upper floor"
+    },
+    {
+      "name": "World-screen editing plane round trip is exact"
+    },
+    {
+      "name": "Pointer draws enclosed room once with live dimensions and independent floor"
+    },
+    {
+      "name": "Adjacent gesture rooms share one boundary"
+    },
+    {
+      "name": "Individual wall drag constrains to visible dominant axis"
+    },
+    {
+      "name": "Wall body drag moves the selected stable wall once"
+    },
+    {
+      "name": "Endpoint handle stretches stable boundary tangentially"
+    },
+    {
+      "name": "Column click placement and body drag use active-floor plane"
+    },
+    {
+      "name": "Keep-open conflict remains visibly red and never commits"
+    },
+    {
+      "name": "Escape cancels captured pointer gesture without project changes"
+    },
+    {
+      "name": "Alt bypass preserves exact non-grid drawing coordinates"
+    },
+    {
+      "name": "Floor 2 edits do not alter floor 1 and hide lower context by default"
+    },
+    {
+      "name": "Optional lower context is display-only and excludes higher levels"
+    },
+    {
+      "name": "Faces edges corners Home and Top preserve active floor and project"
+    },
+    {
+      "name": "Free orbit leaves editing floor unchanged"
+    },
+    {
+      "name": "Exterior body drag previews and widens the canonical shell"
+    }
+  ],
+  "errors": [],
+  "pageErrors": []
+}

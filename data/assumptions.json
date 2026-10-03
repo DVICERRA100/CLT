@@ -1,0 +1,29 @@
+{
+  "version": "1.0.0",
+  "records": [
+    {
+      "id": "scope",
+      "basis": "user_selected",
+      "value": "V3+ Southern Pine only; Austin TX intended region; preliminary selection and takeoff",
+      "status": "not_site_or_code_approval"
+    },
+    {
+      "id": "lookup_policy",
+      "basis": "implementation_policy",
+      "value": "Exact table keys only; no interpolation, extrapolation, monotonic inference, structural equations or opening reduction factors",
+      "status": "explicit_assumption"
+    },
+    {
+      "id": "dimensions",
+      "basis": "implementation_policy",
+      "value": "Inches are authoritative nominal catalog dimensions; rounded printed feet values are display only",
+      "status": "explicit_assumption"
+    },
+    {
+      "id": "pricing",
+      "basis": "missing_supplier_input",
+      "value": "No supplier pricing, freight, fabrication, connection costs or quote established",
+      "status": "unknown"
+    }
+  ]
+}

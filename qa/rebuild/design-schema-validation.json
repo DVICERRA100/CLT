@@ -1,0 +1,6 @@
+{
+  "schema": "visualizer/design.schema.json",
+  "draft": "2020-12",
+  "actual_browser_export": "qa/rebuild/design-v2.json",
+  "passed": true
+}

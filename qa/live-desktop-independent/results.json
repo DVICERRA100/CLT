@@ -1,0 +1,104 @@
+{
+  "completed": true,
+  "passed": true,
+  "experienceAccepted": true,
+  "scope": "Independent actual-control desktop experience review only",
+  "viewports": [
+    [
+      1440,
+      900
+    ],
+    [
+      1920,
+      1080
+    ]
+  ],
+  "productionFreezeAcknowledgedBeforeRun": true,
+  "finalRunStartedAt": "2026-10-03T04:13:25.850Z",
+  "finalRunFinishedAt": "2026-10-03T04:14:32.985Z",
+  "report": "REPORT.md",
+  "finalControls": "final-controls-results.json",
+  "independentlyObservedFlows": [
+    "Native Column exits A/B and snaps unmatched X while retaining real Y panel guide",
+    "Click and native placement agree exactly; Undo and Redo restore exact projects",
+    "Disabled Snap and held Alt both preserve free pointer placement",
+    "Final uncluttered A/B shows measured stock/cut tradeoff; Save and direct Use change only selected boundary; Undo exact",
+    "Final same-model whole carriage house exposes gabled roof and covered second-floor balcony",
+    "Column click and native drop inside Open garage remain rejected with model exact",
+    "Short partial room stays quiet when no measured boundary benefit exists",
+    "Exact per-floor room is independent; reload retains edited model and named Restore returns exact original",
+    "Valid stepped footprint changes same roofed model and Undo restores exact blank house",
+    "Fixed direction keeps exact house while Live offers a visible stock-fit action",
+    "Direct live Turn panels changes only direction; one Undo restores exact fixed original",
+    "Imported assembly drags directly; stable exact member identities and other assemblies remain; Undo exact",
+    "Distinct selected eligible wall and newly edited third room target exact live proposal",
+    "Shared-wall drag/fractional exact edit and immediate construction choices",
+    "Auto direction switch alone preserves original; initiating edit and direction change Undo together",
+    "Named alternative Save/refresh/Restore exact original",
+    "Imported source fractional line/beam/post edits and stable identities survive refresh"
+  ],
+  "defectsFoundAndFixed": [
+    {
+      "defect": "Startup automatic card shrank canvas and offered raw numeric Compare title",
+      "recheck": "screenshots/89-final-carriage-whole-house-1440.png"
+    },
+    {
+      "defect": "Repeated generic wall warnings",
+      "recheck": "screenshots/91-final-clt-overlay-1920.png"
+    },
+    {
+      "defect": "Unrelated proposal after selecting another wall",
+      "recheck": [
+        "screenshots/71-final-selected-second-boundary.png",
+        "screenshots/72-final-selected-shared-boundary.png",
+        "screenshots/81-final-third-room-live-target.png"
+      ]
+    },
+    {
+      "defect": "Partial-room opening without measured benefit",
+      "recheck": "final-controls-results.json: Short partial room stays quiet"
+    },
+    {
+      "defect": "Proposed construction ambiguous against current green walls",
+      "recheck": "screenshots/91-final-clt-overlay-1920.png"
+    },
+    {
+      "defect": "Exact-entry discovery required generic Inspector",
+      "recheck": "screenshots/36-live-r2-room-tool.png plus final actual Exact control"
+    },
+    {
+      "defect": "Shared room names missing and advanced controls overexposed",
+      "recheck": "screenshots/63-final-shared-exact.png"
+    },
+    {
+      "defect": "Enabled Snap retained arbitrary unmatched-axis pointer fraction",
+      "recheck": [
+        "downloads/final-snapped-native-column.json",
+        "downloads/final-snapped-click-column.json",
+        "downloads/final-snap-disabled-column.json",
+        "downloads/final-snap-alt-column.json"
+      ]
+    }
+  ],
+  "additionalOwnerFixesIndependentlyRechecked": [
+    "Native Column placement during A/B exits comparison and changes original physical model only"
+  ],
+  "remainingMaterialIssues": [],
+  "remainingObservations": [
+    "Selected retained support canvas tag shows source identifier; human type and owner floor remain clear in inspector"
+  ],
+  "untestedScope": [
+    "Mobile excluded by delegated desktop-only scope",
+    "Structural capacity, connections and pricing are not evaluated by this UX review"
+  ],
+  "noJsErrors": true,
+  "jsErrors": [],
+  "ownedBrowserContextsClosed": true,
+  "productionFilesEdited": false,
+  "deliveryImages": [
+    "screenshots/89-final-carriage-whole-house-1440.png",
+    "screenshots/91-final-clt-overlay-1920.png"
+  ],
+  "qaRetries": "final-controls-retries.json",
+  "updatedAt": "2026-10-03T04:17:56.375645+00:00"
+}

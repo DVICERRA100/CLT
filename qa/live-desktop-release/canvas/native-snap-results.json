@@ -1,0 +1,181 @@
+{
+  "phase": "frozen",
+  "checks": [
+    {
+      "name": "Native drop from solid Proposed returns to baseline and snaps unmatched X while preserving nominal panel-module Y184",
+      "status": "pass",
+      "details": {
+        "destination": [
+          760,
+          295.42744515726787
+        ],
+        "point": [
+          108,
+          184
+        ],
+        "guides": [
+          {
+            "axis": "y",
+            "value": 184,
+            "kind": "panel",
+            "objectId": null
+          },
+          {
+            "axis": "x",
+            "value": 108,
+            "kind": "grid",
+            "objectId": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "Native palette placement preserves baseline architecture/source and exact camera and Undo",
+      "status": "pass",
+      "details": {
+        "camera": {
+          "position": [
+            164.40195237074656,
+            105.91074963083054,
+            753.8522004715616
+          ],
+          "target": [
+            164.40195237074656,
+            108,
+            57.43749999999999
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "near": 0.05,
+          "far": 2711.5668788104967,
+          "left": -299.4825144816662,
+          "right": 299.4825144816662,
+          "top": 133.0513462775319,
+          "bottom": -133.0513462775319
+        }
+      }
+    },
+    {
+      "name": "Ordinary click reaches the same enabled grid and nominal guide as the native drop",
+      "status": "pass",
+      "details": {
+        "id": "column-18",
+        "point": [
+          108,
+          184
+        ],
+        "width": 6,
+        "depth": 6,
+        "locked": false
+      }
+    },
+    {
+      "name": "Disabled snap preserves free placement with identical native/click canonical coordinates",
+      "status": "pass",
+      "details": {
+        "raw": [
+          102.00976185373274,
+          181.3256855907677
+        ],
+        "expected": [
+          102.0098,
+          181.3257
+        ]
+      }
+    },
+    {
+      "name": "Alt override preserves free placement with identical native/click canonical coordinates",
+      "status": "pass",
+      "details": {
+        "raw": [
+          102.00976185373274,
+          181.3256855907677
+        ],
+        "expected": [
+          102.0098,
+          181.3257
+        ]
+      }
+    },
+    {
+      "name": "Actual retained source alignment takes priority over grid without changing its geometry or ID",
+      "status": "pass",
+      "details": {
+        "column": {
+          "id": "column-18",
+          "point": [
+            101.375,
+            184
+          ],
+          "width": 6,
+          "depth": 6,
+          "locked": false
+        },
+        "guides": [
+          {
+            "axis": "x",
+            "value": 101.375,
+            "kind": "alignment",
+            "objectId": "retained-alignment-source"
+          },
+          {
+            "axis": "y",
+            "value": 184,
+            "kind": "panel",
+            "objectId": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "Native snapped conflict remains a red named preview and never changes the source project or camera",
+      "status": "pass",
+      "details": {
+        "command": {
+          "type": "addColumn",
+          "level": 1,
+          "point": [
+            108,
+            184
+          ]
+        },
+        "guides": [
+          {
+            "axis": "y",
+            "value": 184,
+            "kind": "panel",
+            "objectId": null
+          },
+          {
+            "axis": "x",
+            "value": 108,
+            "kind": "grid",
+            "objectId": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "Enabled snap source-support movement retains the untouched imported anchor and exact member geometry",
+      "status": "pass",
+      "details": {
+        "command": {
+          "type": "moveSupport",
+          "level": 1,
+          "id": "recommend-beam-grid-f2-l1",
+          "delta": [
+            0,
+            21.625
+          ]
+        },
+        "original": 74.375,
+        "moved": 96
+      }
+    }
+  ],
+  "errors": [],
+  "completed": true
+}

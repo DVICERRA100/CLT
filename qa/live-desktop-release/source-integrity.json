@@ -1,0 +1,77 @@
+{
+  "passed": true,
+  "protectedFiles": [
+    {
+      "file": "data/assumptions.json",
+      "sha256": "eb12a22fa3e4cb5e6554f71141d12ae09a0b5b56fe09027eb0c8322215fe82df",
+      "unchanged": true
+    },
+    {
+      "file": "data/conditions.json",
+      "sha256": "7f7210675d581bf2f7d27ff9878da598394bc8552b631916f4d242cf0f32b898",
+      "unchanged": true
+    },
+    {
+      "file": "data/issues.json",
+      "sha256": "6b6337ac2eb035ca24a4c4d7dff8f7443b0b3d0e66c584ddb6658eac478700f1",
+      "unchanged": true
+    },
+    {
+      "file": "data/openings_modifiers.json",
+      "sha256": "c40322641fd11a083456b50eb6ee051e3de848e02fe0879b0ea63a0fa3a1fbb4",
+      "unchanged": true
+    },
+    {
+      "file": "data/panels.json",
+      "sha256": "f3c0f6e0160dea80d639b16e035260a1deadd5d3c5f802bde723a3a20a986ca4",
+      "unchanged": true
+    },
+    {
+      "file": "data/qa_report.json",
+      "sha256": "7f3176beb23d803cc3fd3e954721dfc68ac0715d0af70804a41f1574a9c1a7a6",
+      "unchanged": true
+    },
+    {
+      "file": "data/reference_values.json",
+      "sha256": "e975fb5052a9929d184a7713945c7d484bc8fef198fdf9ddc93aaaa5bd65ae87",
+      "unchanged": true
+    },
+    {
+      "file": "data/sources.json",
+      "sha256": "1e970c5b832cacc46cd8a53f2f828da1acfc3c1904bfa42f3b2f0a32a2e3caff",
+      "unchanged": true
+    },
+    {
+      "file": "data/span_tables.json",
+      "sha256": "ce5535dede9a76d9c267a2537955afb7a4553d7e464befcf706f54238e5e4d04",
+      "unchanged": true
+    },
+    {
+      "file": "visualizer/joints.json",
+      "sha256": "93959a6d1b0ca389bebe966de42102337178dc2ed84f6a0687313744bd1b0d5b",
+      "unchanged": true
+    }
+  ],
+  "sourcePdfs": [
+    {
+      "file": "sources/00_START_HERE_Sterling_Reference_Index.pdf",
+      "sha256": "c15241d5f5ea6f27f451e8491c4404fa34faac24ad27e1b73507ec250f5ba881"
+    },
+    {
+      "file": "sources/20250725_SterlingSpecGuide2025-1.pdf",
+      "sha256": "8d3bc79a6cda54066869b49f4dfa1d2e4b1fa511e53d2fe9e53812d1691c0245"
+    },
+    {
+      "file": "sources/20251008_Sterling-Design-Manual_web.pdf",
+      "sha256": "1facfdba5f545172fe69fb22eee11951b3b397348a5715229c2929b264bb2f74"
+    },
+    {
+      "file": "sources/ESR-5053.pdf",
+      "sha256": "ce0d4605ada69997f85b94ab41699949a724c3b43bb7850f4bc7c9ecd4bf03b0"
+    },
+    {
+      "file": "sources/woodworks-connections.pdf",
+      "sha256": "2fde22925fc4b37addf68f919050cd426ffb2f726b8d958623c776e8605b5de0"
+    }
+  ]
+}

@@ -1,0 +1,365 @@
+{
+  "version": "1.0.0",
+  "records": [
+    {
+      "id": "TL300S14",
+      "layup": "TL300S",
+      "species": "Southern Pine",
+      "grade": "V3+",
+      "plies": 3,
+      "width_in": 92,
+      "length_in": 164,
+      "thickness_in": 4.125,
+      "lamination_thickness_in": 1.375,
+      "layer_axes": [
+        "major",
+        "minor",
+        "major"
+      ],
+      "price_usd": null,
+      "availability": "supplier_confirmation_required",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 10,
+          "printed_page": 10,
+          "locator": "Product dimensions; layup diagrams"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 8,
+          "printed_page": 8,
+          "locator": "Panel dimensions; starred 212-inch rows"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 4,
+          "printed_page": 4,
+          "locator": "Table 2, V3+"
+        }
+      ]
+    },
+    {
+      "id": "TL300S16",
+      "layup": "TL300S",
+      "species": "Southern Pine",
+      "grade": "V3+",
+      "plies": 3,
+      "width_in": 92,
+      "length_in": 186,
+      "thickness_in": 4.125,
+      "lamination_thickness_in": 1.375,
+      "layer_axes": [
+        "major",
+        "minor",
+        "major"
+      ],
+      "price_usd": null,
+      "availability": "supplier_confirmation_required",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 10,
+          "printed_page": 10,
+          "locator": "Product dimensions; layup diagrams"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 8,
+          "printed_page": 8,
+          "locator": "Panel dimensions; starred 212-inch rows"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 4,
+          "printed_page": 4,
+          "locator": "Table 2, V3+"
+        }
+      ]
+    },
+    {
+      "id": "TL300S18",
+      "layup": "TL300S",
+      "species": "Southern Pine",
+      "grade": "V3+",
+      "plies": 3,
+      "width_in": 92,
+      "length_in": 212,
+      "thickness_in": 4.125,
+      "lamination_thickness_in": 1.375,
+      "layer_axes": [
+        "major",
+        "minor",
+        "major"
+      ],
+      "price_usd": null,
+      "availability": "supplier_confirmation_required",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 10,
+          "printed_page": 10,
+          "locator": "Product dimensions; layup diagrams"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 8,
+          "printed_page": 8,
+          "locator": "Panel dimensions; starred 212-inch rows"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 4,
+          "printed_page": 4,
+          "locator": "Table 2, V3+"
+        }
+      ]
+    },
+    {
+      "id": "TL500S14",
+      "layup": "TL500S",
+      "species": "Southern Pine",
+      "grade": "V3+",
+      "plies": 5,
+      "width_in": 92,
+      "length_in": 164,
+      "thickness_in": 6.875,
+      "lamination_thickness_in": 1.375,
+      "layer_axes": [
+        "major",
+        "minor",
+        "major",
+        "minor",
+        "major"
+      ],
+      "price_usd": null,
+      "availability": "supplier_confirmation_required",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 10,
+          "printed_page": 10,
+          "locator": "Product dimensions; layup diagrams"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 8,
+          "printed_page": 8,
+          "locator": "Panel dimensions; starred 212-inch rows"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 4,
+          "printed_page": 4,
+          "locator": "Table 2, V3+"
+        }
+      ]
+    },
+    {
+      "id": "TL500S16",
+      "layup": "TL500S",
+      "species": "Southern Pine",
+      "grade": "V3+",
+      "plies": 5,
+      "width_in": 92,
+      "length_in": 186,
+      "thickness_in": 6.875,
+      "lamination_thickness_in": 1.375,
+      "layer_axes": [
+        "major",
+        "minor",
+        "major",
+        "minor",
+        "major"
+      ],
+      "price_usd": null,
+      "availability": "supplier_confirmation_required",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 10,
+          "printed_page": 10,
+          "locator": "Product dimensions; layup diagrams"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 8,
+          "printed_page": 8,
+          "locator": "Panel dimensions; starred 212-inch rows"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 4,
+          "printed_page": 4,
+          "locator": "Table 2, V3+"
+        }
+      ]
+    },
+    {
+      "id": "TL500S18",
+      "layup": "TL500S",
+      "species": "Southern Pine",
+      "grade": "V3+",
+      "plies": 5,
+      "width_in": 92,
+      "length_in": 212,
+      "thickness_in": 6.875,
+      "lamination_thickness_in": 1.375,
+      "layer_axes": [
+        "major",
+        "minor",
+        "major",
+        "minor",
+        "major"
+      ],
+      "price_usd": null,
+      "availability": "supplier_confirmation_required",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 10,
+          "printed_page": 10,
+          "locator": "Product dimensions; layup diagrams"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 8,
+          "printed_page": 8,
+          "locator": "Panel dimensions; starred 212-inch rows"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 4,
+          "printed_page": 4,
+          "locator": "Table 2, V3+"
+        }
+      ]
+    },
+    {
+      "id": "TL700S14",
+      "layup": "TL700S",
+      "species": "Southern Pine",
+      "grade": "V3+",
+      "plies": 7,
+      "width_in": 92,
+      "length_in": 164,
+      "thickness_in": 9.625,
+      "lamination_thickness_in": 1.375,
+      "layer_axes": [
+        "major",
+        "minor",
+        "major",
+        "minor",
+        "major",
+        "minor",
+        "major"
+      ],
+      "price_usd": null,
+      "availability": "supplier_confirmation_required",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 10,
+          "printed_page": 10,
+          "locator": "Product dimensions; layup diagrams"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 8,
+          "printed_page": 8,
+          "locator": "Panel dimensions; starred 212-inch rows"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 4,
+          "printed_page": 4,
+          "locator": "Table 2, V3+"
+        }
+      ]
+    },
+    {
+      "id": "TL700S16",
+      "layup": "TL700S",
+      "species": "Southern Pine",
+      "grade": "V3+",
+      "plies": 7,
+      "width_in": 92,
+      "length_in": 186,
+      "thickness_in": 9.625,
+      "lamination_thickness_in": 1.375,
+      "layer_axes": [
+        "major",
+        "minor",
+        "major",
+        "minor",
+        "major",
+        "minor",
+        "major"
+      ],
+      "price_usd": null,
+      "availability": "supplier_confirmation_required",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 10,
+          "printed_page": 10,
+          "locator": "Product dimensions; layup diagrams"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 8,
+          "printed_page": 8,
+          "locator": "Panel dimensions; starred 212-inch rows"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 4,
+          "printed_page": 4,
+          "locator": "Table 2, V3+"
+        }
+      ]
+    },
+    {
+      "id": "TL700S18",
+      "layup": "TL700S",
+      "species": "Southern Pine",
+      "grade": "V3+",
+      "plies": 7,
+      "width_in": 92,
+      "length_in": 212,
+      "thickness_in": 9.625,
+      "lamination_thickness_in": 1.375,
+      "layer_axes": [
+        "major",
+        "minor",
+        "major",
+        "minor",
+        "major",
+        "minor",
+        "major"
+      ],
+      "price_usd": null,
+      "availability": "supplier_confirmation_required",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 10,
+          "printed_page": 10,
+          "locator": "Product dimensions; layup diagrams"
+        },
+        {
+          "source_id": "manual",
+          "pdf_page": 8,
+          "printed_page": 8,
+          "locator": "Panel dimensions; starred 212-inch rows"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 4,
+          "printed_page": 4,
+          "locator": "Table 2, V3+"
+        }
+      ]
+    }
+  ]
+}

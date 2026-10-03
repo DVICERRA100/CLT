@@ -1,0 +1,160 @@
+{
+  "type": "object",
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "axis_provenance": {
+            "type": "object",
+            "properties": {
+              "locator": {
+                "type": "string"
+              },
+              "pdf_page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "printed_page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "locator",
+              "pdf_page",
+              "printed_page",
+              "source_id"
+            ],
+            "additionalProperties": false
+          },
+          "bearing_length_in": {
+            "type": "null"
+          },
+          "dead_load_basis": {
+            "type": "string"
+          },
+          "deflection_ratio_limit": {
+            "type": "null"
+          },
+          "factors": {
+            "type": "object",
+            "properties": {
+              "Cd": {
+                "type": "number"
+              },
+              "Cl": {
+                "type": "number"
+              },
+              "Cm": {
+                "type": "number"
+              },
+              "Ct": {
+                "type": "number"
+              },
+              "Kcr": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "Cd",
+              "Cl",
+              "Cm",
+              "Ct",
+              "Kcr"
+            ],
+            "additionalProperties": false
+          },
+          "id": {
+            "type": "string"
+          },
+          "intended_axis": {
+            "type": "string"
+          },
+          "load_distribution": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "panel_self_weight_included": {
+            "type": "boolean"
+          },
+          "provenance": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "locator": {
+                  "type": "string"
+                },
+                "pdf_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "printed_page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "source_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "locator",
+                "pdf_page",
+                "printed_page",
+                "source_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "span_definition": {
+            "type": "string"
+          },
+          "support_condition": {
+            "type": "string"
+          },
+          "vibration_numeric_limit": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "axis_provenance",
+          "bearing_length_in",
+          "dead_load_basis",
+          "deflection_ratio_limit",
+          "factors",
+          "id",
+          "intended_axis",
+          "load_distribution",
+          "notes",
+          "panel_self_weight_included",
+          "provenance",
+          "span_definition",
+          "support_condition",
+          "vibration_numeric_limit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "records",
+    "version"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sterling-clt:conditions:1.0.0",
+  "title": "conditions"
+}

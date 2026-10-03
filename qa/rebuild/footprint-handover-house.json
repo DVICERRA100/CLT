@@ -1,0 +1,1241 @@
+{
+  "format": "sterling-shell-v2",
+  "units": "inches",
+  "catalogVersion": "1.0.0",
+  "state": {
+    "length": 360,
+    "width": 216,
+    "storyHeights": [
+      108,
+      96,
+      84
+    ],
+    "floorPly": "TL500S",
+    "floorAxis": "width",
+    "roof": "hip",
+    "pitch": 6,
+    "eaveOverhang": 18,
+    "rakeOverhang": 12,
+    "ridge": "width",
+    "wallPly": "TL300S",
+    "roofPly": "TL500S",
+    "kerf": 0.125,
+    "joint": "recessed_spline",
+    "splineThickness": null,
+    "splinePanelGap": 0.125,
+    "recess": {
+      "front": {
+        "depth": 24,
+        "segment": null,
+        "balconyFloor": 2,
+        "accessRequired": true
+      },
+      "back": {
+        "depth": 18,
+        "segment": {
+          "start": 48,
+          "width": 72
+        },
+        "balconyFloor": 3,
+        "accessRequired": true
+      }
+    },
+    "supportLayout": {
+      "assemblies": [
+        {
+          "id": "recommend-beam-grid-f2-l1",
+          "supportedFloor": 2,
+          "axis": "length",
+          "position": 55.75,
+          "start": 55.75,
+          "end": 304.25,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l1-c1",
+              "at": 58.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l1-c2",
+              "at": 139.58333333333331,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l1-c3",
+              "at": 220.41666666666666,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l1-c4",
+              "at": 301.25,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l2",
+          "supportedFloor": 2,
+          "axis": "length",
+          "position": 80.375,
+          "start": 80.375,
+          "end": 279.625,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l2-c1",
+              "at": 83.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l2-c2",
+              "at": 147.79166666666669,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l2-c3",
+              "at": 212.20833333333334,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l2-c4",
+              "at": 276.625,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l3",
+          "supportedFloor": 2,
+          "axis": "length",
+          "position": 120.2,
+          "start": 234,
+          "end": 264.2,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l3-c1",
+              "at": 237,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l3-c2",
+              "at": 261.2,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l4",
+          "supportedFloor": 2,
+          "axis": "length",
+          "position": 143.625,
+          "start": 72.375,
+          "end": 211.875,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l4-c1",
+              "at": 75.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l4-c2",
+              "at": 142.125,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l4-c3",
+              "at": 208.875,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l5",
+          "supportedFloor": 2,
+          "axis": "length",
+          "position": 176.25,
+          "start": 39.75,
+          "end": 211.875,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l5-c1",
+              "at": 42.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l5-c2",
+              "at": 125.8125,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l5-c3",
+              "at": 208.875,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l6",
+          "supportedFloor": 2,
+          "axis": "width",
+          "position": 28.55,
+          "start": 141.6,
+          "end": 187.45,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l6-c1",
+              "at": 144.6,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l6-c2",
+              "at": 184.45,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l7",
+          "supportedFloor": 2,
+          "axis": "width",
+          "position": 39.75,
+          "start": 39.75,
+          "end": 141.6,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l7-c1",
+              "at": 42.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l7-c2",
+              "at": 138.6,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l8",
+          "supportedFloor": 2,
+          "axis": "width",
+          "position": 49.975,
+          "start": 141.6,
+          "end": 166.025,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l8-c1",
+              "at": 144.6,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l8-c2",
+              "at": 163.025,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l9",
+          "supportedFloor": 2,
+          "axis": "width",
+          "position": 72.375,
+          "start": 72.375,
+          "end": 140.625,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l9-c1",
+              "at": 75.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l9-c2",
+              "at": 137.625,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l10",
+          "supportedFloor": 2,
+          "axis": "width",
+          "position": 287.625,
+          "start": 72.375,
+          "end": 125.475,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l10-c1",
+              "at": 75.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l10-c2",
+              "at": 122.475,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f2-l11",
+          "supportedFloor": 2,
+          "axis": "width",
+          "position": 320.25,
+          "start": 39.75,
+          "end": 125.475,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f2-l11-c1",
+              "at": 42.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f2-l11-c2",
+              "at": 122.475,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l1",
+          "supportedFloor": 3,
+          "axis": "length",
+          "position": 55.75,
+          "start": 55.75,
+          "end": 304.25,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l1-c1",
+              "at": 58.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l1-c2",
+              "at": 139.58333333333331,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l1-c3",
+              "at": 220.41666666666666,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l1-c4",
+              "at": 301.25,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l2",
+          "supportedFloor": 3,
+          "axis": "length",
+          "position": 80.375,
+          "start": 80.375,
+          "end": 279.625,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l2-c1",
+              "at": 83.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l2-c2",
+              "at": 147.79166666666669,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l2-c3",
+              "at": 212.20833333333334,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l2-c4",
+              "at": 276.625,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l3",
+          "supportedFloor": 3,
+          "axis": "length",
+          "position": 120.2,
+          "start": 234,
+          "end": 264.2,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l3-c1",
+              "at": 237,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l3-c2",
+              "at": 261.2,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l4",
+          "supportedFloor": 3,
+          "axis": "length",
+          "position": 143.625,
+          "start": 72.375,
+          "end": 211.875,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l4-c1",
+              "at": 75.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l4-c2",
+              "at": 142.125,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l4-c3",
+              "at": 208.875,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l5",
+          "supportedFloor": 3,
+          "axis": "length",
+          "position": 176.25,
+          "start": 39.75,
+          "end": 211.875,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l5-c1",
+              "at": 42.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l5-c2",
+              "at": 125.8125,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l5-c3",
+              "at": 208.875,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l6",
+          "supportedFloor": 3,
+          "axis": "width",
+          "position": 28.55,
+          "start": 141.6,
+          "end": 187.45,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l6-c1",
+              "at": 144.6,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l6-c2",
+              "at": 184.45,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l7",
+          "supportedFloor": 3,
+          "axis": "width",
+          "position": 39.75,
+          "start": 39.75,
+          "end": 141.6,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l7-c1",
+              "at": 42.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l7-c2",
+              "at": 138.6,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l8",
+          "supportedFloor": 3,
+          "axis": "width",
+          "position": 49.975,
+          "start": 141.6,
+          "end": 166.025,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l8-c1",
+              "at": 144.6,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l8-c2",
+              "at": 163.025,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l9",
+          "supportedFloor": 3,
+          "axis": "width",
+          "position": 72.375,
+          "start": 72.375,
+          "end": 140.625,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l9-c1",
+              "at": 75.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l9-c2",
+              "at": 137.625,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l10",
+          "supportedFloor": 3,
+          "axis": "width",
+          "position": 287.625,
+          "start": 72.375,
+          "end": 125.475,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l10-c1",
+              "at": 75.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l10-c2",
+              "at": 122.475,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-f3-l11",
+          "supportedFloor": 3,
+          "axis": "width",
+          "position": 320.25,
+          "start": 39.75,
+          "end": 125.475,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-f3-l11-c1",
+              "at": 42.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-f3-l11-c2",
+              "at": 122.475,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l1",
+          "supportedFloor": "roof",
+          "axis": "length",
+          "position": 55.75,
+          "start": 55.75,
+          "end": 304.25,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l1-c1",
+              "at": 58.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l1-c2",
+              "at": 139.58333333333331,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l1-c3",
+              "at": 220.41666666666666,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l1-c4",
+              "at": 301.25,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l2",
+          "supportedFloor": "roof",
+          "axis": "length",
+          "position": 80.375,
+          "start": 80.375,
+          "end": 279.625,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l2-c1",
+              "at": 83.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l2-c2",
+              "at": 147.79166666666669,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l2-c3",
+              "at": 212.20833333333334,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l2-c4",
+              "at": 276.625,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l3",
+          "supportedFloor": "roof",
+          "axis": "length",
+          "position": 120.2,
+          "start": 234,
+          "end": 264.2,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l3-c1",
+              "at": 237,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l3-c2",
+              "at": 261.2,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l4",
+          "supportedFloor": "roof",
+          "axis": "length",
+          "position": 143.625,
+          "start": 72.375,
+          "end": 211.875,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l4-c1",
+              "at": 75.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l4-c2",
+              "at": 142.125,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l4-c3",
+              "at": 208.875,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l5",
+          "supportedFloor": "roof",
+          "axis": "length",
+          "position": 176.25,
+          "start": 39.75,
+          "end": 211.875,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l5-c1",
+              "at": 42.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l5-c2",
+              "at": 125.8125,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l5-c3",
+              "at": 208.875,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l6",
+          "supportedFloor": "roof",
+          "axis": "width",
+          "position": 28.55,
+          "start": 141.6,
+          "end": 187.45,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l6-c1",
+              "at": 144.6,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l6-c2",
+              "at": 184.45,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l7",
+          "supportedFloor": "roof",
+          "axis": "width",
+          "position": 39.75,
+          "start": 39.75,
+          "end": 141.6,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l7-c1",
+              "at": 42.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l7-c2",
+              "at": 138.6,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l8",
+          "supportedFloor": "roof",
+          "axis": "width",
+          "position": 49.975,
+          "start": 141.6,
+          "end": 166.025,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l8-c1",
+              "at": 144.6,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l8-c2",
+              "at": 163.025,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l9",
+          "supportedFloor": "roof",
+          "axis": "width",
+          "position": 72.375,
+          "start": 72.375,
+          "end": 140.625,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l9-c1",
+              "at": 75.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l9-c2",
+              "at": 137.625,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l10",
+          "supportedFloor": "roof",
+          "axis": "width",
+          "position": 287.625,
+          "start": 72.375,
+          "end": 125.475,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l10-c1",
+              "at": 75.375,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l10-c2",
+              "at": 122.475,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        },
+        {
+          "id": "recommend-beam-grid-froof-l11",
+          "supportedFloor": "roof",
+          "axis": "width",
+          "position": 320.25,
+          "start": 39.75,
+          "end": 125.475,
+          "kind": "beam_columns",
+          "beam": {
+            "material": "glulam",
+            "width": 6,
+            "depth": 12
+          },
+          "columns": [
+            {
+              "id": "recommend-beam-grid-froof-l11-c1",
+              "at": 42.75,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            },
+            {
+              "id": "recommend-beam-grid-froof-l11-c2",
+              "at": 122.475,
+              "material": "glulam",
+              "width": 6,
+              "depth": 6
+            }
+          ]
+        }
+      ],
+      "keepOpenZones": [],
+      "manualTargetBayIn": 96,
+      "loads": {
+        "livePsf": 37,
+        "superimposedDeadPsf": 11,
+        "snowPsf": 22
+      }
+    },
+    "footprint": {
+      "version": 1,
+      "vertices": [
+        [
+          0,
+          0
+        ],
+        [
+          360,
+          0
+        ],
+        [
+          360,
+          129.6
+        ],
+        [
+          216,
+          129.6
+        ],
+        [
+          216,
+          216
+        ],
+        [
+          0,
+          216
+        ]
+      ],
+      "wallIds": [
+        "exterior-wall-1",
+        "exterior-wall-2",
+        "exterior-wall-3",
+        "exterior-wall-4",
+        "exterior-wall-5",
+        "exterior-wall-6"
+      ]
+    }
+  },
+  "assumptions": [
+    "Inches are canonical. Exterior footprint is exact. Ridge-relative side walls own corners; end walls butt inside them without positive-volume corner overlap.",
+    "Story heights are clear interior heights. Slabs occur only between stories, inside walls. Lower exterior walls continue through the slab edge; floor bearing and connections remain conceptual.",
+    "Wall tops are conservatively blanked and clipped to the roof underside: an explicit conceptual bevel/seat gives geometric contact, without an engineered bearing or connection detail.",
+    "Roof panels shear vertically downward by normal thickness divided by slope cosine. Ridge and hip boundaries are ideal miters; no roof-face overlap, tolerance, support or capacity approval is implied.",
+    "Strong axes are vertical for walls, down-slope for roofs and the selected building axis for floors. Each panel blank keeps that direction; no grain rotation or unsupported cross-span splice is added to make stock fit.",
+    "Hip roofs use the minimum of four equal-pitch planes over the projected roof rectangle. Independent overhangs can give different outer eave elevations; the geometric ridge follows the longer footprint axis.",
+    "Manual p30 has 4-inch typical lap profiles, equal half-depths and two horizontal 1/4-inch lip-to-shoulder clearances: assembled overlap is 3.75 inches. Handedness is a reversible conceptual choice; no vertical machining tolerance is invented.",
+    "Manual p32 has a 4-inch HOLD recess from shoulder to own panel edge, a 7.75-inch plywood strip, 0.75-inch preferred recess depth, 1/8–1/4-inch typical plywood-edge clearance and a 1/4-inch maximum panel gap. Mirrored 4-inch recesses and centered plywood are explicit assembly interpretations.",
+    "The default 1/8-inch spline panel gap is a chosen assumption within the source maximum, not a manufacturer-mandated gap. Each lateral clearance is (8 + panel gap - 7.75)/2; zero-gap placement still leaves 1/8 inch at each plywood edge.",
+    "Default 0.75-inch nominal plywood thickness is an ASSUMPTION; actual product thickness and grade are unverified. Explicit null retains unknown-thickness outlines. Preferred recess depth does not establish plywood thickness. Sheet layout, end splices, hardware and supplier quantities remain unresolved.",
+    "Source-clearance profile revision reinterprets older saved designs: former half-lap zero-clearance profiles and 3.875-inch spline recess allocations are corrected. Imported legacy v2 missing a gap field uses zero panel gap to preserve prior panel positioning, but physical profiles/quantities may change.",
+    "Shaped parts use conservative rectangular blanks, without triangular nesting. Best-found guillotine packing compares two seam distributions, three orders and three stock-length preferences; it is not a global optimum.",
+    "Potential reusable rectangles at least 12 by 12 inches are uncredited inventory. Stock-incomplete demand withholds complete purchase/waste/utilization metrics. Openings, foundation, capacity equations, prices and engineering approval are excluded.",
+    "Disabled end recesses preserve the original shell. Active end setbacks apply to every story and follow the selected roof planes; roof support, return-wall joints, split floor-domain connections and exposed balcony suitability require engineering. Access flags create no opening; guard outlines have no assumed height or material quantity.",
+    "Interior support geometry is conceptual. The manual bay target and editable beam/post sections are chosen assumptions; no required or safe member size, strength, engineered connection, foundation size or floor-seat detail is inferred.",
+    "A full transverse interior bearing line divides a floor into independent panel bays with unmachined conceptual butt end seams. Bearing-face clear spans, centerline-to-centerline panel cut lengths and beam clear spans have distinct roles. Continuity and adequate bearing are not established.",
+    "CLT bearing walls use the sourced panel catalog and contribute to CLT purchases. Beam and post gross volumes remain separate glulam or generic timber quantities; procurement stock, machining, prices and structural capacity are unknown.",
+    "Roof beam width is horizontal and chosen depth is vertical. Raked and segmented roof beams and roof-clipped posts follow actual underside planes as concept geometry; no standard rectangular glulam section or strength is inferred. Roof-face slope distances, projected plan distances and panel blank lengths are separate."
+  ],
+  "intent": {
+    "fixedLength": false,
+    "fixedWidth": false,
+    "minFootprintAreaIn2": null,
+    "desiredFootprintAreaIn2": null,
+    "maxDimensionChangeIn": 24,
+    "supportPreference": "balanced"
+  },
+  "design": {
+    "name": "Editable L-shaped CLT house",
+    "id": "b796ca53-83a5-4077-b1e9-696e14d4dc1e",
+    "parentId": "2864d0cf-b37e-497b-9e94-e14c7db54a47"
+  }
+}

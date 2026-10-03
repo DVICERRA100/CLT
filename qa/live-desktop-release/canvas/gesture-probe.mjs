@@ -1,0 +1,44 @@
+const root=process.env.STERLING_CANVAS_QA_ROOT??new URL('../../../',import.meta.url).pathname;
+const {chromium}=await import(`${root}/visualizer/node_modules/playwright-core/index.mjs`);
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+const output=process.env.STERLING_QA_OUTPUT??path.join(os.tmpdir(),'sterling-canvas-desktop-gestures-snap-final');fs.mkdirSync(output,{recursive:true});
+
+const endpoint=process.argv[2];
+const browser=(endpoint?await chromium.connectOverCDP(endpoint):await chromium.launch({executablePath:process.env.STERLING_QA_CHROME??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})),context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage();
+const report={completed:false,checks:[],errors:[],pageErrors:[]};page.on('pageerror',e=>report.pageErrors.push(e.message));
+const record=(name,detail={})=>{report.checks.push({name,...detail});console.log(name);};
+const save=()=>fs.writeFileSync(path.join(output,'canvas-report.json'),JSON.stringify(report,null,2)+'\n');
+const state=()=>page.evaluate(()=>({project:window.canvasQA.project,commands:window.canvasQA.commands,preview:window.canvasQA.preview,view:window.canvasQA.canvas.getState(),signature:window.canvasQA.signature(),errors:window.canvasQA.errors}));
+const screen=point=>page.evaluate(p=>window.canvasQA.canvas.worldToScreen(p),point);
+const tool=kind=>page.evaluate(k=>window.canvasQA.canvas.setTool(k),kind);
+async function drag(a,b,{alt=false,stop=false}={}){if(alt)await page.keyboard.down('Alt');await page.mouse.move(...a);await page.mouse.down();await page.mouse.move(...b,{steps:12});const preview=await state();if(!stop)await page.mouse.up();if(alt)await page.keyboard.up('Alt');return preview;}
+async function draw(kind,a,b,options={}){await tool(kind);return drag(await screen(a),await screen(b),options);}
+const wall=(s,id)=>s.project.architecture.floors[0].walls.find(w=>w.id===id);
+try{
+ await page.goto('http://127.0.0.1:4173/qa/builder-canvas/harness.html');await page.waitForFunction(()=>window.canvasQA?.canvas);
+ let s=await state();assert.equal(s.view.level,1);assert.equal(s.view.preset,'iso');assert.equal(s.view.effectiveRoofVisible,false);assert.ok(s.view.elev>.7);record('Fresh persistent angled-overhead canvas hides roof and upper floor');
+ const roundTrip=await page.evaluate(()=>{const c=window.canvasQA.canvas,p=c.worldToScreen([120,96]);return c.screenToWorld(...p)});assert.ok(Math.hypot(roundTrip[0]-120,roundTrip[1]-96)<1e-7);record('World-screen editing plane round trip is exact');
+ const roomPreview=await draw('room',[24,24],[144,120]);assert.equal(roomPreview.preview.valid,true);assert.equal(roomPreview.preview.dimensions.areaFt2,80);s=await state();assert.equal(s.project.architecture.floors[0].rooms.length,1);assert.equal(s.commands.length,1);assert.equal(s.project.architecture.floors[1].rooms.length,0);record('Pointer draws enclosed room once with live dimensions and independent floor');
+ await page.screenshot({path:path.join(output,'room-isometric.png')});
+ await page.evaluate(()=>window.canvasQA.canvas.setPreset('top'));
+ await draw('room',[144,24],[240,120]);s=await state();assert.equal(s.project.architecture.floors[0].rooms.length,2);assert.equal(s.project.architecture.floors[0].walls.filter(w=>w.roomIds.length===2).length,1);record('Adjacent gesture rooms share one boundary');
+ await draw('wall',[36,168],[216,175]);s=await state();const drawn=s.project.architecture.floors[0].walls.find(w=>w.source==='drawn');assert.ok(drawn);assert.equal(drawn.a[1],drawn.b[1]);record('Individual wall drag constrains to visible dominant axis');
+ await tool('select');const obj=s.view.architecturalObjects.find(o=>o.id===drawn.id);await page.mouse.click(...obj.center);s=await state();assert.equal(s.view.selection.id,drawn.id);assert.equal(s.view.handles.filter(h=>h.kind==='endpoint').length,2);
+ let body=s.view.handles.find(h=>h.kind==='body');const target=await screen([body.world[0],body.world[1]+24,body.world[2]]);const beforeMove=s.signature;const movedPreview=await drag(body.screen,target);assert.equal(movedPreview.preview.valid,true);s=await state();assert.equal(wall(s,drawn.id).a[1],192);assert.notEqual(s.signature,beforeMove);record('Wall body drag moves the selected stable wall once');
+ let handle=s.view.handles.find(h=>h.kind==='endpoint'&&h.end==='b');assert.ok(handle);await drag(handle.screen,await screen([handle.world[0]+24,handle.world[1],handle.world[2]]));s=await state();assert.equal(wall(s,drawn.id).b[0],240);record('Endpoint handle stretches stable boundary tangentially');
+ await tool('column');await page.mouse.click(...await screen([288,156]));s=await state();let col=s.project.architecture.floors[0].columns[0];assert.ok(col);await tool('select');let colScreen=s.view.architecturalObjects.find(o=>o.id===col.id).center;await page.mouse.click(...colScreen);s=await state();handle=s.view.handles.find(h=>h.kind==='column');await drag(handle.screen,await screen([312,180,handle.world[2]]));s=await state();assert.deepEqual(s.project.architecture.floors[0].columns[0].point,[312,180]);record('Column click placement and body drag use active-floor plane');
+ await draw('zone',[252,24],[324,96]);s=await state();const beforeConflict=s.signature,commandsBefore=s.commands.length;const bad=await draw('wall',[240,60],[336,60]);assert.equal(bad.preview.valid,false);s=await state();assert.equal(s.signature,beforeConflict);assert.equal(s.commands.length,commandsBefore);assert.equal(s.preview.valid,false);record('Keep-open conflict remains visibly red and never commits');
+ await page.screenshot({path:path.join(output,'conflict-top.png')});
+ await page.keyboard.press('Escape');s=await state();assert.equal(s.preview,null);await draw('wall',[30,210],[220,210],{stop:true});await page.keyboard.press('Escape');await page.mouse.up();s=await state();assert.equal(s.signature,beforeConflict);assert.equal(s.view.gesture,null);record('Escape cancels captured pointer gesture without project changes');
+ const alt=await draw('wall',[30.25,213.125],[215.875,213.125],{alt:true});assert.equal(alt.preview.altOverride,true);s=await state();const last=s.commands.at(-1);assert.deepEqual(last.a,[30.25,213.125]);assert.deepEqual(last.b,[215.875,213.125]);record('Alt bypass preserves exact non-grid drawing coordinates');
+ await page.evaluate(()=>{const c=window.canvasQA.canvas;c.setFloor(2);c.setPreset('top');});await draw('room',[36,36],[156,144]);s=await state();assert.equal(s.project.architecture.floors[1].rooms.length,1);assert.equal(s.project.architecture.floors[0].rooms.length,2);assert.ok(s.view.visibleParts.every(p=>p.ownerFloorNumber===2));record('Floor 2 edits do not alter floor 1 and hide lower context by default');
+ await page.evaluate(()=>window.canvasQA.canvas.setFloor(2,{lowerContext:true}));s=await state();assert.ok(s.view.visibleParts.some(p=>p.ownerFloorNumber===1));assert.ok(s.view.visibleParts.every(p=>p.ownerFloorNumber<=2));record('Optional lower context is display-only and excludes higher levels');
+ const beforeViews=s.signature;for(const preset of ['front','back','left','right','top-front','top-right','top-front-right','iso','top']){await page.evaluate(n=>window.canvasQA.canvas.setPreset(n),preset);s=await state();assert.equal(s.view.level,2);assert.equal(s.signature,beforeViews);}record('Faces edges corners Home and Top preserve active floor and project');
+ await tool('orbit');const rect=await page.locator('canvas').boundingBox();await drag([rect.x+rect.width*.65,rect.y+rect.height*.6],[rect.x+rect.width*.7,rect.y+rect.height*.66]);s=await state();assert.equal(s.view.preset,'custom');assert.equal(s.view.level,2);record('Free orbit leaves editing floor unchanged');
+ await page.evaluate(()=>{window.canvasQA.reset();window.canvasQA.canvas.setFloor(1);window.canvasQA.canvas.setPreset('top');window.canvasQA.canvas.setTool('select');});s=await state();const ext=s.project.architecture.floors[0].walls.find(w=>w.source==='exterior'&&w.a[0]===360&&w.b[0]===360);assert.ok(ext);let extObj=s.view.architecturalObjects.find(o=>o.id===ext.id);await page.mouse.click(...extObj.center);s=await state();body=s.view.handles.find(h=>h.kind==='body');const oldWidth=s.project.shell.length;const extPreview=await drag(body.screen,await screen([body.world[0]+24,body.world[1],body.world[2]]));assert.equal(extPreview.preview.valid,true);s=await state();assert.equal(s.project.shell.length,oldWidth+24);assert.equal(s.commands.at(-1).type,'moveExterior');record('Exterior body drag previews and widens the canonical shell');
+ assert.deepEqual(report.pageErrors,[]);report.completed=true;
+}catch(error){report.errors.push(error.message);report.failure=error.stack;console.error(error.stack);process.exitCode=1;}
+finally{save();await context.close();await browser.close();}

@@ -1,0 +1,64 @@
+# Local dependencies, caches and credentials
+.venv/
+venv/
+node_modules
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.agents/
+.codex/
+
+# Generated release archives and browser artifacts remain local.
+visualizer/qa/
+*.zip
+qa/**
+!qa/**/
+!qa/validation.txt
+!qa/builder-source-hashes.json
+!qa/builder-release-evidence.json
+!qa/builder-main.png
+!qa/builder-comparison.png
+!qa/builder-canvas/harness.html
+
+# Retained import fixtures used by the source tests.
+!qa/rebuild/design*.json
+!qa/rebuild/footprint-handover-house.json
+!qa/rebuild/footprint-desktop-house.json
+!qa/rebuild/guided-phone-house.json
+
+# Current desktop verification, reproducible runners and required fixtures.
+!qa/live-desktop-regressions/README.md
+!qa/live-desktop-regressions/REPORT.md
+!qa/live-desktop-regressions/*.mjs
+!qa/live-desktop-regressions/fixtures/*.json
+!qa/live-desktop-regressions/final/results.json
+!qa/live-desktop-regressions/final/source-runtime-hashes.json
+!qa/live-desktop-release/results.json
+!qa/live-desktop-release/runtime-source-hashes.json
+!qa/live-desktop-release/source-integrity.json
+!qa/live-desktop-release/*.png
+!qa/live-desktop-release/node-tests.log
+!qa/live-desktop-release/foundation-tests.log
+!qa/live-desktop-release/joint-source-audit.log
+!qa/live-desktop-release/canvas/*.mjs
+!qa/live-desktop-release/canvas/results.json
+!qa/live-desktop-release/canvas/native-snap-results.json
+!qa/live-desktop-release/canvas/gesture-results.json
+!qa/live-desktop-release/canvas/focused-node-tests.log
+!qa/live-desktop-independent/REPORT.md
+!qa/live-desktop-independent/results.json
+!qa/live-desktop-independent/STATUS.json
+!qa/live-desktop-independent/final-controls.mjs
+!qa/live-desktop-independent/final-controls-results.json
+!qa/live-desktop-independent/downloads/final-native-column-drop.json
+!qa/live-desktop-language/review.md
+!qa/live-desktop-language/final-evidence.json
+!qa/live-desktop-language/source-status-evidence.json
+
+# Current canonical source PDFs are kept; large historical QA galleries are not.
+!qa/audit-resolution/baseline/results.json

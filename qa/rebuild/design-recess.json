@@ -1,0 +1,69 @@
+{
+  "format": "sterling-shell-v2",
+  "units": "inches",
+  "catalogVersion": "1.0.0",
+  "state": {
+    "length": 360,
+    "width": 216,
+    "storyHeights": [
+      108,
+      96
+    ],
+    "floorPly": "TL500S",
+    "floorAxis": "width",
+    "roof": "gable",
+    "pitch": 6,
+    "eaveOverhang": 12,
+    "rakeOverhang": 12,
+    "ridge": "length",
+    "wallPly": "TL300S",
+    "roofPly": "TL500S",
+    "kerf": 0.125,
+    "joint": "recessed_spline",
+    "splineThickness": 0.75,
+    "splinePanelGap": 0.125,
+    "recess": {
+      "front": {
+        "depth": 36,
+        "segment": {
+          "start": 48,
+          "width": 108
+        },
+        "balconyFloor": 2,
+        "accessRequired": true
+      },
+      "back": null
+    },
+    "supportLayout": {
+      "assemblies": [],
+      "keepOpenZones": [],
+      "manualTargetBayIn": 96,
+      "loads": {
+        "livePsf": null,
+        "superimposedDeadPsf": null,
+        "snowPsf": null
+      }
+    },
+    "footprint": null
+  },
+  "assumptions": [
+    "Inches are canonical. Exterior footprint is exact. Ridge-relative side walls own corners; end walls butt inside them without positive-volume corner overlap.",
+    "Story heights are clear interior heights. Slabs occur only between stories, inside walls. Lower exterior walls continue through the slab edge; floor bearing and connections remain conceptual.",
+    "Wall tops are conservatively blanked and clipped to the roof underside: an explicit conceptual bevel/seat gives geometric contact, without an engineered bearing or connection detail.",
+    "Roof panels shear vertically downward by normal thickness divided by slope cosine. Ridge and hip boundaries are ideal miters; no roof-face overlap, tolerance, support or capacity approval is implied.",
+    "Strong axes are vertical for walls, down-slope for roofs and the selected building axis for floors. Each panel blank keeps that direction; no grain rotation or unsupported cross-span splice is added to make stock fit.",
+    "Hip roofs use the minimum of four equal-pitch planes over the projected roof rectangle. Independent overhangs can give different outer eave elevations; the geometric ridge follows the longer footprint axis.",
+    "Manual p30 has 4-inch typical lap profiles, equal half-depths and two horizontal 1/4-inch lip-to-shoulder clearances: assembled overlap is 3.75 inches. Handedness is a reversible conceptual choice; no vertical machining tolerance is invented.",
+    "Manual p32 has a 4-inch HOLD recess from shoulder to own panel edge, a 7.75-inch plywood strip, 0.75-inch preferred recess depth, 1/8–1/4-inch typical plywood-edge clearance and a 1/4-inch maximum panel gap. Mirrored 4-inch recesses and centered plywood are explicit assembly interpretations.",
+    "The default 1/8-inch spline panel gap is a chosen assumption within the source maximum, not a manufacturer-mandated gap. Each lateral clearance is (8 + panel gap - 7.75)/2; zero-gap placement still leaves 1/8 inch at each plywood edge.",
+    "Default 0.75-inch nominal plywood thickness is an ASSUMPTION; actual product thickness and grade are unverified. Explicit null retains unknown-thickness outlines. Preferred recess depth does not establish plywood thickness. Sheet layout, end splices, hardware and supplier quantities remain unresolved.",
+    "Source-clearance profile revision reinterprets older saved designs: former half-lap zero-clearance profiles and 3.875-inch spline recess allocations are corrected. Imported legacy v2 missing a gap field uses zero panel gap to preserve prior panel positioning, but physical profiles/quantities may change.",
+    "Shaped parts use conservative rectangular blanks, without triangular nesting. Best-found guillotine packing compares two seam distributions, three orders and three stock-length preferences; it is not a global optimum.",
+    "Potential reusable rectangles at least 12 by 12 inches are uncredited inventory. Stock-incomplete demand withholds complete purchase/waste/utilization metrics. Openings, foundation, capacity equations, prices and engineering approval are excluded.",
+    "Disabled end recesses preserve the original shell. Active end setbacks apply to every story and follow the selected roof planes; roof support, return-wall joints, split floor-domain connections and exposed balcony suitability require engineering. Access flags create no opening; guard outlines have no assumed height or material quantity.",
+    "Interior support geometry is conceptual. The manual bay target and editable beam/post sections are chosen assumptions; no required or safe member size, strength, engineered connection, foundation size or floor-seat detail is inferred.",
+    "A full transverse interior bearing line divides a floor into independent panel bays with unmachined conceptual butt end seams. Bearing-face clear spans, centerline-to-centerline panel cut lengths and beam clear spans have distinct roles. Continuity and adequate bearing are not established.",
+    "CLT bearing walls use the sourced panel catalog and contribute to CLT purchases. Beam and post gross volumes remain separate glulam or generic timber quantities; procurement stock, machining, prices and structural capacity are unknown.",
+    "Roof beam width is horizontal and chosen depth is vertical. Raked and segmented roof beams and roof-clipped posts follow actual underside planes as concept geometry; no standard rectangular glulam section or strength is inferred. Roof-face slope distances, projected plan distances and panel blank lengths are separate."
+  ]
+}

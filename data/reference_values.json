@@ -1,0 +1,106 @@
+{
+  "version": "1.0.0",
+  "records": [
+    {
+      "id": "TL300S",
+      "grade": "V3+",
+      "species": "Southern Pine",
+      "major": {
+        "FbS_lb_ft_per_ft": 2150,
+        "EI_million_lb_in2_per_ft": 95,
+        "GA_million_lb_per_ft": 0.53,
+        "Vs_lb_per_ft": 1820
+      },
+      "minor": {
+        "FbS_lb_ft_per_ft": 290,
+        "EI_million_lb_in2_per_ft": 3.6,
+        "GA_million_lb_per_ft": 0.53,
+        "Vs_lb_per_ft": 605
+      },
+      "status": "unadjusted_ASD_reference_only",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 14,
+          "printed_page": 14,
+          "locator": "ASD reference design values, TL300S"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 5,
+          "printed_page": 5,
+          "locator": "Table 3 V3+, TL300S"
+        }
+      ]
+    },
+    {
+      "id": "TL500S",
+      "grade": "V3+",
+      "species": "Southern Pine",
+      "major": {
+        "FbS_lb_ft_per_ft": 4950,
+        "EI_million_lb_in2_per_ft": 363,
+        "GA_million_lb_per_ft": 1.05,
+        "Vs_lb_per_ft": 3025
+      },
+      "minor": {
+        "FbS_lb_ft_per_ft": 2525,
+        "EI_million_lb_in2_per_ft": 95,
+        "GA_million_lb_per_ft": 1.05,
+        "Vs_lb_per_ft": 1820
+      },
+      "status": "unadjusted_ASD_reference_only",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 14,
+          "printed_page": 14,
+          "locator": "ASD reference design values, TL500S"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 5,
+          "printed_page": 5,
+          "locator": "Table 3 V3+, TL500S"
+        }
+      ]
+    },
+    {
+      "id": "TL700S",
+      "grade": "V3+",
+      "species": "Southern Pine",
+      "major": {
+        "FbS_lb_ft_per_ft": 8750,
+        "EI_million_lb_in2_per_ft": 900,
+        "GA_million_lb_per_ft": 1.58,
+        "Vs_lb_per_ft": 4225
+      },
+      "minor": {
+        "FbS_lb_ft_per_ft": 5825,
+        "EI_million_lb_in2_per_ft": 363,
+        "GA_million_lb_per_ft": 1.58,
+        "Vs_lb_per_ft": 3025
+      },
+      "status": "unadjusted_ASD_reference_only",
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 14,
+          "printed_page": 14,
+          "locator": "ASD reference design values, TL700S"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 5,
+          "printed_page": 5,
+          "locator": "Table 3 V3+, TL700S"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Specification guide GA heading prints a dimensionally conflicting in2 unit; ESR Table 3 states million lbf/ft. Both original PDFs retained; normalized unit follows ESR, not an assumed equation.",
+    "ESR Table 3 footnote 1 and section 4.3 require adjustments; reference values are not allowable project capacities.",
+    "Specification table cites shear analogy method PRG 320-2019."
+  ]
+}

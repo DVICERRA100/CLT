@@ -1,0 +1,33 @@
+{
+  "version": "1.0.0",
+  "records": [
+    {
+      "id": "spec",
+      "path": "sources/20250725_SterlingSpecGuide2025-1.pdf",
+      "library_file_id": "libfile_377c7767547881919656243ae01d04da",
+      "sha256": "8d3bc79a6cda54066869b49f4dfa1d2e4b1fa511e53d2fe9e53812d1691c0245",
+      "role": "primary"
+    },
+    {
+      "id": "manual",
+      "path": "sources/20251008_Sterling-Design-Manual_web.pdf",
+      "library_file_id": "libfile_986ada032920819185119d332b1e48b1",
+      "sha256": "1facfdba5f545172fe69fb22eee11951b3b397348a5715229c2929b264bb2f74",
+      "role": "primary"
+    },
+    {
+      "id": "esr",
+      "path": "sources/ESR-5053.pdf",
+      "library_file_id": "libfile_f45716e29f1081919ec1934fb31ab5fd",
+      "sha256": "ce0d4605ada69997f85b94ab41699949a724c3b43bb7850f4bc7c9ecd4bf03b0",
+      "role": "primary"
+    },
+    {
+      "id": "index",
+      "path": "sources/00_START_HERE_Sterling_Reference_Index.pdf",
+      "library_file_id": "libfile_9253ad2383f88191927785a789e9947b",
+      "sha256": "c15241d5f5ea6f27f451e8491c4404fa34faac24ad27e1b73507ec250f5ba881",
+      "role": "navigation_only"
+    }
+  ]
+}

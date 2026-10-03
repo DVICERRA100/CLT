@@ -1,0 +1,719 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sterling-shell-v2-design",
+  "title": "Sterling conceptual shell design v2",
+  "description": "Canonical inches; source CLT panel/joint facts; integrated recessed floor and roof support concepts across gable, shed, flat and hip roofs. Editable sections and target bay lengths are chosen geometric assumptions. Model validation enforces actual occupied domains, targets, contacts and intersections. No structural or fabrication approval.",
+  "type": "object",
+  "required": [
+    "format",
+    "units",
+    "catalogVersion",
+    "state"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "sterling-shell-v2"
+    },
+    "units": {
+      "const": "inches"
+    },
+    "catalogVersion": {
+      "const": "1.0.0"
+    },
+    "state": {
+      "type": "object",
+      "required": [
+        "length",
+        "width",
+        "storyHeights",
+        "floorPly",
+        "floorAxis",
+        "roof",
+        "pitch",
+        "eaveOverhang",
+        "rakeOverhang",
+        "ridge",
+        "wallPly",
+        "roofPly",
+        "kerf",
+        "joint",
+        "splineThickness",
+        "splinePanelGap",
+        "recess",
+        "supportLayout"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "length": {
+          "type": "number",
+          "minimum": 48,
+          "maximum": 1200
+        },
+        "width": {
+          "type": "number",
+          "minimum": 48,
+          "maximum": 1200
+        },
+        "storyHeights": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 24,
+            "maximum": 300
+          }
+        },
+        "floorPly": {
+          "enum": [
+            "TL300S",
+            "TL500S",
+            "TL700S"
+          ]
+        },
+        "floorAxis": {
+          "enum": [
+            "length",
+            "width"
+          ]
+        },
+        "roof": {
+          "enum": [
+            "gable",
+            "shed",
+            "flat",
+            "hip"
+          ]
+        },
+        "pitch": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 18
+        },
+        "eaveOverhang": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 48
+        },
+        "rakeOverhang": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 48
+        },
+        "ridge": {
+          "enum": [
+            "length",
+            "width"
+          ]
+        },
+        "wallPly": {
+          "enum": [
+            "TL300S",
+            "TL500S",
+            "TL700S"
+          ]
+        },
+        "roofPly": {
+          "enum": [
+            "TL300S",
+            "TL500S",
+            "TL700S"
+          ]
+        },
+        "kerf": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "joint": {
+          "enum": [
+            "butt",
+            "half_lap",
+            "recessed_spline"
+          ]
+        },
+        "splineThickness": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "maximum": 0.75
+        },
+        "splinePanelGap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.25
+        },
+        "recess": {
+          "$ref": "#/$defs/recess"
+        },
+        "supportLayout": {
+          "$ref": "#/$defs/supportLayout"
+        },
+        "footprint": {
+          "description": "Chosen orthogonal exterior outline in canonical inches. Null or absent retains the legacy rectangular/recessed model. Runtime validation enforces topology, bounds, inset and support/recess compatibility; no structural approval.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "vertices",
+                "wallIds"
+              ],
+              "properties": {
+                "version": {
+                  "const": 1
+                },
+                "vertices": {
+                  "type": "array",
+                  "minItems": 4,
+                  "maxItems": 64,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1200
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1200
+                      }
+                    ],
+                    "items": false
+                  }
+                },
+                "wallIds": {
+                  "type": "array",
+                  "minItems": 4,
+                  "maxItems": 64,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "roof": {
+                "const": "flat"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pitch": {
+                "const": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "pitch": {
+                "minimum": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "intent": {
+      "$ref": "#/$defs/intent"
+    },
+    "design": {
+      "$ref": "#/$defs/design"
+    }
+  },
+  "$defs": {
+    "recessEnd": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "depth",
+        "segment",
+        "balconyFloor",
+        "accessRequired"
+      ],
+      "properties": {
+        "depth": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "segment": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "width"
+          ],
+          "properties": {
+            "start": {
+              "type": "number",
+              "minimum": 0
+            },
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "balconyFloor": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 2,
+          "maximum": 4
+        },
+        "accessRequired": {
+          "const": true
+        }
+      }
+    },
+    "recess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "front",
+        "back"
+      ],
+      "properties": {
+        "front": {
+          "$ref": "#/$defs/recessEnd"
+        },
+        "back": {
+          "$ref": "#/$defs/recessEnd"
+        }
+      }
+    },
+    "supportWall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "supportedFloor",
+        "kind",
+        "axis",
+        "position",
+        "start",
+        "end",
+        "layup"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+          "not": {
+            "pattern": "^(?:W|G|R|F|B|BW|J)\\d+$"
+          }
+        },
+        "supportedFloor": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 4
+            },
+            {
+              "const": "roof"
+            }
+          ]
+        },
+        "kind": {
+          "const": "bearing_wall"
+        },
+        "axis": {
+          "enum": [
+            "length",
+            "width"
+          ]
+        },
+        "position": {
+          "type": "number",
+          "minimum": 0
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0
+        },
+        "end": {
+          "type": "number",
+          "minimum": 0
+        },
+        "layup": {
+          "enum": [
+            "TL300S",
+            "TL500S",
+            "TL700S"
+          ]
+        }
+      }
+    },
+    "supportColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "at",
+        "material",
+        "width",
+        "depth"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+          "not": {
+            "pattern": "^(?:W|G|R|F|B|BW|J)\\d+$"
+          }
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0
+        },
+        "material": {
+          "enum": [
+            "glulam",
+            "generic_timber"
+          ]
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 1e-08
+        },
+        "depth": {
+          "type": "number",
+          "exclusiveMinimum": 1e-08
+        }
+      }
+    },
+    "supportBeam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "supportedFloor",
+        "kind",
+        "axis",
+        "position",
+        "start",
+        "end",
+        "beam",
+        "columns"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+          "not": {
+            "pattern": "^(?:W|G|R|F|B|BW|J)\\d+$"
+          }
+        },
+        "supportedFloor": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 4
+            },
+            {
+              "const": "roof"
+            }
+          ]
+        },
+        "kind": {
+          "const": "beam_columns"
+        },
+        "axis": {
+          "enum": [
+            "length",
+            "width"
+          ]
+        },
+        "position": {
+          "type": "number",
+          "minimum": 0
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0
+        },
+        "end": {
+          "type": "number",
+          "minimum": 0
+        },
+        "beam": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "material",
+            "width",
+            "depth"
+          ],
+          "properties": {
+            "material": {
+              "enum": [
+                "glulam",
+                "generic_timber"
+              ]
+            },
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 1e-08
+            },
+            "depth": {
+              "type": "number",
+              "exclusiveMinimum": 1e-08
+            }
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/supportColumn"
+          }
+        }
+      }
+    },
+    "keepOpenZone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "story",
+        "x",
+        "y",
+        "width",
+        "depth",
+        "minHeadroomIn"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+          "not": {
+            "pattern": "^(?:W|G|R|F|B|BW|J)\\d+$"
+          }
+        },
+        "story": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 1e-08
+        },
+        "depth": {
+          "type": "number",
+          "exclusiveMinimum": 1e-08
+        },
+        "minHeadroomIn": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 1e-08
+        }
+      }
+    },
+    "supportLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assemblies",
+        "keepOpenZones",
+        "manualTargetBayIn",
+        "loads"
+      ],
+      "properties": {
+        "assemblies": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/supportWall"
+              },
+              {
+                "$ref": "#/$defs/supportBeam"
+              }
+            ]
+          }
+        },
+        "keepOpenZones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/keepOpenZone"
+          }
+        },
+        "manualTargetBayIn": {
+          "type": "number",
+          "exclusiveMinimum": 1e-08
+        },
+        "loads": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "livePsf",
+            "superimposedDeadPsf"
+          ],
+          "properties": {
+            "livePsf": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "superimposedDeadPsf": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "snowPsf": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Roof snow load in psf, distinct from floor live load. Absent only in legacy exports; migrated to null."
+            }
+          }
+        }
+      }
+    },
+    "intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixedLength",
+        "fixedWidth",
+        "minFootprintAreaIn2",
+        "desiredFootprintAreaIn2",
+        "maxDimensionChangeIn",
+        "supportPreference"
+      ],
+      "properties": {
+        "fixedLength": {
+          "type": "boolean"
+        },
+        "fixedWidth": {
+          "type": "boolean"
+        },
+        "minFootprintAreaIn2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "desiredFootprintAreaIn2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "maxDimensionChangeIn": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1200
+        },
+        "supportPreference": {
+          "enum": [
+            "balanced",
+            "open_rooms"
+          ]
+        }
+      },
+      "description": "User architectural constraints in canonical inches; areas are square inches. No loads, capacities or approval are inferred."
+    },
+    "design": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "id",
+        "parentId"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]*[^\\s\\u0000-\\u001f\\u007f])?$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]*[^\\s\\u0000-\\u001f\\u007f])?$"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]*[^\\s\\u0000-\\u001f\\u007f])?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "description": "Portable named recipe identity. A variant has a distinct ID and retains its source parentId. Workflow progress and autosave times stay local."
+    }
+  }
+}

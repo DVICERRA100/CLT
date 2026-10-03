@@ -1,0 +1,63 @@
+{
+  "version": "1.0.0",
+  "records": [
+    {
+      "id": "spec_span_guidance",
+      "span_definition": "distance_between_supports",
+      "panel_self_weight_included": true,
+      "dead_load_basis": "superimposed",
+      "intended_axis": "major_long_direction_parallel_face_layer",
+      "axis_provenance": {
+        "source_id": "manual",
+        "pdf_page": 26,
+        "printed_page": 26,
+        "locator": "Panel orientation and grain direction"
+      },
+      "support_condition": "not_explicitly_defined_in_table_notes",
+      "bearing_length_in": null,
+      "deflection_ratio_limit": null,
+      "vibration_numeric_limit": null,
+      "load_distribution": "not_explicitly_defined_in_table_notes",
+      "factors": {
+        "Cd": 1.0,
+        "Cm": 1.0,
+        "Ct": 1.0,
+        "Cl": 1.0,
+        "Kcr": 2.0
+      },
+      "notes": [
+        "Tables cite IBC/NDS minimum flexure, shear and long-term creep requirements.",
+        "Minimum vibration checks cite CLT Handbook US edition; detailed demand and analysis require a design professional.",
+        "Guidance only; final design belongs to the design professional of record.",
+        "Notes printed on p18 are retained with their exact scope location; no numeric deflection or support model is inferred.",
+        "ESR sections 4.3/5.2 require dry service, lumber in-service moisture below 16%."
+      ],
+      "provenance": [
+        {
+          "source_id": "spec",
+          "pdf_page": 14,
+          "printed_page": 14,
+          "locator": "Span introduction"
+        },
+        {
+          "source_id": "spec",
+          "pdf_page": 18,
+          "printed_page": 18,
+          "locator": "Notes 1-5"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 2,
+          "printed_page": 2,
+          "locator": "4.3"
+        },
+        {
+          "source_id": "esr",
+          "pdf_page": 3,
+          "printed_page": 3,
+          "locator": "5.2"
+        }
+      ]
+    }
+  ]
+}

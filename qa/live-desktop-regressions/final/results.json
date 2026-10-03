@@ -1,0 +1,917 @@
+{
+  "phase": "live desktop building journey",
+  "created": "2026-10-03T04:18:48.830Z",
+  "url": "http://127.0.0.1:4173",
+  "checks": [
+    {
+      "name": "First launch 1440 keeps empty inspector closed and preserves camera during real analysis",
+      "status": "pass",
+      "stage": {
+        "x": 0,
+        "y": 112,
+        "width": 1440,
+        "height": 673
+      },
+      "live": {
+        "x": 0,
+        "y": 785,
+        "width": 1440,
+        "height": 82
+      },
+      "markers": 0
+    },
+    {
+      "name": "Opening desktop 1440×900 keeps house central and analysis stationary",
+      "status": "pass"
+    },
+    {
+      "name": "First launch 1920 keeps empty inspector closed and preserves camera during real analysis",
+      "status": "pass",
+      "stage": {
+        "x": 0,
+        "y": 112,
+        "width": 1920,
+        "height": 853
+      },
+      "live": {
+        "x": 0,
+        "y": 965,
+        "width": 1920,
+        "height": 82
+      },
+      "markers": 0
+    },
+    {
+      "name": "Opening desktop 1920×1080 keeps house central and analysis stationary",
+      "status": "pass"
+    },
+    {
+      "name": "First launch 1280 keeps empty inspector closed and preserves camera during real analysis",
+      "status": "pass",
+      "stage": {
+        "x": 0,
+        "y": 112,
+        "width": 1280,
+        "height": 573
+      },
+      "live": {
+        "x": 0,
+        "y": 685,
+        "width": 1280,
+        "height": 82
+      },
+      "markers": 0
+    },
+    {
+      "name": "Opening desktop 1280×800 keeps house central and analysis stationary",
+      "status": "pass"
+    },
+    {
+      "name": "Import and initial analysis preserve deliberately unassigned original axis exactly",
+      "status": "pass",
+      "axis": "length",
+      "unassigned": 3
+    },
+    {
+      "name": "Native room edit triggers real 3-panel stock-fit correction without Review or camera movement",
+      "status": "pass",
+      "preview": {
+        "kind": "room",
+        "valid": true,
+        "message": "",
+        "command": {
+          "type": "addRoom",
+          "level": 1,
+          "a": [
+            24,
+            24
+          ],
+          "b": [
+            144,
+            96
+          ]
+        },
+        "points": [
+          [
+            24,
+            24
+          ],
+          [
+            144,
+            24
+          ],
+          [
+            144,
+            96
+          ],
+          [
+            24,
+            96
+          ]
+        ],
+        "dimensions": {
+          "width": 120,
+          "depth": 72,
+          "areaFt2": 60,
+          "text": "60.0 ft²"
+        },
+        "guides": [
+          {
+            "axis": "x",
+            "value": 144,
+            "kind": "grid",
+            "objectId": null
+          },
+          {
+            "axis": "y",
+            "value": 96,
+            "kind": "grid",
+            "objectId": null
+          }
+        ],
+        "snapPoint": [
+          144,
+          96
+        ],
+        "altOverride": false
+      },
+      "activity": "Panels adjusted · 3 panels now fit stock · +5 cuts",
+      "stockCount": 39,
+      "deltas": {
+        "lengthIn": 0,
+        "widthIn": 0,
+        "footprintAreaFt2": 0,
+        "roomAreaFt2": 0,
+        "panelCount": 1,
+        "stockCount": null,
+        "cutCount": 5,
+        "cutLengthIn": -224.25,
+        "floorPanelCount": 1,
+        "floorCutLengthIn": -224.25,
+        "maxFloorPanelCutLengthIn": -144,
+        "floorSeamCount": 1,
+        "bayCount": 0,
+        "purchasedCltVolumeIn3": null,
+        "installedCltVolumeIn3": 550.46484375,
+        "framedAreaFt2": 0,
+        "beamCount": 0,
+        "postCount": 0,
+        "supportMemberVolumeIn3": 0,
+        "unassignedCount": -3,
+        "before": {
+          "lengthIn": 360,
+          "widthIn": 216,
+          "footprintAreaFt2": 540,
+          "roomAreaFt2": 60,
+          "panelCount": 47,
+          "stockCount": null,
+          "cutCount": 54,
+          "cutLengthIn": 5799.765786499875,
+          "floorPanelCount": 3,
+          "floorCutLengthIn": 1055.25,
+          "maxFloorPanelCutLengthIn": 351.75,
+          "floorSeamCount": 2,
+          "bayCount": 0,
+          "purchasedCltVolumeIn3": null,
+          "installedCltVolumeIn3": 2278296.8714950783,
+          "framedAreaFt2": 288,
+          "beamCount": 0,
+          "postCount": 0,
+          "supportMemberVolumeIn3": 0,
+          "unassignedCount": 3,
+          "completeStockFit": false
+        },
+        "after": {
+          "lengthIn": 360,
+          "widthIn": 216,
+          "footprintAreaFt2": 540,
+          "roomAreaFt2": 60,
+          "panelCount": 48,
+          "stockCount": 39,
+          "cutCount": 59,
+          "cutLengthIn": 5575.515786499875,
+          "floorPanelCount": 4,
+          "floorCutLengthIn": 831,
+          "maxFloorPanelCutLengthIn": 207.75,
+          "floorSeamCount": 3,
+          "bayCount": 0,
+          "purchasedCltVolumeIn3": 3088118,
+          "installedCltVolumeIn3": 2278847.3363388283,
+          "framedAreaFt2": 288,
+          "beamCount": 0,
+          "postCount": 0,
+          "supportMemberVolumeIn3": 0,
+          "unassignedCount": 0,
+          "completeStockFit": true
+        },
+        "structuralStatus": "NOT_EVALUATED",
+        "cutLengthBasis": "sum of rectangular CLT blank lengths, not saw travel",
+        "areaBasis": "gross occupied enclosure before wall inset"
+      }
+    },
+    {
+      "name": "Actual downloadable quantities immediately contain corrected project and complete takeoff",
+      "status": "pass",
+      "stockCount": 39,
+      "unassigned": []
+    },
+    {
+      "name": "One Undo reverses initiating geometry plus correction; Redo and refresh restore exact corrected state",
+      "status": "pass"
+    },
+    {
+      "name": "Real stock repair follows native edit with visible quantities and folded Undo Redo",
+      "status": "pass"
+    },
+    {
+      "name": "Imported Fixed dismiss stock issue remains visible from Floor 1 with genuine manual Turn panels",
+      "status": "pass",
+      "unassigned": 3,
+      "proposalId": "assist-orientation-17ts31i",
+      "descriptor": {
+        "kind": "orientation",
+        "axis": "width",
+        "levels": [
+          2
+        ]
+      }
+    },
+    {
+      "name": "Stock repair Proposed hides repaired failure markers; Original and Close recover three while canonical house camera floor stay exact",
+      "status": "pass"
+    },
+    {
+      "name": "Imported Fixed dismiss manual repair assigns actual stock and one Undo recovers exact original",
+      "status": "pass"
+    },
+    {
+      "name": "Imported Fixed dismiss quiets repair without hiding required stock-fit status",
+      "status": "pass",
+      "proposalId": "assist-orientation-17ts31i",
+      "attention": [
+        {
+          "id": "assist-orientation-17ts31i",
+          "key": "{\"construction\":null,\"floors\":[{\"columns\":[],\"level\":1,\"rooms\":[],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-1\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-2\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-3\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-4\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"}],\"zones\":[]},{\"columns\":[],\"level\":2,\"rooms\":[],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-5\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-6\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-7\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-8\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"}],\"zones\":[]}],\"kind\":\"orientation\",\"requirements\":{\"lockFootprint\":true,\"minAreaFt2\":0},\"shell\":{\"eaveOverhang\":12,\"floorAxis\":\"length\",\"floorPly\":\"TL500S\",\"footprint\":null,\"joint\":\"recessed_spline\",\"kerf\":0.125,\"length\":360,\"pitch\":6,\"rakeOverhang\":12,\"recess\":{\"back\":null,\"front\":null},\"ridge\":\"length\",\"roof\":\"gable\",\"roofPly\":\"TL500S\",\"splinePanelGap\":0.125,\"splineThickness\":0.75,\"storyHeights\":[108,108],\"supportLayout\":{\"assemblies\":[],\"keepOpenZones\":[],\"loads\":{\"livePsf\":null,\"snowPsf\":null,\"superimposedDeadPsf\":null},\"manualTargetBayIn\":96},\"wallPly\":\"TL300S\",\"width\":216},\"targetShell\":null,\"wallIds\":[]}"
+        }
+      ]
+    },
+    {
+      "name": "Imported Fixed dismiss reload preserves exact unassigned original status and attention deadline",
+      "status": "pass"
+    },
+    {
+      "name": "Imported Fixed stock-fit repair dismiss retains required status and exact manual history",
+      "status": "pass"
+    },
+    {
+      "name": "Imported Fixed snooze stock issue remains visible from Floor 1 with genuine manual Turn panels",
+      "status": "pass",
+      "unassigned": 3,
+      "proposalId": "assist-orientation-17ts31i",
+      "descriptor": {
+        "kind": "orientation",
+        "axis": "width",
+        "levels": [
+          2
+        ]
+      }
+    },
+    {
+      "name": "Imported Fixed snooze manual repair assigns actual stock and one Undo recovers exact original",
+      "status": "pass"
+    },
+    {
+      "name": "Imported Fixed snooze quiets repair without hiding required stock-fit status",
+      "status": "pass",
+      "proposalId": "assist-orientation-17ts31i",
+      "attention": [
+        {
+          "id": "assist-orientation-17ts31i",
+          "key": "{\"construction\":null,\"floors\":[{\"columns\":[],\"level\":1,\"rooms\":[],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-1\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-2\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-3\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-4\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"}],\"zones\":[]},{\"columns\":[],\"level\":2,\"rooms\":[],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-5\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-6\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-7\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-8\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"}],\"zones\":[]}],\"kind\":\"orientation\",\"requirements\":{\"lockFootprint\":true,\"minAreaFt2\":0},\"shell\":{\"eaveOverhang\":12,\"floorAxis\":\"length\",\"floorPly\":\"TL500S\",\"footprint\":null,\"joint\":\"recessed_spline\",\"kerf\":0.125,\"length\":360,\"pitch\":6,\"rakeOverhang\":12,\"recess\":{\"back\":null,\"front\":null},\"ridge\":\"length\",\"roof\":\"gable\",\"roofPly\":\"TL500S\",\"splinePanelGap\":0.125,\"splineThickness\":0.75,\"storyHeights\":[108,108],\"supportLayout\":{\"assemblies\":[],\"keepOpenZones\":[],\"loads\":{\"livePsf\":null,\"snowPsf\":null,\"superimposedDeadPsf\":null},\"manualTargetBayIn\":96},\"wallPly\":\"TL300S\",\"width\":216},\"targetShell\":null,\"wallIds\":[]}",
+          "until": 1791001454287
+        }
+      ]
+    },
+    {
+      "name": "Imported Fixed snooze reload preserves exact unassigned original status and attention deadline",
+      "status": "pass"
+    },
+    {
+      "name": "Imported Fixed stock-fit repair snooze retains required status and exact manual history",
+      "status": "pass"
+    },
+    {
+      "name": "Real catalog purchase drops 18,975in³ while rooms requirements and support identities remain exact",
+      "status": "pass",
+      "before": 2010844,
+      "after": 1991869,
+      "exportedPurchasedFt2": 2766.3888888888887,
+      "beforePurchasedFt2": 2785.5555555555557,
+      "maxBlankBefore": 207.75,
+      "maxBlankAfter": 171.75,
+      "cutCountTradeoff": 1
+    },
+    {
+      "name": "Real complete-takeoff purchase improvement remains visible and preserves all architecture",
+      "status": "pass"
+    },
+    {
+      "name": "Fixed mode retains explicit length layout after a qualifying real edit",
+      "status": "pass"
+    },
+    {
+      "name": "Explicit panel-axis changes and refresh preserve the exact selected layout despite a real eligible correction",
+      "status": "pass"
+    },
+    {
+      "name": "Fixed mode and explicit panel-axis selection prevent automatic rewriting",
+      "status": "pass"
+    },
+    {
+      "name": "Real pending analysis is superseded and cannot correct a newer fixed-layout house",
+      "status": "pass",
+      "pendingAnalysisId": 3,
+      "currentAnalysisId": 4,
+      "pendingSignature": "{\"architecture\":{\"floors\":[{\"columns\":[],\"id\":\"floor-1\",\"level\":1,\"rooms\":[{\"id\":\"room-9\",\"locked\":false,\"minAreaFt2\":0,\"name\":\"Room 1\",\"polygon\":[[24,24],[144,24],[144,96],[24,96]]}],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-1\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-2\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-3\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-4\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[24,24],\"b\":[144,24],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-10\",\"locked\":false,\"roomIds\":[\"room-9\"],\"segments\":[],\"source\":\"room\"},{\"a\":[144,24],\"b\":[144,96],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-11\",\"locked\":false,\"roomIds\":[\"room-9\"],\"segments\":[],\"source\":\"room\"},{\"a\":[144,96],\"b\":[24,96],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-12\",\"locked\":false,\"roomIds\":[\"room-9\"],\"segments\":[],\"source\":\"room\"},{\"a\":[24,96],\"b\":[24,24],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-13\",\"locked\":false,\"roomIds\":[\"room-9\"],\"segments\":[],\"source\":\"room\"}],\"zones\":[]},{\"columns\":[],\"id\":\"floor-2\",\"level\":2,\"rooms\":[],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-5\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-6\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-7\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-8\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"}],\"zones\":[]}],\"nextId\":14,\"version\":1},\"requirements\":{\"lockFootprint\":true,\"minAreaFt2\":0},\"shell\":{\"eaveOverhang\":12,\"floorAxis\":\"length\",\"floorPly\":\"TL500S\",\"footprint\":null,\"joint\":\"recessed_spline\",\"kerf\":0.125,\"length\":360,\"pitch\":6,\"rakeOverhang\":12,\"recess\":{\"back\":null,\"front\":null},\"ridge\":\"length\",\"roof\":\"gable\",\"roofPly\":\"TL500S\",\"splinePanelGap\":0.125,\"splineThickness\":0.75,\"storyHeights\":[108,108],\"supportLayout\":{\"assemblies\":[],\"keepOpenZones\":[],\"loads\":{\"livePsf\":null,\"snowPsf\":null,\"superimposedDeadPsf\":null},\"manualTargetBayIn\":96},\"wallPly\":\"TL300S\",\"width\":216},\"version\":3}",
+      "currentSignature": "{\"architecture\":{\"floors\":[{\"columns\":[],\"id\":\"floor-1\",\"level\":1,\"rooms\":[{\"id\":\"room-9\",\"locked\":false,\"minAreaFt2\":0,\"name\":\"Room 1\",\"polygon\":[[24,24],[144,24],[144,96],[24,96]]},{\"id\":\"room-14\",\"locked\":false,\"minAreaFt2\":0,\"name\":\"Room 2\",\"polygon\":[[144,24],[264,24],[264,96],[144,96]]}],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-1\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-2\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-3\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-4\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[24,24],\"b\":[144,24],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-10\",\"locked\":false,\"roomIds\":[\"room-9\"],\"segments\":[],\"source\":\"room\"},{\"a\":[144,24],\"b\":[144,96],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-11\",\"locked\":false,\"roomIds\":[\"room-14\",\"room-9\"],\"segments\":[],\"source\":\"room\"},{\"a\":[144,96],\"b\":[24,96],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-12\",\"locked\":false,\"roomIds\":[\"room-9\"],\"segments\":[],\"source\":\"room\"},{\"a\":[24,96],\"b\":[24,24],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-13\",\"locked\":false,\"roomIds\":[\"room-9\"],\"segments\":[],\"source\":\"room\"},{\"a\":[144,24],\"b\":[264,24],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-15\",\"locked\":false,\"roomIds\":[\"room-14\"],\"segments\":[],\"source\":\"room\"},{\"a\":[264,24],\"b\":[264,96],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-16\",\"locked\":false,\"roomIds\":[\"room-14\"],\"segments\":[],\"source\":\"room\"},{\"a\":[264,96],\"b\":[144,96],\"bearing\":\"nonbearing\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-17\",\"locked\":false,\"roomIds\":[\"room-14\"],\"segments\":[],\"source\":\"room\"}],\"zones\":[]},{\"columns\":[],\"id\":\"floor-2\",\"level\":2,\"rooms\":[],\"walls\":[{\"a\":[0,0],\"b\":[360,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-1\",\"id\":\"wall-5\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,0],\"b\":[360,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-2\",\"id\":\"wall-6\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[360,216],\"b\":[0,216],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-3\",\"id\":\"wall-7\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"},{\"a\":[0,216],\"b\":[0,0],\"bearing\":\"candidate\",\"construction\":\"clt\",\"exteriorId\":\"exterior-wall-4\",\"id\":\"wall-8\",\"locked\":false,\"roomIds\":[],\"segments\":[],\"source\":\"exterior\"}],\"zones\":[]}],\"nextId\":18,\"version\":1},\"requirements\":{\"lockFootprint\":true,\"minAreaFt2\":0},\"shell\":{\"eaveOverhang\":12,\"floorAxis\":\"length\",\"floorPly\":\"TL500S\",\"footprint\":null,\"joint\":\"recessed_spline\",\"kerf\":0.125,\"length\":360,\"pitch\":6,\"rakeOverhang\":12,\"recess\":{\"back\":null,\"front\":null},\"ridge\":\"length\",\"roof\":\"gable\",\"roofPly\":\"TL500S\",\"splinePanelGap\":0.125,\"splineThickness\":0.75,\"storyHeights\":[108,108],\"supportLayout\":{\"assemblies\":[],\"keepOpenZones\":[],\"loads\":{\"livePsf\":null,\"snowPsf\":null,\"superimposedDeadPsf\":null},\"manualTargetBayIn\":96},\"wallPly\":\"TL300S\",\"width\":216},\"version\":3}"
+    },
+    {
+      "name": "Rapid successive edits and mode changes discard stale correction work",
+      "status": "pass"
+    },
+    {
+      "name": "Real selection reanalysis preserves current revision correction and its folded Undo",
+      "status": "pass",
+      "pendingAnalysisId": 3,
+      "selectedAnalysisId": 3,
+      "selectedId": "wall-10"
+    },
+    {
+      "name": "Selecting an object during pending analysis preserves the initiating correction transaction",
+      "status": "pass"
+    },
+    {
+      "name": "Native building draws adjacent rooms on both floors and ground keep-open area without Review",
+      "status": "pass",
+      "sharedId": "wall-21",
+      "roomCounts": [
+        2,
+        2
+      ]
+    },
+    {
+      "name": "Five visible construction choices retain one shared boundary and exact room IDs",
+      "status": "pass"
+    },
+    {
+      "name": "Native shared-wall body drag moves only actual selected floor and Undo recovers whole project",
+      "status": "pass"
+    },
+    {
+      "name": "Native endpoint stretch updates a real drawn wall and Undo restores exact geometry",
+      "status": "pass"
+    },
+    {
+      "name": "Single visible keep-open placement conflict preserves project quantities revision and actual Undo Redo history",
+      "status": "pass",
+      "preview": {
+        "kind": "column",
+        "valid": false,
+        "message": "Column column-29 conflicts with keep-open zone Keep open 1",
+        "command": {
+          "type": "addColumn",
+          "level": 1,
+          "point": [
+            240,
+            144
+          ]
+        },
+        "points": [
+          [
+            237,
+            141
+          ],
+          [
+            243,
+            141
+          ],
+          [
+            243,
+            147
+          ],
+          [
+            237,
+            147
+          ]
+        ],
+        "dimensions": {
+          "width": 6,
+          "depth": 6,
+          "text": "20′ 0″, 12′ 0″"
+        },
+        "guides": [],
+        "snapPoint": [
+          239.99999317493302,
+          144.00000041277337
+        ],
+        "altOverride": false
+      },
+      "revision": 16
+    },
+    {
+      "name": "Native two-floor shared-room construction and wall gestures remain editable",
+      "status": "pass"
+    },
+    {
+      "name": "Real full-span room edit automatically previews a measured closed CLT fix without Review",
+      "status": "pass",
+      "descriptor": {
+        "kind": "boundary",
+        "wallIds": [
+          "wall-12"
+        ],
+        "levels": [
+          1
+        ],
+        "construction": "clt",
+        "axis": "width"
+      },
+      "deltas": {
+        "lengthIn": 0,
+        "widthIn": 0,
+        "footprintAreaFt2": 0,
+        "roomAreaFt2": 0,
+        "panelCount": 8,
+        "stockCount": 7,
+        "cutCount": 10,
+        "cutLengthIn": 432,
+        "floorPanelCount": 4,
+        "floorCutLengthIn": 0,
+        "maxFloorPanelCutLengthIn": -103.875,
+        "floorSeamCount": 4,
+        "bayCount": 2,
+        "purchasedCltVolumeIn3": 438702,
+        "installedCltVolumeIn3": 154593.5625,
+        "framedAreaFt2": -270,
+        "beamCount": 0,
+        "postCount": 0,
+        "supportMemberVolumeIn3": 0,
+        "unassignedCount": 0,
+        "before": {
+          "lengthIn": 360,
+          "widthIn": 216,
+          "footprintAreaFt2": 540,
+          "roomAreaFt2": 270,
+          "panelCount": 48,
+          "stockCount": 39,
+          "cutCount": 59,
+          "cutLengthIn": 5575.515786499875,
+          "floorPanelCount": 4,
+          "floorCutLengthIn": 831,
+          "maxFloorPanelCutLengthIn": 207.75,
+          "floorSeamCount": 3,
+          "bayCount": 0,
+          "purchasedCltVolumeIn3": 3088118,
+          "installedCltVolumeIn3": 2278847.3363388283,
+          "framedAreaFt2": 270,
+          "beamCount": 0,
+          "postCount": 0,
+          "supportMemberVolumeIn3": 0,
+          "unassignedCount": 0,
+          "completeStockFit": true
+        },
+        "after": {
+          "lengthIn": 360,
+          "widthIn": 216,
+          "footprintAreaFt2": 540,
+          "roomAreaFt2": 270,
+          "panelCount": 56,
+          "stockCount": 46,
+          "cutCount": 69,
+          "cutLengthIn": 6007.515786499875,
+          "floorPanelCount": 8,
+          "floorCutLengthIn": 831,
+          "maxFloorPanelCutLengthIn": 103.875,
+          "floorSeamCount": 7,
+          "bayCount": 2,
+          "purchasedCltVolumeIn3": 3526820,
+          "installedCltVolumeIn3": 2433440.8988388283,
+          "framedAreaFt2": 0,
+          "beamCount": 0,
+          "postCount": 0,
+          "supportMemberVolumeIn3": 0,
+          "unassignedCount": 0,
+          "completeStockFit": true
+        },
+        "structuralStatus": "NOT_EVALUATED",
+        "cutLengthBasis": "sum of rectangular CLT blank lengths, not saw travel",
+        "areaBasis": "gross occupied enclosure before wall inset"
+      },
+      "ghostPartCount": 7
+    },
+    {
+      "name": "Native local finding chooses concise matching fix and actual owner floor instead of generic inspector",
+      "status": "pass",
+      "selection": {
+        "kind": "wall",
+        "id": "wall-12",
+        "level": 1
+      },
+      "proposalId": "assist-boundary-6pxot4"
+    },
+    {
+      "name": "Current changed boundary gets a real spatial ghost and direct local fix without Review",
+      "status": "pass",
+      "proposalId": "assist-boundary-6pxot4",
+      "descriptor": {
+        "kind": "boundary",
+        "wallIds": [
+          "wall-12"
+        ],
+        "levels": [
+          1
+        ],
+        "construction": "clt",
+        "axis": "width"
+      },
+      "ghostPartCount": 7,
+      "localMarkers": [
+        {
+          "objectId": "wall-12",
+          "selection": {
+            "kind": "wall",
+            "id": "wall-12",
+            "level": 1
+          },
+          "point": [
+            180,
+            108,
+            114.875
+          ],
+          "points": [
+            [
+              360,
+              108,
+              114.875
+            ],
+            [
+              0,
+              108,
+              114.875
+            ]
+          ],
+          "objectLabel": "Wall wall-12",
+          "label": "Candidate support needs a transfer strategy",
+          "severity": "unverified",
+          "findingIds": [
+            "bearing-wall-12"
+          ],
+          "affected": true,
+          "screen": [
+            800.0000000000001,
+            418.49999999999994
+          ],
+          "anchorScreen": [
+            770.0000000000001,
+            448.49999999999994
+          ],
+          "name": "Review Candidate support needs a transfer strategy · Wall wall-12 · Floor 1",
+          "radius": 12
+        }
+      ]
+    },
+    {
+      "name": "Live Save stores real proposed house while preserving working original",
+      "status": "pass"
+    },
+    {
+      "name": "Compact Original Proposed Overlay retain current camera floor and physical project without opening Review",
+      "status": "pass"
+    },
+    {
+      "name": "Native Column palette drag exits Proposed A/B and commits only validated baseline column with exact Undo",
+      "status": "pass",
+      "point": [
+        72,
+        144
+      ],
+      "preview": {
+        "kind": "column",
+        "valid": true,
+        "message": "",
+        "command": {
+          "type": "addColumn",
+          "level": 1,
+          "point": [
+            72,
+            144
+          ]
+        },
+        "points": [
+          [
+            69,
+            141
+          ],
+          [
+            75,
+            141
+          ],
+          [
+            75,
+            147
+          ],
+          [
+            69,
+            147
+          ]
+        ],
+        "dimensions": {
+          "width": 6,
+          "depth": 6,
+          "text": "Column · 6 in × 6 in"
+        },
+        "guides": [
+          {
+            "axis": "x",
+            "value": 72,
+            "kind": "grid",
+            "objectId": null
+          },
+          {
+            "axis": "y",
+            "value": 144,
+            "kind": "grid",
+            "objectId": null
+          }
+        ],
+        "snapPoint": [
+          72,
+          144
+        ],
+        "altOverride": false
+      }
+    },
+    {
+      "name": "Full evidence is explicitly expandable while live model stays primary",
+      "status": "pass"
+    },
+    {
+      "name": "Native construction edit directly leaves A/B preview and remains one undoable edit",
+      "status": "pass"
+    },
+    {
+      "name": "Direct Use fix is one Undo step; exported original refresh and named variants recover exact houses",
+      "status": "pass"
+    },
+    {
+      "name": "Architectural fix is live spatially and directly accepted saved compared and recovered",
+      "status": "pass"
+    },
+    {
+      "name": "Live dismiss hides every available fix while preserving exact house and real support concern",
+      "status": "pass",
+      "proposalIds": [
+        "assist-boundary-6pxot4"
+      ],
+      "objectId": "wall-12",
+      "attention": [
+        {
+          "id": "assist-boundary-6pxot4",
+          "key": "{\"construction\":\"clt\",\"floors\":[{\"columns\":[],\"level\":1,\"rooms\":[{\"id\":\"room-9\",\"locked\":false,\"minAreaFt2\":0,\"polygon\":[[0,0],[360,0],[360,108],[0,108]]}],\"walls\":[{\"a\":[360,108],\"b\":[0,108],\"bearing\":\"candidate\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-12\",\"locked\":false,\"roomIds\":[\"room-9\"],\"segments\":[],\"source\":\"room\"}],\"zones\":[]}],\"kind\":\"boundary\",\"requirements\":{\"lockFootprint\":false,\"lockLength\":false,\"lockWidth\":false,\"minAreaFt2\":0},\"shell\":{\"eaveOverhang\":12,\"floorAxis\":\"width\",\"floorPly\":\"TL500S\",\"footprint\":null,\"joint\":\"recessed_spline\",\"kerf\":0.125,\"length\":360,\"pitch\":6,\"rakeOverhang\":12,\"recess\":{\"back\":null,\"front\":null},\"ridge\":\"length\",\"roof\":\"gable\",\"roofPly\":\"TL500S\",\"splinePanelGap\":0.125,\"splineThickness\":0.75,\"storyHeights\":[108,108],\"supportLayout\":{\"assemblies\":[],\"keepOpenZones\":[],\"loads\":{\"livePsf\":null,\"snowPsf\":null,\"superimposedDeadPsf\":null},\"manualTargetBayIn\":96},\"wallPly\":\"TL300S\",\"width\":216},\"targetShell\":null,\"wallIds\":[\"wall-12\"]}"
+        }
+      ]
+    },
+    {
+      "name": "Live dismiss reload and actual wall selection stay quiet with persisted attention and located concern",
+      "status": "pass"
+    },
+    {
+      "name": "Live dismiss quiets unchanged fixes across reload but keeps genuine spatial concern",
+      "status": "pass"
+    },
+    {
+      "name": "Live snooze hides every available fix while preserving exact house and real support concern",
+      "status": "pass",
+      "proposalIds": [
+        "assist-boundary-6pxot4"
+      ],
+      "objectId": "wall-12",
+      "attention": [
+        {
+          "id": "assist-boundary-6pxot4",
+          "key": "{\"construction\":\"clt\",\"floors\":[{\"columns\":[],\"level\":1,\"rooms\":[{\"id\":\"room-9\",\"locked\":false,\"minAreaFt2\":0,\"polygon\":[[0,0],[360,0],[360,108],[0,108]]}],\"walls\":[{\"a\":[360,108],\"b\":[0,108],\"bearing\":\"candidate\",\"construction\":\"framed\",\"exteriorId\":null,\"id\":\"wall-12\",\"locked\":false,\"roomIds\":[\"room-9\"],\"segments\":[],\"source\":\"room\"}],\"zones\":[]}],\"kind\":\"boundary\",\"requirements\":{\"lockFootprint\":false,\"lockLength\":false,\"lockWidth\":false,\"minAreaFt2\":0},\"shell\":{\"eaveOverhang\":12,\"floorAxis\":\"width\",\"floorPly\":\"TL500S\",\"footprint\":null,\"joint\":\"recessed_spline\",\"kerf\":0.125,\"length\":360,\"pitch\":6,\"rakeOverhang\":12,\"recess\":{\"back\":null,\"front\":null},\"ridge\":\"length\",\"roof\":\"gable\",\"roofPly\":\"TL500S\",\"splinePanelGap\":0.125,\"splineThickness\":0.75,\"storyHeights\":[108,108],\"supportLayout\":{\"assemblies\":[],\"keepOpenZones\":[],\"loads\":{\"livePsf\":null,\"snowPsf\":null,\"superimposedDeadPsf\":null},\"manualTargetBayIn\":96},\"wallPly\":\"TL300S\",\"width\":216},\"targetShell\":null,\"wallIds\":[\"wall-12\"]}",
+          "until": 1791001565592
+        }
+      ]
+    },
+    {
+      "name": "Live snooze reload and actual wall selection stay quiet with persisted attention and located concern",
+      "status": "pass"
+    },
+    {
+      "name": "Live snooze quiets unchanged fixes across reload but keeps genuine spatial concern",
+      "status": "pass"
+    },
+    {
+      "name": "Real v2.7 import support selection exact edit and Undo retain source assemblies and shell",
+      "status": "pass"
+    },
+    {
+      "name": "Whole current carriage house retains actual roof gable balcony two floors and joints",
+      "status": "pass",
+      "roof": {
+        "vertexCount": 554,
+        "ghostPartCount": 0,
+        "usable": {
+          "left": 100,
+          "top": 112,
+          "right": 1920,
+          "bottom": 965
+        },
+        "projected": {
+          "left": 701.3436801043757,
+          "top": 248.79549431026322,
+          "right": 1318.6563198956244,
+          "bottom": 679.059621218129
+        }
+      },
+      "seams": 35
+    },
+    {
+      "name": "Physical roof picking exposes real panel and joint detail without editing the source project",
+      "status": "pass",
+      "partId": "R049"
+    },
+    {
+      "name": "Imported source supports and same-house roof recess balcony gable joints remain exact",
+      "status": "pass"
+    },
+    {
+      "name": "Real l shape retains gable roof walls joints exported outline and exact Undo",
+      "status": "pass",
+      "vertices": [
+        [
+          0,
+          0
+        ],
+        [
+          360,
+          0
+        ],
+        [
+          360,
+          129.6
+        ],
+        [
+          216,
+          129.6
+        ],
+        [
+          216,
+          216
+        ],
+        [
+          0,
+          216
+        ]
+      ],
+      "seams": 15
+    },
+    {
+      "name": "Real stepped shape retains gable roof walls joints exported outline and exact Undo",
+      "status": "pass",
+      "vertices": [
+        [
+          0,
+          0
+        ],
+        [
+          360,
+          0
+        ],
+        [
+          360,
+          64.8
+        ],
+        [
+          270,
+          64.8
+        ],
+        [
+          270,
+          151.2
+        ],
+        [
+          360,
+          151.2
+        ],
+        [
+          360,
+          216
+        ],
+        [
+          0,
+          216
+        ]
+      ],
+      "seams": 16
+    },
+    {
+      "name": "Desktop L and stepped outlines retain real physical construction and exact recovery",
+      "status": "pass"
+    }
+  ],
+  "errors": [],
+  "limits": [
+    "Desktop Chromium at 1440×900,1920×1080 and1280×800. No mobile coverage in this pass.",
+    "Fresh isolated browser contexts only. User profiles and storage are never opened.",
+    "Read-only observers inspect actual project/build/camera/analysis. Real engine/catalog/joints and actual UI controls drive every accepted edit and correction."
+  ],
+  "sourceHashes": {
+    "data/assumptions.json": "eb12a22fa3e4cb5e6554f71141d12ae09a0b5b56fe09027eb0c8322215fe82df",
+    "data/conditions.json": "7f7210675d581bf2f7d27ff9878da598394bc8552b631916f4d242cf0f32b898",
+    "data/issues.json": "6b6337ac2eb035ca24a4c4d7dff8f7443b0b3d0e66c584ddb6658eac478700f1",
+    "data/openings_modifiers.json": "c40322641fd11a083456b50eb6ee051e3de848e02fe0879b0ea63a0fa3a1fbb4",
+    "data/panels.json": "f3c0f6e0160dea80d639b16e035260a1deadd5d3c5f802bde723a3a20a986ca4",
+    "data/qa_report.json": "7f3176beb23d803cc3fd3e954721dfc68ac0715d0af70804a41f1574a9c1a7a6",
+    "data/reference_values.json": "e975fb5052a9929d184a7713945c7d484bc8fef198fdf9ddc93aaaa5bd65ae87",
+    "data/sources.json": "1e970c5b832cacc46cd8a53f2f828da1acfc3c1904bfa42f3b2f0a32a2e3caff",
+    "data/span_tables.json": "ce5535dede9a76d9c267a2537955afb7a4553d7e464befcf706f54238e5e4d04",
+    "sources/00_START_HERE_Sterling_Reference_Index.pdf": "c15241d5f5ea6f27f451e8491c4404fa34faac24ad27e1b73507ec250f5ba881",
+    "sources/20250725_SterlingSpecGuide2025-1.pdf": "8d3bc79a6cda54066869b49f4dfa1d2e4b1fa511e53d2fe9e53812d1691c0245",
+    "sources/20251008_Sterling-Design-Manual_web.pdf": "1facfdba5f545172fe69fb22eee11951b3b397348a5715229c2929b264bb2f74",
+    "sources/ESR-5053.pdf": "ce0d4605ada69997f85b94ab41699949a724c3b43bb7850f4bc7c9ecd4bf03b0",
+    "sources/woodworks-connections.pdf": "2fde22925fc4b37addf68f919050cd426ffb2f726b8d958623c776e8605b5de0",
+    "visualizer/app.mjs": "88b66cfde94f3d4b087170491dfab45dd5e86bed9bf6ed0e64daed10625cbdfd",
+    "visualizer/builder-app.mjs": "02fbc12658a256b417d9b6c12a021d6cea1426700961d789d791b1606997951b",
+    "visualizer/builder-assist-worker.mjs": "687f2fe664e8ffc97dde7d3c00735bfd906a94698bcd7d37f2d1a685fbda2b17",
+    "visualizer/builder-assist.mjs": "559aaf9d47dcd22ed5d4ca840c0a9fbe024a4a2f8e12865d1020f03e42de2c56",
+    "visualizer/builder-build.mjs": "7bea2c7285dd596ea7969523d6136cf1c6455cd6b9ee2a144b830df2d7318a7b",
+    "visualizer/builder-canvas.mjs": "5dfe67c4629a8b070f3b2aebdf4484a75c1673840f80d3ff009b8280cc2d06fc",
+    "visualizer/builder-feedback.mjs": "9b0d55f03e3dc37825000bc9ca7f04f388a6013fa98fa617c155e6e4bcf3e2b3",
+    "visualizer/builder-model.mjs": "02bfa422bbd5fc3d3c11f66444189fb0746d0b2adc2b1083436c49335d71a1f9",
+    "visualizer/builder-session.mjs": "83545b25dc6c43101a68ea5d00d89b03a5752dc651925ade8868439fe104339c",
+    "visualizer/builder-store.mjs": "978485f666a6655c68e5a29d7c40a5b6cd512604872d85231e69507c81fb1cef",
+    "visualizer/builder.css": "6cb5657bc3d1b4214e0c1e02a0a209ebd6cd5c35c10ec256545e92ad6800be0c",
+    "visualizer/combined-design.mjs": "102fc0ce28ff55d632c41caed4db5d4d82f3adc7518883faa4d20222e74e0dd9",
+    "visualizer/comparison-preview.mjs": "938b4af40e2dcfc173dad8db867b1529651a592167ca9f9d8258fa3070b47943",
+    "visualizer/comparison-ui.css": "08a5785f340890858faed7c407f659fa8df86fc97fd43520cd821f93acdb9cf6",
+    "visualizer/comparison-ui.mjs": "dd2c92d207269e1a7d0b6cacc5f98225c6a39bb6e7d985bd7ab31759a77550f0",
+    "visualizer/efficiency-intent.mjs": "c7f48dca22acf124c51a61b5d82db6db53c90e286f17539d8ff26f793c7d500c",
+    "visualizer/efficiency.mjs": "52e77056fdefd7000a227dc228bc8ea370904f1429140d7cf3a555122f5bb00f",
+    "visualizer/exterior-editor.mjs": "890655e3d8d3d8131349153a39f9fa408251e245fd0eff3535f0246324c69bfe",
+    "visualizer/footprint-editor-smoke.mjs": "74b6c56255658b70f60abed1cdc9893c59feaff6565b123e7f9528029d0a40a3",
+    "visualizer/footprint-mesh-qa.mjs": "c10eb92581ae26f315654fe443eb920f4bc2b7685316c3acbabfb92a4a5b0003",
+    "visualizer/footprint.mjs": "a79d9075bf36140ae5c9c8b52fd76629d08693c624b54831fa37523013ec958d",
+    "visualizer/index.html": "81d257e9c7a199f8a9798fba56a9c3da20e0ec5a63d998019c71f1b098184dd8",
+    "visualizer/joints.json": "93959a6d1b0ca389bebe966de42102337178dc2ed84f6a0687313744bd1b0d5b",
+    "visualizer/legacy.html": "a093eb66fcd864d2d7b0408b846d182f0b08cf29fcfe44e1db94c5d753dcb2ba",
+    "visualizer/materials.mjs": "342c2c5161f9bf4fb51f52bcdddab8a99e81cda9172661a92b6baaf8b8b726be",
+    "visualizer/model.mjs": "b3a313a5f8ebd7267054e06af59533064fd2aaf377042b6b7e5f0c4216d1127d",
+    "visualizer/package.json": "54caa3938f69b5fe392430e3663e3ec18c256c5149558be657550ffc307501c6",
+    "visualizer/prepare-footprint-preview.mjs": "9bb5d3bc2b5dac668e86ccc4d670b7705847ca3752a3f2975023f536afcd1c4a",
+    "visualizer/prepare-guided-preview.mjs": "2b7edb425177d8a8d4a3332523325ca190ccc4979741dc8fd0fbf6accdd8304c",
+    "visualizer/prepare-integrated-preview.mjs": "55225d61d1ba9e48b3592cc39230b105455c34a989db1f88c22157cd14ecb8df",
+    "visualizer/project-state.mjs": "779327e91f04ed164bd94b65da034a789ca493000ed76381f1a29102fe2d69ce",
+    "visualizer/recess.mjs": "4cc130d9e46bd9203bacfd5f5a2f4bca79a62fe6aae849b5b20e27561bc70e7f",
+    "visualizer/refresh-footprint-preview.mjs": "4725e9d800e1d9b3ab7a5f6200ae8c5d99cfc1ede44876797c8611b279988a93",
+    "visualizer/run-browser-regressions.mjs": "9ae7084753964c44ae0c80534bdb3e02dbbd70836185dca8a87f77fed9f01673",
+    "visualizer/server.mjs": "2833b48af2fe2d9ba040e6577d238bf843219e94ff7e92b4431e0e558409c02f",
+    "visualizer/solid.mjs": "956bf112e1206de1b35d8085577735b346aa6b9d309638a6fad8bb6a1940f2ad",
+    "visualizer/style.css": "be2d9741608f65fe1ee06c65ac3d32dc398d2dc29b8288a6de06d56013745be3",
+    "visualizer/support-context.mjs": "fc02ed9cafc6faafea67c32e5980ff287069d40cef02ad87f36275f4f68f607e",
+    "visualizer/support-geometry.mjs": "7e40276d12cf51942f3f97496595462e868827028681dc295ff880cb7255f123",
+    "visualizer/support-policy.mjs": "86a3e69128e3f475135c263c01e2dbbbfcf4a5c0f803e6346ac060f6351ce7ae",
+    "visualizer/support-recommendations.mjs": "6302d433cbf2a01e27bc5665859559938eab1c57dc8cf8c78e498f48fcb4b2f7",
+    "visualizer/support-view-fixtures.mjs": "15e46fff12db842b634dfdfa614a7b084fdc688a95bf8658a92ec83a313b660e",
+    "visualizer/support-view-qa.mjs": "0e19bd656746398497793f713edb2facae8266bda4a6e343f3866da88435031c",
+    "visualizer/units.mjs": "f2bc4c6102687c8da2184749853821d4bc275c4f3239dadd55aaf1a416e612ac",
+    "visualizer/viewer.mjs": "9d41a9c1022eec70376384a6b436d176a6f1e43d2b0393619de4530b45117e09",
+    "visualizer/workflow-ui.mjs": "51f6efc8d36e32075b2e35f8d267ea574230d220885d0d274d37cd52b8c30ba6"
+  },
+  "runtimeHashes": {
+    "visualizer/index.html": "81d257e9c7a199f8a9798fba56a9c3da20e0ec5a63d998019c71f1b098184dd8",
+    "visualizer/builder.css": "6cb5657bc3d1b4214e0c1e02a0a209ebd6cd5c35c10ec256545e92ad6800be0c",
+    "visualizer/builder-feedback.mjs": "9b0d55f03e3dc37825000bc9ca7f04f388a6013fa98fa617c155e6e4bcf3e2b3",
+    "visualizer/builder-session.mjs": "83545b25dc6c43101a68ea5d00d89b03a5752dc651925ade8868439fe104339c",
+    "visualizer/builder-app.mjs": "02fbc12658a256b417d9b6c12a021d6cea1426700961d789d791b1606997951b",
+    "visualizer/builder-model.mjs": "02bfa422bbd5fc3d3c11f66444189fb0746d0b2adc2b1083436c49335d71a1f9",
+    "visualizer/builder-assist.mjs": "559aaf9d47dcd22ed5d4ca840c0a9fbe024a4a2f8e12865d1020f03e42de2c56",
+    "visualizer/builder-canvas.mjs": "5dfe67c4629a8b070f3b2aebdf4484a75c1673840f80d3ff009b8280cc2d06fc",
+    "visualizer/viewer.mjs": "9d41a9c1022eec70376384a6b436d176a6f1e43d2b0393619de4530b45117e09",
+    "visualizer/builder-build.mjs": "7bea2c7285dd596ea7969523d6136cf1c6455cd6b9ee2a144b830df2d7318a7b",
+    "visualizer/builder-assist-worker.mjs": "687f2fe664e8ffc97dde7d3c00735bfd906a94698bcd7d37f2d1a685fbda2b17",
+    "visualizer/builder-store.mjs": "978485f666a6655c68e5a29d7c40a5b6cd512604872d85231e69507c81fb1cef",
+    "visualizer/model.mjs": "b3a313a5f8ebd7267054e06af59533064fd2aaf377042b6b7e5f0c4216d1127d",
+    "visualizer/footprint.mjs": "a79d9075bf36140ae5c9c8b52fd76629d08693c624b54831fa37523013ec958d",
+    "data/panels.json": "f3c0f6e0160dea80d639b16e035260a1deadd5d3c5f802bde723a3a20a986ca4",
+    "visualizer/joints.json": "93959a6d1b0ca389bebe966de42102337178dc2ed84f6a0687313744bd1b0d5b"
+  },
+  "runnerHash": "153b1f392c37acbe2994be9bc8bd8fa933ba57f61b1216f9b02a9cd03b0e2419",
+  "sourceUnchanged": true,
+  "totals": {
+    "pass": 60,
+    "fail": 0,
+    "uncaughtErrors": 0
+  }
+}
