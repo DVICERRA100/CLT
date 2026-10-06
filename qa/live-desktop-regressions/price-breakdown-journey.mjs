@@ -100,6 +100,24 @@ try{
   await page.mouse.up();await settle(page);
   const rest=await rows(page);assert.ok(rest.every(r=>!r.delta),'no change shown once it settles');
  });
+ await suite('a selected door, stud wall and stair each show one quiet price line',async page=>{
+  const line=()=>page.locator('#objectMenu .object-price').innerText();
+  await starter(page,'cabin');await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.waitForTimeout(500);
+  await page.locator('#houseBody .item-list button[data-kind="room"]',{hasText:'Living'}).click();await page.waitForTimeout(300);
+  const living=await page.locator('svg polygon[stroke="#e1743f"]').first().boundingBox();await page.keyboard.press('Escape');await page.waitForTimeout(200);
+  await page.mouse.click(living.x+2,living.y+living.height/2);await page.waitForTimeout(300);
+  assert.match(await page.locator('#objectMenu').innerText(),/^Door/);assert.match(await line(),/^about \$\d+ to \$\d+ approximate, materials only$/,'the door');
+  await page.screenshot({path:new URL('card-door-price.png',shots).pathname});
+  await starter(page,'blank');await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.waitForTimeout(500);
+  const b=await page.evaluate(()=>{const els=[...document.querySelectorAll('svg polyline[stroke="#826941"]')];const r=els.map(e=>e.getBoundingClientRect());return {x0:Math.min(...r.map(b=>b.left)),x1:Math.max(...r.map(b=>b.right)),y0:Math.min(...r.map(b=>b.top)),y1:Math.max(...r.map(b=>b.bottom))};});
+  const x=b.x0+(b.x1-b.x0)*.4;
+  await page.locator('#toolDock [data-tool="wall"]').click();await page.mouse.move(x,b.y1-2);await page.mouse.down();await page.mouse.move(x,(b.y0+b.y1)/2,{steps:6});await page.mouse.move(x,b.y0+2,{steps:6});await page.mouse.up();await settle(page);
+  await page.keyboard.press('Escape');await page.locator('[data-tool="select"]').click();await page.mouse.click(x,(b.y0+b.y1)/2);await page.waitForTimeout(300);
+  assert.match(await line(),/^about \$\d+ to \$\d+ approximate, materials only$/,'the stud wall');
+  await page.screenshot({path:new URL('card-wall-price.png',shots).pathname});
+  await starter(page,'family');await step(page,'floors');await page.locator('[data-show-stair]').click();await page.locator('[data-view="floor"]').click();await page.waitForTimeout(400);
+  assert.equal(await line(),'Not priced: ask Sterling','the stair has no sourced price');
+ });
  await suite('a drawn wall shows under Framed walls in builder view and the package',async page=>{
   await starter(page,'blank');await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.waitForTimeout(500);
   const none=await rows(page);assert.ok(!none.find(x=>x.id==='framed'),'no framed walls yet: '+JSON.stringify(none.map(x=>x.id)));

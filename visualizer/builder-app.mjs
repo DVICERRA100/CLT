@@ -26,6 +26,7 @@ import {roofWingLayout} from './roof-wings.mjs';
 import {roofWingsHTML,roofWingWords,roofWingNote} from './builder-roof-wings-ui.mjs';
 import {sliderGuidance} from './builder-guidance.mjs';
 import {priceTable,estimateBuilt} from './builder-pricing.mjs';
+import {objectPrice,objectPriceHTML} from './builder-pricing-objects.mjs';
 import {priceLineHTML,priceNoteHTML,priceSectionHTML,priceBreakdownHTML,priceCompactHTML} from './builder-pricing-ui.mjs';
 import {lookOf,lookWith,describeLook} from './builder-look.mjs';
 import {lookFeatures,finishQuantities} from './builder-look-parts.mjs';
@@ -531,10 +532,16 @@ function objectMenuHTML(){
 }
 const issueIcon='<svg class="issue-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1z"/><path d="M8 6.5v3.5M8 12v.3"/></svg>';
 const toolIcons={door:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h11v18M5 21h14M13 12h.5"/></svg>',window:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>'};
+// One quiet "about $X to $Y" under the card's title, from the same price table as the house total.
+function withObjectPrice(html){
+ if(!priceData)return html;
+ const line=objectPriceHTML(objectPrice(selection.kind,object(),{project:project(),built:current().built,level:selection.level??level},priceData));
+ return line?html.replace('</header>','</header>'+line):html;
+}
 function renderObjectMenu(){
  const el=$('objectMenu');
  if(!session||!menuOpen||!selection||!object()||detailsOpen||!navTools.includes(tool)){el.hidden=true;return;}
- patchHTML(el,objectMenuHTML());el.classList.toggle('holding',hold?.id===selection.id);el.hidden=false;positionObjectMenu();
+ patchHTML(el,withObjectPrice(objectMenuHTML()));el.classList.toggle('holding',hold?.id===selection.id);el.hidden=false;positionObjectMenu();
 }
 // Beside the object, never on top of it: right, left, below, then above its on-screen outline, inside the
 // area the view bar, the dock and the summary leave free. If no side fits, the card docks at the top left

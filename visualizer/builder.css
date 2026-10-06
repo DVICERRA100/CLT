@@ -583,6 +583,7 @@ button.offer:hover{background:var(--green-soft)}
 .price-breakdown .pb-unpriced{font-weight:500;font-style:italic;color:var(--muted)}
 .price-breakdown .pb-sub{grid-column:1/-1;color:var(--muted);font-size:var(--t-small);line-height:1.35}
 .price-breakdown .stat-delta{grid-column:2;justify-self:end;margin:1px 0 0}
+.object-price{margin:0 0 6px;font-size:var(--t-small);color:var(--muted);font-variant-numeric:tabular-nums}.object-price strong{color:var(--ink);font-weight:650}.object-price span{font-style:italic}
 .price-cat .price-sub{padding-left:10px;border-left:2px solid var(--line)}
 .package .price-by-part .cat-sub td{color:var(--muted);font-size:var(--t-small)}
 .package .price-by-part .cat-sub td:first-child{padding-left:18px}
