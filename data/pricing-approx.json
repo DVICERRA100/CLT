@@ -104,7 +104,7 @@
       "source_type": "listing",
       "retrieved": "2026-10-06",
       "published": null,
-      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+      "note": "Everyday price, before the 11% rebate shown with it. Read through a search-engine snapshot; the retailer blocks automated page loads."
     },
     {
       "id": "lowes-2x4-whitewood-stud",
@@ -154,7 +154,7 @@
       "source_type": "listing",
       "retrieved": "2026-10-06",
       "published": null,
-      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Some stores showed a lower price; the figure used is the one shown with the product."
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. The price varies by store and week: $15.98 and $16.37 were both read on the retrieval date, and the later reading is used."
     },
     {
       "id": "menards-lightweight-drywall",
@@ -194,7 +194,7 @@
       "source_type": "listing",
       "retrieved": "2026-10-06",
       "published": null,
-      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. The price varies by store: $36.98, $39.94 and $40.54 were read on the retrieval date, and $40.54 is used."
     },
     {
       "id": "lowes-plywood-4x8",
@@ -454,7 +454,7 @@
       "source_type": "listing",
       "retrieved": "2026-10-06",
       "published": null,
-      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Shingles only."
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. The price varies by store: $40.47, $42.48 and $44.97 per bundle were read on the retrieval date, and $42.48 is used. Shingles only."
     },
     {
       "id": "lowes-architectural-shingles",
@@ -602,16 +602,16 @@
         },
         {
           "source_id": "menards-6x6x8-df",
-          "description": "6 x 6 x 8 ft #1 and better S4S Douglas fir",
-          "price_usd": 74.66,
+          "description": "6 x 6 x 8 ft #1 and better S4S Douglas fir, everyday price",
+          "price_usd": 83.89,
           "quantity": 24,
-          "unit_price_usd": 3.1108
+          "unit_price_usd": 3.4954
         }
       ],
       "note": "Larger posts are priced at the same rate per board foot; a bigger post may cost more per board foot.",
       "low": 1.9158,
       "typical": 2.4513,
-      "high": 3.1108,
+      "high": 3.4954,
       "source_ids": [
         "lowes-6x6x8-df",
         "hd-6x6x8-df",
@@ -677,9 +677,9 @@
         {
           "source_id": "hd-usg-ultralight-half",
           "description": "USG UltraLight 1/2 in 4 x 8 sheet",
-          "price_usd": 15.98,
+          "price_usd": 16.37,
           "quantity": 32,
-          "unit_price_usd": 0.4994
+          "unit_price_usd": 0.5116
         },
         {
           "source_id": "menards-lightweight-drywall",
@@ -703,8 +703,8 @@
           "unit_price_usd": 0.625
         }
       ],
-      "low": 0.4994,
-      "typical": 0.5153,
+      "low": 0.5,
+      "typical": 0.5211,
       "high": 0.625,
       "source_ids": [
         "hd-usg-ultralight-half",
