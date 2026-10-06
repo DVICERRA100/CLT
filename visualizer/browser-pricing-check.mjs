@@ -68,7 +68,7 @@ try{
   assert.match(pkg,/Approximate, from public online prices retrieved [A-Z][a-z]+ \d+, 2026; not a quote/);assert.match(pkg,/Total, materials counted here/);assert.match(pkg,/Not counted in this estimate/);
   assert.doesNotMatch(pkg,/\b(null|undefined|NaN)\b/);
   const rows=await page.locator('#designPackage .price-package tbody tr').count();assert.ok(rows>=4,'rows: '+rows);
-  await page.locator('#designPackage .price-package h2').evaluate(e=>e.scrollIntoView({block:'start'}));await page.waitForTimeout(150);await shot(page,'07-package-estimate.png');
+  await page.locator('#designPackage .price-package h2').evaluate(e=>{e.scrollIntoView({block:'start'});document.getElementById('designPackage').scrollBy(0,-100);});await page.waitForTimeout(150);await shot(page,'07-package-estimate.png');
   const pkgBox=await page.locator('#designPackage .price-package').boundingBox();
   await page.screenshot({path:new URL('08-package-estimate-full.png',out).pathname,fullPage:false});
   assert.match(await page.locator('#designPackage').innerText(),/The cost above is approximate, from public online prices, and is not a quote/);
