@@ -34,7 +34,10 @@ export function estimateCost(takeoff,table){
     const line={...base,low:cents(t.qty*p.low),typical:cents(t.qty*p.typical),high:cents(t.qty*p.high),unitLow:p.low,unitTypical:p.typical,unitHigh:p.high,confidence:p.confidence,sourceId:p.source_ids[0],sourceIds:[...p.source_ids]};
     lines.push(line);low+=line.low;typical+=line.typical;high+=line.high;
   }
-  return {currency:'USD',low:cents(low),typical:cents(typical),high:cents(high),lines,unpriced,complete:takeoff?.complete!==false,incompleteReason:takeoff?.incompleteReason??'',notPriced:table.notPriced,retrieved:table.retrieved,notice:PRICE_NOTICE};
+  // What a reader should know is left out: the table's gaps, shown only when they apply to this house.
+  const present=new Set((takeoff?.lines??[]).map(l=>l.item)),priced=new Set(lines.map(l=>l.item));
+  const notIncluded=table.notPriced.filter(n=>(!n.when_items||n.when_items.some(i=>present.has(i)))&&!(n.unless_items??[]).some(i=>priced.has(i)));
+  return {currency:'USD',low:cents(low),typical:cents(typical),high:cents(high),lines,unpriced,notIncluded,complete:takeoff?.complete!==false,incompleteReason:takeoff?.incompleteReason??'',retrieved:table.retrieved,notice:PRICE_NOTICE};
 }
 
 // ---- Quantities the builder already produces, as takeoff lines ----
@@ -75,7 +78,7 @@ export function takeoffFromBuilt(project,built){
   add('glulam_beam','Glulam beams',q.timber.beamVolumeIn3/144,'bf',q.timber.beamCount?plural(q.timber.beamCount,'beam'):'');
   add('timber_post','Timber posts',q.timber.postVolumeIn3/144,'bf',q.timber.postCount?plural(q.timber.postCount,'post'):'');
   add('framing_2x4','Stud wall framing',q.framing.volumeIn3/FRAMING_SECTION_IN2/12,'lf',q.framing.studCount?plural(q.framing.studCount,'stud')+', '+plural(q.framing.plateCount,'plate'):'');
-  add('drywall_half','Drywall, 1/2 inch',2*q.framing.partitionAreaFt2+paintedOutsideDrywallFt2(project,built),'ft2');
+  add('drywall_half','1/2 inch drywall',2*q.framing.partitionAreaFt2+paintedOutsideDrywallFt2(project,built),'ft2');
   add('plywood_spline','Plywood for joints',q.totals?.splineAreaFt2??0,'ft2');
   // Openings: a door is inside or outside by the wall it sits in; a garage door is single up to 9 ft wide and double beyond.
   const n={door_interior:0,door_double_interior:0,door_exterior:0,door_double_exterior:0,garage_door_single:0,garage_door_double:0};let windowFt2=0,windows=0;
@@ -85,7 +88,7 @@ export function takeoffFromBuilt(project,built){
     const outside=openingWall(f,o)?.source==='exterior';
     n[(o.kind==='double_door'?'door_double_':'door_')+(outside?'exterior':'interior')]++;
   }
-  const names={door_interior:'Inside doors',door_double_interior:'Inside double doors',door_exterior:'Outside doors',door_double_exterior:'Outside double doors',garage_door_single:'Garage door, single',garage_door_double:'Garage door, double'};
+  const names={door_interior:'Inside doors',door_double_interior:'Inside double doors',door_exterior:'Outside doors',door_double_exterior:'Outside double doors',garage_door_single:'Single garage door',garage_door_double:'Double garage door'};
   for(const [item,count] of Object.entries(n))add(item,names[item],count,'each',plural(count,'door'));
   add('window','Windows',windowFt2,'ft2',plural(windows,'window'));
   if(q.stairs?.length)add('stairs','Stairs',q.stairs.length,'each',plural(q.stairs.length,'flight'));

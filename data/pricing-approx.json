@@ -668,7 +668,7 @@
     },
     {
       "id": "drywall_half",
-      "label": "Drywall, 1/2 inch",
+      "label": "1/2 inch drywall",
       "unit": "ft2",
       "scope": "Both faces of every stud wall, plus the inside face of painted outside walls. Gross area: no openings deducted, no waste allowance. Sheet price only: no joint compound, tape or labor.",
       "confidence": "medium",
@@ -966,7 +966,7 @@
     },
     {
       "id": "garage_door_single",
-      "label": "Garage door, single",
+      "label": "Single garage door",
       "unit": "each",
       "scope": "Single steel sectional garage door, 9 ft x 7 ft. Door only: no opener, no installation, no hardware upgrades.",
       "confidence": "low",
@@ -1013,7 +1013,7 @@
     },
     {
       "id": "garage_door_double",
-      "label": "Garage door, double",
+      "label": "Double garage door",
       "unit": "each",
       "scope": "Double steel sectional garage door, 16 ft x 7 ft. Door only: no opener, no installation, no hardware upgrades.",
       "confidence": "low",
@@ -1125,11 +1125,14 @@
     {
       "id": "stairs",
       "label": "Stairs",
-      "reason": "No consistent public price found for site-built stairs by shape and rise."
+      "reason": "No consistent public price found for site-built stairs by shape and rise.",
+      "when_items": [
+        "stairs"
+      ]
     },
     {
       "id": "connectors",
-      "label": "Connectors, brackets, straps, screws and hangers",
+      "label": "Connectors and fasteners",
       "reason": "The builder counts none yet, and the parts are chosen by the engineer."
     },
     {
@@ -1144,8 +1147,24 @@
     },
     {
       "id": "crane_install",
-      "label": "Crane, installation and labor",
+      "label": "Crane and installation labor",
       "reason": "No labor rates were sourced."
+    },
+    {
+      "id": "roof_covering",
+      "label": "Roof covering and flashing",
+      "reason": "The builder does not count roof covering yet.",
+      "unless_items": [
+        "roofing_shingles"
+      ]
+    },
+    {
+      "id": "railings",
+      "label": "Porch and balcony railings",
+      "reason": "The builder does not count railings yet.",
+      "unless_items": [
+        "railing_wood"
+      ]
     },
     {
       "id": "cladding",
@@ -1154,12 +1173,12 @@
     },
     {
       "id": "finishes",
-      "label": "Flooring, paint, cabinets, plumbing, electrical and heating",
+      "label": "Flooring, cabinets and building systems",
       "reason": "Not part of the design."
     },
     {
       "id": "tax_fees",
-      "label": "Sales tax, permits and design fees",
+      "label": "Tax, permits and fees",
       "reason": "No rates were sourced."
     }
   ]

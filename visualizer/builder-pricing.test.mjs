@@ -12,7 +12,7 @@ const catalog=read('../data/panels.json').records,joints=read('./joints.json'),r
 const build=p=>buildBuilderProject(p,catalog,joints);
 const shell=patch=>({...structuredClone(defaults),...patch});
 const house=(patch={})=>createBuilderProject(shell({length:288,width:192,pitch:8,...patch}));
-const small=priceTable({currency:'USD',retrieved:'2026-10-06',label:PRICE_NOTICE,not_priced:[{id:'x',label:'X',reason:'r'}],
+const small=priceTable({currency:'USD',retrieved:'2026-10-06',label:PRICE_NOTICE,not_priced:[{id:'x',label:'X',reason:'r'},{id:'stairs',label:'Stairs',reason:'r',when_items:['stairs']},{id:'roof',label:'Roof',reason:'r',unless_items:['door']}],
  sources:[{id:'s1',publisher:'P',title:'T',url:'https://example.com/a',source_type:'listing',retrieved:'2026-10-06'}],
  records:[{id:'beam',label:'Beam',unit:'bf',low:2,typical:3,high:4,confidence:'medium',source_ids:['s1']},{id:'door',label:'Door',unit:'each',low:100,typical:150,high:200,confidence:'low',source_ids:['s1']}]});
 
@@ -31,6 +31,13 @@ test('unpriced items are excluded from every total and listed',()=>{
   assert.equal(estimateCost({lines:[{item:'beam',label:'B',qty:0,unit:'bf'}]},small).lines.length,0,'a zero quantity is simply absent');
   assert.equal(estimateCost({lines:[]},small).typical,0);
   assert.equal(estimateCost({lines:[{item:'beam',qty:1,unit:'bf'}],complete:false,incompleteReason:'why'},small).complete,false);
+});
+
+test('the gaps shown are the ones that apply: a gap can wait for an item or yield to a priced one',()=>{
+  const ids=e=>e.notIncluded.map(n=>n.id);
+  assert.deepEqual(ids(estimateCost({lines:[{item:'beam',qty:1,unit:'bf'}]},small)),['x','roof'],'no stairs, no door: stairs stays out and the roof gap shows');
+  assert.deepEqual(ids(estimateCost({lines:[{item:'beam',qty:1,unit:'bf'},{item:'stairs',qty:1,unit:'each'}]},small)),['x','stairs','roof']);
+  assert.deepEqual(ids(estimateCost({lines:[{item:'door',qty:1,unit:'each'}]},small)),['x'],'a priced door removes the gap it covers');
 });
 
 test('the same takeoff always gives the same estimate, in any line order',()=>{
@@ -117,5 +124,5 @@ test('the words on screen: ranges round outward, changes are to the nearest hund
   assert.equal(retrievedText('2026-10-06'),'October 6, 2026');
   const p=house(),e2=estimateBuilt(p,build(p),table),src=priceSources(e2,table);
   assert.equal(src.length,e2.lines.length);assert.ok(src.every(s=>s.sources.length&&s.sources.every(x=>/^https:\/\//.test(x.url)&&x.publisher&&x.retrieved)));
-  const words=JSON.stringify([priceRange(e2),e2.lines.map(l=>l.label+(l.detail??'')),e2.unpriced,table.notPriced]);assert.ok(!/null|undefined|NaN/.test(words),'no raw values reach the owner');
+  const words=JSON.stringify([priceRange(e2),e2.lines.map(l=>l.label+(l.detail??'')),e2.unpriced,e2.notIncluded]);assert.ok(!/null|undefined|NaN/.test(words),'no raw values reach the owner');
 });

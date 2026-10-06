@@ -20,7 +20,11 @@ import {ROOM_USES} from './builder-model.mjs';
 import {stairGeometry,autoPlaceStair,fitStairNear,reshapedStair,reversedStair,turnedStair,stairShapeProblem,straightCeilingIn,STAIR_SHAPES} from './builder-stairs.mjs';
 import {applySliderPatch,withSupportsFrom,sliderSpec,sliderSpecs,endLength,withoutAutoSupports} from './builder-sliders.mjs';
 import {sliderGuidance} from './builder-guidance.mjs';
+import {priceTable,estimateBuilt} from './builder-pricing.mjs';
+import {priceLineHTML,priceNoteHTML,priceSectionHTML} from './builder-pricing-ui.mjs';
 
+// Approximate prices from public online sources (data/pricing-approx.json). If the file is missing the app simply shows no price.
+let priceData=null;
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy=value=>structuredClone(value),num=(n,d=1)=>Number.isFinite(n)?n.toLocaleString(undefined,{maximumFractionDigits:d}):'Unavailable';
@@ -977,7 +981,7 @@ function renderSummary(){
  if(inspection==='floor'&&!summaryOpen){el.classList.add('compact');patchHTML(el,'<button type="button" class="summary-compact" data-action="summary-toggle" title="Show the house summary"><strong>'+num(f.total,0)+'</strong> ft²'+(f.bedrooms?' · '+f.bedrooms+' bd':'')+(f.baths?' · '+f.baths+' ba':'')+'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>');scheduleViewport();return;}
  patchHTML(el,'<div class="area"><strong>'+num(f.total,0)+'</strong><span>ft²'+(f.floors>1?' on '+f.floors+' floors':'')+'</span></div><dl>'+
   (f.bedrooms?'<dt>Bedrooms</dt><dd>'+f.bedrooms+'</dd>':'')+(f.baths?'<dt>Bathrooms</dt><dd>'+f.baths+'</dd>':'')+
-  '<dt>Rooms</dt><dd>'+f.rooms+'</dd><dt>Doors · windows</dt><dd>'+f.doors+' · '+f.windows+'</dd>'+panelsStat()+'</dl><p class="footprint">'+dim(p.shell.length)+' × '+dim(p.shell.width)+(f.floors>1?' · '+num(f.perFloor,0)+' ft² a floor':'')+'</p>'+(inspection==='floor'?'<button type="button" class="text-button summary-less" data-action="summary-toggle">Show less</button>':''));
+  '<dt>Rooms</dt><dd>'+f.rooms+'</dd><dt>Doors · windows</dt><dd>'+f.doors+' · '+f.windows+'</dd>'+panelsStat()+'</dl><p class="footprint">'+dim(p.shell.length)+' × '+dim(p.shell.width)+(f.floors>1?' · '+num(f.perFloor,0)+' ft² a floor':'')+'</p>'+priceStat()+(inspection==='floor'?'<button type="button" class="text-button summary-less" data-action="summary-toggle">Show less</button>':''));
  scheduleViewport();
 }
 // Sterling panels the house needs. While a slider or tile previews, the change shows beside it, like a stat in a character customizer.
@@ -986,6 +990,13 @@ function panelsStat(){
  const now=panelCount(current().built);if(now===null)return '';
  const shown=preview?.built?panelCount(preview.built):now,d=shown===null?0:shown-now;
  return '<dt>Panels</dt><dd class="panels-stat">'+(shown??now)+(d?'<span class="stat-delta '+(d>0?'more':'less')+'">'+(d>0?'+':'−')+Math.abs(d)+'</span>':'')+'</dd>';
+}
+// The approximate cost, as one quiet line under the footprint; while a slider or tile previews, the change shows beside it like the panel count.
+function priceStat(){
+ if(!priceData)return '';
+ const now=estimateBuilt(project(),current().built,priceData);if(!now)return '';
+ const shown=preview?.built&&preview.project?estimateBuilt(preview.project,preview.built,priceData)??now:now;
+ return priceLineHTML(shown,now)+priceNoteHTML(shown,priceData);
 }
 // The only construction message a homeowner ever sees: one question, in house terms, with picture choices.
 function questionHTML(r){
@@ -1028,6 +1039,7 @@ function renderBuilderPanel(){
  const order=stockOrder(current().built),qq=current().built.quantities;
  const tabs={};tabs.decisions=h+d;d='';
  d+='<section class="builder-section parts"><h3>Parts</h3>'+(order.length?'<ul class="stock-list">'+order.map(g=>'<li><span class="qty">'+g.count+'×</span><span class="sku">'+esc(layups[g.layup]??g.layup)+'<small>'+esc(g.sku)+'</small></span><span class="size">'+dim(g.width)+' × '+dim(g.length)+'</span></li>').join('')+'</ul>':'')+'<dl class="result-facts"><dt>CLT in the house</dt><dd>'+num(qq.clt.installedFt2,0)+' ft²</dd><dt>Pieces cut from stock</dt><dd>'+num(qq.clt.pieceCount,0)+'</dd><dt>Saw cuts</dt><dd>'+num(qq.clt.cutCount,0)+'</dd>'+(qq.framing.partitionAreaFt2>0?'<dt>Stud walls</dt><dd>'+num(qq.framing.partitionAreaFt2,0)+' ft²</dd>':'')+(qq.timber.beamCount+qq.timber.postCount>0?'<dt>Beams · posts</dt><dd>'+qq.timber.beamCount+' · '+qq.timber.postCount+'</dd>':'')+'</dl><div class="button-row">'+action('download-csv','Panel order (CSV)')+action('download-quantities','Full report (JSON)')+'</div></section>';
+ if(priceData)d+=priceSectionHTML(estimateBuilt(preview?.project??project(),b,priceData),priceData,{builder:true});
  tabs.parts=d;
  tabs.overrides=overridesHTML()+expertHTML('panels')+'<section class="builder-section"><h3>Construction</h3><p class="metrics-note">Works out the panels, beams and posts again from the design, as if it had just been drawn.</p><div class="button-row">'+action('redo-construction','Redo the construction')+'</div></section>';
  tabs.loads=expertHTML('loads');
@@ -1210,6 +1222,7 @@ function openPackage({keepReceipt=false}={}){
  const inchText=v=>{const e=Math.round(v*8);return Math.floor(e/8)+['','⅛','¼','⅜','½','⅝','¾','⅞'][e%8]+'″';},where=x=>({ridge:'Ridge',header:'Stairwell edge',porch:'Porch',beam:x.supportedFloor==='roof'?'Under the roof':'Under floor '+x.supportedFloor}[x.kind]);
  if(sized.length)h+='<section><h2>Beams and posts</h2><table><thead><tr><th>Where</th><th>Glulam beam</th><th>Longest span</th><th>Load</th><th>Posts</th></tr></thead><tbody>'+sized.map(x=>'<tr><td>'+where(x)+' · floor '+x.level+'</td><td>'+inchText(x.widthIn)+' × '+inchText(x.depthIn)+(x.ok?'':' <strong>over limit</strong>')+'</td><td>'+(x.spanIn>0?dim(x.spanIn):'on walls')+'</td><td class="num">'+num(x.totalPlf,0)+' lb/ft</td><td>'+(x.posts.length?x.posts.map(q=>inchText(q.widthIn)+' × '+inchText(q.depthIn)+' ('+num(q.loadLb/1000,1)+'k lb)').join(', '):'none')+'</td></tr>').join('')+'</tbody></table><p class="field-help">Preliminary sizes from basic mechanics with the assumptions below; an engineer confirms them and designs the connections.</p></section>';
  h+='<section><h2>Parts</h2><table><thead><tr><th class="num">Qty</th><th>Sterling CLT panel</th><th>Product</th><th>Panel size</th></tr></thead><tbody>'+order.map(g=>'<tr><td class="num">'+g.count+'</td><td>'+esc(layups[g.layup]??g.layup)+'</td><td>'+esc(g.sku)+'</td><td>'+dim(g.width)+' × '+dim(g.length)+'</td></tr>').join('')+'</tbody></table><table style="margin-top:10px"><tbody><tr><td>CLT installed</td><td class="num">'+num(q.clt.installedFt2,0)+' ft²</td></tr>'+(q.framing.partitionAreaFt2>0?'<tr><td>Stud partition walls</td><td class="num">'+num(q.framing.partitionAreaFt2,0)+' ft²</td></tr>':'')+(beams||posts?'<tr><td>Beams · posts (sizes above)</td><td class="num">'+beams+' · '+posts+'</td></tr>':'')+'</tbody></table></section>';
+ const cost=priceData?estimateBuilt(p,b,priceData):null;if(cost)h+=priceSectionHTML(cost,priceData);
  // Openings in the CLT shell or a CLT wall need engineering review; doors in stud partitions do not.
  const hostOf=(fl,o)=>{const along=o.axis==='x'?0:1,across=1-along;return fl.walls.find(w=>(Math.abs(w.a[1]-w.b[1])<1e-6?'x':'y')===o.axis&&Math.abs(w.a[across]-o.center[across])<1e-3&&o.center[along]>=Math.min(w.a[along],w.b[along])-1e-3&&o.center[along]<=Math.max(w.a[along],w.b[along])+1e-3);};
  const inClt=openings.filter(({fl,o})=>{const w=hostOf(fl,o);return !w||w.source==='exterior'||['clt','beam_clt','mixed'].includes(w.construction);}).length;
@@ -1219,7 +1232,7 @@ function openPackage({keepReceipt=false}={}){
   ...(beams||posts?['The '+(beams?beams+' beam'+(beams===1?'':'s'):'')+(beams&&posts?' and ':'')+(posts?posts+' post'+(posts===1?'':'s'):'')+' shown are placeholders: sizes, grade, bearing and footings need design.']:[]),
   ...supports.filter(a=>a.id.startsWith('auto-ridge-')).map(a=>'The ridge beam spans '+dim(a.end-a.start)+' between the gable walls. Its size, and whether it needs posts along the way, needs design.'),
   ...(s.roof==='hip'?['Hip roof: the hip and ridge beams that carry the roof panels are not modelled here. Their layout, sizes and supports need design.']:[]),
-  'Panel availability, lead time and price: ask Sterling or your supplier for a quote. No prices are included here.'];
+  cost?'Panel availability, lead time and a firm price: ask Sterling or your supplier for a quote. The cost above is approximate, from public online prices, and is not a quote.':'Panel availability, lead time and price: ask Sterling or your supplier for a quote. No prices are included here.'];
  h+='<section><h2>What still needs engineering</h2><ul class="checklist">'+checks.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>';
  h+='<section><h2>Connections and lateral design</h2><p class="note">Not sized yet. No connector sizes or quantities are given here.</p><ul class="checklist">'+[
   'Panel-to-panel seams in walls, floors and roof ('+({recessed_spline:'plywood splines',half_lap:'half-laps',butt:'butt joints'}[s.joint]??'panel joints')+') and their screws.',
@@ -1472,7 +1485,7 @@ function handleAction(name){
  if(name==='close-evidence'){$('fixEvidence').hidden=true;return;}
  if(name==='export'){download(fileName('.json'),serializeBuilderProject(project()));return;}
  if(name==='import'){openDrawer(null);$('importFile').click();return;}
- if(name==='download-quantities'){download('sterling-material-review.json',{project:project(),quantities:current().built.quantities,findings:findings(),structuralApproval:false});return;}
+ if(name==='download-quantities'){download('sterling-material-review.json',{project:project(),quantities:current().built.quantities,findings:findings(),...(priceData?{approximateCost:estimateBuilt(project(),current().built,priceData)}:{}),structuralApproval:false});return;}
  if(name==='download-csv'){const q=current().built.quantities,rows=[['Quantity','Value','Unit'],...stockOrder().map(g=>['Sterling '+g.sku+' ('+(layups[g.layup]??g.layup)+') '+g.width+' x '+g.length+' in',g.count,'panels']),['CLT pieces',q.clt.pieceCount,'count'],['CLT stock panels',q.clt.takeoffComplete?q.clt.stockCount:'UNAVAILABLE','count'],['CLT physical volume',q.clt.physicalVolumeIn3,'in3'],['Framed partition face area',q.framing.partitionAreaFt2,'ft2'],['Timber volume',q.timber.volumeIn3,'in3'],['Beams',q.timber.beamCount,'count'],['Posts',q.timber.postCount,'count'],['Structural approval',false,'']];download(fileName('-panel-order.csv'),rows.map(r=>r.join(',')).join('\n'),'text/csv');return;}
  if(name==='new'||name==='carriage'){openDrawer(null);startHouse(name==='new'?'blank':'carriage');return;}
  if(name==='hold-run'){if(!hold)return;const {command:c,holds}=hold,p=project(),rooms=holds.filter(h=>h.kind==='room').map(h=>describeHold(h,p).what.replace(/ keeps its size$/,''));clearHold();command(c,{release:holds});
@@ -1646,6 +1659,7 @@ document.addEventListener('keydown',e=>{
 });
 async function init(){
  [catalog,joints,spanTables]=await Promise.all([fetch('/data/panels.json').then(r=>{if(!r.ok)throw Error('Panel catalog is unavailable');return r.json();}).then(v=>v.records),fetch('/visualizer/joints.json').then(r=>{if(!r.ok)throw Error('Joint source data is unavailable');return r.json();}),fetch('/data/span_tables.json').then(r=>{if(!r.ok)throw Error('Span tables are unavailable');return r.json();})]);
+ priceData=await fetch('/data/pricing-approx.json').then(r=>r.ok?r.json():null).then(d=>d?priceTable(d):null).catch(()=>null);
  let recovery;
  try{store=createBuilderStore();recovery=store.load();if(recovery.status==='unavailable')throw Error(recovery.message);}
  catch(e){storageAvailable=false;const memory=new Map();store=createBuilderStore({storage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}});recovery=store.load();error(e,'Local saving unavailable');}

@@ -31,6 +31,18 @@
           "reason": {
             "type": "string",
             "minLength": 1
+          },
+          "unless_items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "when_items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

@@ -532,3 +532,29 @@ button.offer:hover{background:var(--green-soft)}
 .tiles.beam-posts button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44px;padding:6px 4px;font-size:var(--t-small)}
 .tiles.beam-posts button small{color:var(--muted);font-weight:500}
 .tiles.beam-posts button[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+/* Approximate cost: one quiet line on the summary card, a note under it, a table in the package, a breakdown in builder view. */
+.summary-card .price-line{margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:var(--t-body);color:var(--muted);line-height:1.45;font-variant-numeric:tabular-nums}
+.summary-card .price-line strong{color:var(--ink);font-weight:650}
+.summary-card .price-line .stat-delta{margin-left:6px}
+.summary-card .price-tag{font-size:var(--t-small);font-style:italic}
+.price-note{margin-top:4px;font-size:var(--t-small);color:var(--muted)}
+.price-note>summary,.price-sources>summary{cursor:pointer;list-style:none;color:var(--green);font-weight:600;padding:2px 0}
+.price-note>summary::-webkit-details-marker,.price-sources>summary::-webkit-details-marker{display:none}
+.price-note>summary::after,.price-sources>summary::after{content:' ▾';font-size:10px}
+.price-note[open]>summary::after,.price-sources[open]>summary::after{content:' ▴'}
+.summary-card:has(.price-note[open]){width:320px}
+.price-note-body{max-height:470px;overflow:auto;padding:4px 2px 2px 0;line-height:1.5}
+.price-note-body p{margin:6px 0}
+.price-note-body ul{margin:4px 0 0;padding:0;list-style:none}.price-note-body li{margin:5px 0;line-height:1.45}
+.price-note-body a{color:var(--green);text-decoration:underline;text-underline-offset:2px}
+.price-sources{margin-top:6px}
+.price-builder h4{margin:12px 0 4px;font-size:var(--t-small);color:var(--muted)}
+.price-total{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0}.price-total strong{font-size:var(--t-label)}.price-total span{font-size:var(--t-small);color:var(--muted)}
+.price-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:var(--t-body)}
+.price-row>div{display:flex;flex-direction:column;gap:2px;min-width:0}.price-row small{color:var(--muted);font-size:var(--t-small);line-height:1.4}
+.price-row small a{color:var(--green)}.price-row .num{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.package .price-package{break-inside:auto}
+.package .price-package tfoot td{font-weight:650;border-top:2px solid var(--ink);border-bottom:0}
+.package .price-package td.refs{color:var(--muted);font-size:var(--t-small)}
+.package .price-sources-list{font-size:var(--t-small);color:var(--muted);line-height:1.5;padding-left:20px}.package .price-sources-list li{margin:3px 0;word-break:break-word}
+.package .price-package h3{margin:16px 0 6px}
