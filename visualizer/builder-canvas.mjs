@@ -11,6 +11,8 @@ import {stairGeometry,stairBoxes,fitStairNear,stairAt} from './builder-stairs.mj
 import {drawnBeam,supportCarries} from './builder-beams.mjs';
 import {openingStyle} from './opening-styles.mjs';
 import {styled3D,styledPlan} from './builder-opening-draw.mjs';
+import {lookDisplayParts} from './builder-look-parts.mjs';
+import {lookOf} from './builder-look.mjs';
 const COLORS={stair:'#8a5a2b',beam:'#5d4a8a',wall:'#28776f',exterior:'#826941',room:'#609480',column:'#754f91',zone:'#b17429',selected:'#e1743f',invalid:'#bb4545'};
 // Builder view colours walls by how they are built; the homeowner view never shows construction.
 const CONSTRUCTION_COLORS={framed:'#6f9a63',clt:'#9a6b3d',beam_posts:'#3f6f9e',beam_clt:'#7a4f9a',mixed:'#8a7f3a'};
@@ -431,6 +433,8 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     // In 3D a cutaway shows only the floors up to the cut, and cuts that floor's openings at plan height.
     const items=[],levels=inspection==='house'?project.architecture.floors.map(f=>f.level).filter(l=>!cutaway||l<=cutaway):[level];
     const box=(x0,x1,y0,y1,z0,z1)=>({vertices:[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],triangles:[[0,1,2],[0,2,3],[4,6,5],[4,7,6],[0,4,5],[0,5,1],[1,5,6],[1,6,2],[2,6,7],[2,7,3],[3,7,4],[3,4,0]]});
+    // Doors take the owner's colour in the homeowner's 3D house; plans and builder view keep the plain brown.
+    const styled=audience==='home'&&inspection==='house',doorHex=styled?parseInt(lookOf(project).door.slice(1),16):0x8b5e3c,frameHex=styled?parseInt(lookOf(project).windowFrame.slice(1),16):null,glass=styled;
     const t={TL300S:4.125,TL500S:6.875,TL700S:9.625}[project.shell.wallPly]??4.125,outline=effectiveEnclosure(project.shell),mid=[0,1].map(i=>(Math.min(...outline.map(p=>p[i]))+Math.max(...outline.map(p=>p[i])))/2);
     for(const lv of levels){
       const f=getFloor(project,lv),base=baseZ(lv),cut=inspection==='floor'||cutaway===lv?cutZ(lv):Infinity;
@@ -446,7 +450,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
         const o=preview?.kind==='moveOpening'&&preview.opening?.id===original.id?preview.opening:original;
         const along=o.axis==='x'?0:1,across=1-along,wall=f.walls.find(w=>(Math.abs(w.a[1]-w.b[1])<1e-6?'x':'y')===o.axis&&Math.abs(w.a[across]-o.center[across])<1e-3);
         const thick=wall?.source==='exterior'?t:wall?.construction==='framed'?3.5:wall?.construction==='clt'?t:6;
-        const inward=wall?.source==='exterior'?Math.sign(mid[across]-o.center[across])||1:0;
+        const inward=wall?.source==='exterior'?Math.sign(mid[across]-o.center[across])||1:0,leaf=wall?.source==='exterior'?doorHex:0x8b5e3c;
         const a0=wall?.source==='exterior'?Math.min(o.center[across],o.center[across]+inward*thick):o.center[across]-thick/2,a1=wall?.source==='exterior'?Math.max(o.center[across],o.center[across]+inward*thick):o.center[across]+thick/2;
         const z0=base+o.sill,z1=Math.min(base+o.sill+o.height,cut),lo=o.center[along]-o.width/2,hi=o.center[along]+o.width/2,selected=selection?.id===o.id||o.ghost==='ok';
         // The preview reads as a preview: translucent, and red where it does not fit.
@@ -457,17 +461,17 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
         // A style other than the app's original look (single, double, fixed, sectional) is drawn by builder-opening-draw.mjs.
         const style=openingStyle(o),styled=!['single','double','fixed','sectional'].includes(style);
         if(z1>z0){
-          if(styled)items.push(...styled3D(o,style,{along,lo,hi,a0,a1,z0,z1,selected}));
-          else if(o.kind==='window')items.push({...rect(lo,hi),color:0x9fcbe0,opacity:.6,edgeColor:selected?0xe1743f:0xf6f2e6,edgeOpacity:1});
+          if(styled)items.push(...styled3D(o,style,{along,lo,hi,a0,a1,z0,z1,selected,colors:glass?{door:doorHex,frame:frameHex}:null}));
+          else if(o.kind==='window')items.push({...rect(lo,hi),color:glass?0x6b93ab:0x9fcbe0,opacity:glass?.9:.6,edgeColor:selected?0xe1743f:0xf6f2e6,edgeOpacity:1});
           else if(o.kind==='garage_door'){
             // A sectional garage door: painted panels with a joint line every section, on both faces.
-            items.push({...rect(lo,hi),color:0xe4e0d6,opacity:1,edgeColor:selected?0xe1743f:0x8d8678,edgeOpacity:1});
+            items.push({...rect(lo,hi),color:leaf===0x8b5e3c?0xe4e0d6:leaf,opacity:1,edgeColor:selected?0xe1743f:0x8d8678,edgeOpacity:1});
             const sections=Math.max(3,Math.round(o.height/21));
             // Joints are thin grooves standing just proud of each face, so they draw over the door panel.
             for(let i=1;i<sections;i++){const z=z0+(o.height*i)/sections;if(z+.4>=z1)break;for(const [p0,p1] of [[a0-.9,a0-.6],[a1+.6,a1+.9]]){const g=along===0?box(lo+1,hi-1,p0,p1,z-.4,z+.4):box(p0,p1,lo+1,hi-1,z-.4,z+.4);items.push({...g,color:selected?0xe1743f:0x9d968a,opacity:1});}}
           }
-          else if(o.kind==='double_door'){items.push({...rect(lo,o.center[along]-.5),color:0x8b5e3c,opacity:.95,edgeColor:selected?0xe1743f:0x5a3b22,edgeOpacity:1});items.push({...rect(o.center[along]+.5,hi),color:0x8b5e3c,opacity:.95,edgeColor:selected?0xe1743f:0x5a3b22,edgeOpacity:1});}
-          else items.push({...rect(lo,hi),color:0x8b5e3c,opacity:.95,edgeColor:selected?0xe1743f:0x5a3b22,edgeOpacity:1});
+          else if(o.kind==='double_door'){items.push({...rect(lo,o.center[along]-.5),color:leaf,opacity:.95,edgeColor:selected?0xe1743f:0x5a3b22,edgeOpacity:1});items.push({...rect(o.center[along]+.5,hi),color:leaf,opacity:.95,edgeColor:selected?0xe1743f:0x5a3b22,edgeOpacity:1});}
+          else items.push({...rect(lo,hi),color:leaf,opacity:.95,edgeColor:selected?0xe1743f:0x5a3b22,edgeOpacity:1});
         }
         if(inspection!=='floor')continue;
         // Plan symbols at floor level: swing arcs for doors, glazing lines for windows.
@@ -897,6 +901,9 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
   });
   viewer=await createViewer(canvas,{onError:error,onViewChange:()=>{scheduleOverlay();if(viewer){const state=viewer.captureDisplayState(),key=JSON.stringify([state.camera,state.zoom,state.preset]);if(key!==lastViewKey){lastViewKey=key;onViewChange?.({preset:state.preset,zoom:state.zoom,camera:state.camera,level});}}}});
   canvas.setAttribute('aria-label','House builder canvas. Click to select; drag walls to move them. Middle-drag pans, Shift and middle-drag orbits, the wheel zooms, and a double middle-click fits. Escape cancels; T gives Top.');
+  // The owner's exterior look is drawn over the homeowner's house, never over builder view's true construction, and a
+  // problem drawing it never costs the house its walls.
+  function exteriorLook(solids){if(audience==='builder')return solids;try{return lookDisplayParts(solids,{project,built});}catch{return solids;}}
   function setProject(nextProject,nextBuilt){
     if(gesture)cancel();
     closeFindingPopover();
@@ -904,7 +911,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     project=nextProject;built=nextBuilt;level=Math.min(Math.max(1,level),project.architecture.floors.length);
     // One display update for the model, view options and selection together.
     viewer.batch(()=>{
-      viewer.setDisplayModel(built.model,connectorDisplayParts(audience==='builder'?built.solids:drywallDisplayParts(built.solids,{project,pieces:built.model.pieces}),project),{viewState:state});
+      viewer.setDisplayModel(built.model,exteriorLook(connectorDisplayParts(audience==='builder'?built.solids:drywallDisplayParts(built.solids,{project,pieces:built.model.pieces}),project)),{viewState:state});
       viewer.setOptions(viewOptions());
       if(firstProject){viewer.setPreset('iso',{direction:[-1.2,-1.5,2]});firstProject=false;}
       if(selection&&!objectLocation(project,built,selection.id))selection=null;

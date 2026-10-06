@@ -4,7 +4,7 @@
 //
 // g is the geometry of the opening in its wall: along (0 or 1), lo/hi along the wall, a0/a1 across it (the wall's two
 // faces), z0/z1 height, selected, inward (which way an outside wall's room lies, 0 for an inside wall) and swingSide.
-const GLASS=0xa9d3e6,FRAME_LIGHT=0xf1eee6,FRAME_DARK=0x4a4f55,WOOD=0x8b5e3c;
+const GLASS=0xa9d3e6,FRAME_LIGHT0=0xf1eee6,FRAME_DARK=0x4a4f55,WOOD0=0x8b5e3c;
 export const boxMesh=(along,l0,l1,p0,p1,z0,z1)=>{
   const [x0,x1,y0,y1]=along===0?[l0,l1,p0,p1]:[p0,p1,l0,l1];
   return {vertices:[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],triangles:[[0,1,2],[0,2,3],[4,6,5],[4,7,6],[0,4,5],[0,5,1],[1,5,6],[1,6,2],[2,6,7],[2,7,3],[3,7,4],[3,4,0]]};
@@ -13,6 +13,8 @@ export const boxMesh=(along,l0,l1,p0,p1,z0,z1)=>{
 export function styled3D(o,style,g){
   const {along,lo,hi,a0,a1,z0,z1,selected}=g,m=(a0+a1)/2,W=hi-lo,H=z1-z0,items=[];
   const edge=selected?0xe1743f:0x7d786c;
+  // The owner's Look: door colour and window-frame colour (homeowner 3D only; g.colors is null elsewhere).
+  const WOOD=g.colors?.door??WOOD0,FRAME_LIGHT=g.colors?.frame??FRAME_LIGHT0,SASH=g.colors?.frame??FRAME_DARK;
   const part=(l0,l1,p0,p1,b0,b1,color,opacity=1,edgeColor=edge,edgeOpacity=.55)=>{if(l1-l0>.01&&b1-b0>.01)items.push({...boxMesh(along,l0,l1,p0,p1,b0,b1),color,opacity,edgeColor,edgeOpacity});};
   const glass=(l0,l1,b0,b1,p0=m-.5,p1=m+.5)=>part(l0,l1,p0,p1,b0,b1,GLASS,.42,selected?0xe1743f:0xf6f2e6,.9);
   // A frame round the opening: jambs, head and sill, a little proud of both wall faces.
@@ -20,9 +22,9 @@ export function styled3D(o,style,g){
   const mid=(lo+hi)/2;
   if(style==='sliding'){
     // Two glass panels in a dark frame: one slides in front of the other.
-    frame(FRAME_DARK,2.2,1.5,1.6);
+    frame(SASH,2.2,1.5,1.6);
     part(lo+2.2,mid+3,m-1.6,m-.2,z0+1.6,z1-2.2,GLASS,.42,selected?0xe1743f:0xf6f2e6,.9);part(mid-3,hi-2.2,m+.2,m+1.6,z0+1.6,z1-2.2,GLASS,.42,selected?0xe1743f:0xf6f2e6,.9);
-    for(const [l0,l1,p0,p1] of [[lo+2.2,lo+3.8,m-1.8,m-.2],[mid+1.4,mid+3,m-1.8,m-.2],[mid-3,mid-1.4,m+.2,m+1.8],[hi-3.8,hi-2.2,m+.2,m+1.8]])part(l0,l1,p0,p1,z0+1.6,z1-2.2,FRAME_DARK);
+    for(const [l0,l1,p0,p1] of [[lo+2.2,lo+3.8,m-1.8,m-.2],[mid+1.4,mid+3,m-1.8,m-.2],[mid-3,mid-1.4,m+.2,m+1.8],[hi-3.8,hi-2.2,m+.2,m+1.8]])part(l0,l1,p0,p1,z0+1.6,z1-2.2,SASH);
     part(mid-1.6,mid-.8,m+1.6,m+2.4,z0+H*.42,z0+H*.58,FRAME_DARK);
   }else if(style==='french'){
     // A pair of glazed leaves: stiles and rails round a grid of panes.
