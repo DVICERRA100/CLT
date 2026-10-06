@@ -1,5 +1,5 @@
 import {createViewer,viewerPieceVisible,viewerOwnerFloorNumber} from './viewer.mjs';
-import {applyBuilderCommand,getFloor,getFloorSupports,builderSupportLevel,snapBuilderPoint,wallFinish,placeOpening,openingDefaults} from './builder-model.mjs';
+import {applyBuilderCommand,getFloor,getFloorSupports,builderSupportLevel,snapBuilderPoint,wallFinish,placeOpening,openingDefaults,openingWall} from './builder-model.mjs';
 import {enclosureEdges,pushEnclosureWall,effectiveEnclosure} from './footprint.mjs';
 import {formatArchitectural,formatFeetInches} from './units.mjs';
 import {conciseBuilderFeedback} from './builder-feedback.mjs';
@@ -9,6 +9,8 @@ const SVG='http://www.w3.org/2000/svg';
 import {resizeFromWallPush} from './builder-resize.mjs';
 import {stairGeometry,stairBoxes,fitStairNear,stairAt} from './builder-stairs.mjs';
 import {drawnBeam,supportCarries} from './builder-beams.mjs';
+import {openingStyle} from './opening-styles.mjs';
+import {styled3D,styledPlan} from './builder-opening-draw.mjs';
 const COLORS={stair:'#8a5a2b',beam:'#5d4a8a',wall:'#28776f',exterior:'#826941',room:'#609480',column:'#754f91',zone:'#b17429',selected:'#e1743f',invalid:'#bb4545'};
 // Builder view colours walls by how they are built; the homeowner view never shows construction.
 const CONSTRUCTION_COLORS={framed:'#6f9a63',clt:'#9a6b3d',beam_posts:'#3f6f9e',beam_clt:'#7a4f9a',mixed:'#8a7f3a'};
@@ -88,12 +90,29 @@ function prismPart(base,offset,metadata){
   const n=base.length,vertices=[...base,...base.map(p=>p.map((v,k)=>v+offset[k]))],faces=prismFaces(n);
   return {...metadata,vertices,faces,triangles:faces.flatMap(f=>f.slice(1,-1).map((_,i)=>[f[0],f[i+1],f[i+2]]))};
 }
+// Where a wall's openings are along it and in height (z relative to the wall's base), for cutting the drywall round them.
+function holesIn(project,wall){
+  if(!project||!wall)return [];const q=Math.abs(wall.a[1]-wall.b[1])<1e-6?0:1,out=[];
+  for(const f of project.architecture.floors)for(const o of f.openings??[])if(openingWall(f,o)?.id===wall.id)out.push({lo:o.center[q]-o.width/2,hi:o.center[q]+o.width/2,z0:o.sill,z1:o.sill+o.height});
+  return out.sort((a,b)=>a.lo-b.lo);
+}
+// A flat face (along × height) with holes in it, as rectangles: full-height strips between holes, and the bit above and below each.
+function rectsAround(a0,a1,zLo,zHi,holes){
+  const out=[];let cursor=a0;
+  for(const h of holes){const lo=Math.max(a0,h.lo),hi=Math.min(a1,h.hi);if(hi<=lo+1e-6)continue;
+    if(lo>cursor+1e-6)out.push([cursor,lo,zLo,zHi]);
+    if(zHi>zLo+h.z1+1e-6)out.push([lo,hi,zLo+h.z1,zHi]);
+    if(h.z0>1e-6)out.push([lo,hi,zLo,Math.min(zHi,zLo+h.z0)]);
+    cursor=Math.max(cursor,hi);}
+  if(a1>cursor+1e-6)out.push([cursor,a1,zLo,zHi]);
+  return out;
+}
 export function drywallDisplayParts(solids,{project=null,pieces=[]}={}){
   const walls=new Map((project?.architecture?.floors??[]).flatMap(f=>f.walls.map(w=>[w.id,w])));
   const pieceById=new Map(pieces.map(p=>[p.id,p]));
   const groups=new Map(),parts=[];
   for(const part of solids?.parts??[]){
-    if(part.memberRole==='stud'||part.memberRole==='plate'){const key=part.supportAssemblyId??part.assemblyId??part.id;(groups.get(key)??groups.set(key,[]).get(key)).push(part);continue;}
+    if(part.memberRole==='stud'||part.memberRole==='plate'||part.memberRole==='header'&&part.construction==='framed'){const key=part.supportAssemblyId??part.assemblyId??part.id;(groups.get(key)??groups.set(key,[]).get(key)).push(part);continue;}
     const owners=['wall','gable'].includes(part.application)?(part.architecturalIds?.length?part.architecturalIds:[part.architecturalId]).map(id=>walls.get(id)).filter(Boolean):[];
     if(!owners.length){parts.push(part);continue;}
     const along=w=>Math.abs(w.a[1]-w.b[1])<1e-6?0:1,range=w=>[Math.min(w.a[along(w)],w.b[along(w)]),Math.max(w.a[along(w)],w.b[along(w)])];
@@ -111,16 +130,27 @@ export function drywallDisplayParts(solids,{project=null,pieces=[]}={}){
     const {vertices:_v,faces:_f,triangles:_t,volumeIn3:_vol,id:_id,pieceId:_p,architecturalId:_a,...metadata}=part;
     for(const w of painted){
       const [lo,hi]=range(w),k=along(w),cut=clipBetween(inner,k,lo,hi);if(cut.length<3)continue;
-      parts.push(prismPart(cut,unit.map(v=>v*DRYWALL_IN),{...metadata,architecturalId:w.id,id:part.id+'-drywall-'+w.id,pieceId:part.id+'-drywall-'+w.id,material:'drywall',memberRole:'drywall',displayOnly:true,volumeIn3:0}));
+      // Doors, windows and garage doors are open through the drywall too: it is cut into strips round each one.
+      const holes=holesIn(project,w),base=Math.min(...inner.map(p=>p[2])),polys=[];
+      if(!holes.length)polys.push(cut);
+      else{let cursor=lo;const band=(a,b)=>clipBetween(cut,k,a,b);
+        for(const h of holes){if(h.lo>cursor+1e-6)polys.push(band(cursor,h.lo));const col=band(h.lo,h.hi);polys.push(clipBetween(col,2,base+h.z1,Infinity));if(h.z0>1e-6)polys.push(clipBetween(col,2,-Infinity,base+h.z0));cursor=Math.max(cursor,h.hi);}
+        polys.push(band(cursor,hi));}
+      polys.filter(q=>q.length>=3).forEach((q,i)=>{const id=part.id+'-drywall-'+w.id+(i?'-'+(i+1):'');parts.push(prismPart(q,unit.map(v=>v*DRYWALL_IN),{...metadata,architecturalId:w.id,id,pieceId:id,material:'drywall',memberRole:'drywall',displayOnly:true,volumeIn3:0}));});
     }
   }
   for(const [key,members] of groups){
     const pts=members.flatMap(m=>m.vertices),lo=[0,1,2].map(i=>Math.min(...pts.map(p=>p[i]))),hi=[0,1,2].map(i=>Math.max(...pts.map(p=>p[i])));
     const thin=hi[0]-lo[0]<=hi[1]-lo[1]?0:1;lo[thin]-=DRYWALL_IN;hi[thin]+=DRYWALL_IN;
-    const [x0,y0,z0]=lo,[x1,y1,z1]=hi,vertices=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
-    const faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],triangles=faces.flatMap(([a,b,c,d])=>[[a,b,c],[a,c,d]]);
     const {vertices:_v,faces:_f,triangles:_t,volumeIn3:_vol,memberRole:_r,id:_id,pieceId:_p,...metadata}=members[0];
-    parts.push({...metadata,id:key+'-drywall',pieceId:key+'-drywall',application:'partition',material:'drywall',memberRole:'drywall',displayOnly:true,vertices,faces,triangles,volumeIn3:(x1-x0)*(y1-y0)*(z1-z0)});
+    // The wall's openings are open through the drywall: one slab becomes strips round each door and window.
+    const along=thin===0?1:0,holes=holesIn(project,walls.get(metadata.architecturalId)),rects=holes.length?rectsAround(lo[along],hi[along],lo[2],hi[2],holes):[[lo[along],hi[along],lo[2],hi[2]]];
+    rects.forEach(([l0,l1,zz0,zz1],i)=>{
+      const a=[lo[0],hi[0]],b=[lo[1],hi[1]];if(along===0){a[0]=l0;a[1]=l1;}else{b[0]=l0;b[1]=l1;}
+      const [x0,x1]=a,[y0,y1]=b,vertices=[[x0,y0,zz0],[x1,y0,zz0],[x1,y1,zz0],[x0,y1,zz0],[x0,y0,zz1],[x1,y0,zz1],[x1,y1,zz1],[x0,y1,zz1]];
+      const faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],triangles=faces.flatMap(([a,b,c,d])=>[[a,b,c],[a,c,d]]);
+      const id=key+'-drywall'+(i?'-'+(i+1):'');
+      parts.push({...metadata,id,pieceId:id,application:'partition',material:'drywall',memberRole:'drywall',displayOnly:true,vertices,faces,triangles,volumeIn3:(x1-x0)*(y1-y0)*(zz1-zz0)});});
   }
   return {...solids,parts};
 }
@@ -422,8 +452,13 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
         // The preview reads as a preview: translucent, and red where it does not fit.
         if(o.ghost){if(z1>z0)items.push({...(along===0?box(lo,hi,a0-.8,a1+.8,z0,z1):box(a0-.8,a1+.8,lo,hi,z0,z1)),color:o.ghost==='ok'?0x3d8b9d:0xc0563f,opacity:.35,edgeColor:o.ghost==='ok'?0x2c6f7e:0xa13d2a,edgeOpacity:1});if(inspection!=='floor'||o.ghost!=='ok')continue;}
         const rect=(l,h)=>{const r=along===0?box(l,h,a0-.6,a1+.6,z0,z1):box(a0-.6,a1+.6,l,h,z0,z1);return r;};
+        // On the plan the wall is open where the opening is: a gap in the wall, with the symbol drawn over it.
+        if(inspection==='floor'&&!o.ghost){const g0=base+.8,pts=along===0?[[lo,a0-.4],[hi,a0-.4],[hi,a1+.4],[lo,a1+.4]]:[[a0-.4,lo],[a1+.4,lo],[a1+.4,hi],[a0-.4,hi]];items.push({vertices:pts.map(([x,y])=>[x,y,g0]),triangles:[[0,1,2],[0,2,3]],color:0xecebe3,opacity:1,depthTest:false});}
+        // A style other than the app's original look (single, double, fixed, sectional) is drawn by builder-opening-draw.mjs.
+        const style=openingStyle(o),styled=!['single','double','fixed','sectional'].includes(style);
         if(z1>z0){
-          if(o.kind==='window')items.push({...rect(lo,hi),color:0x9fcbe0,opacity:.6,edgeColor:selected?0xe1743f:0xf6f2e6,edgeOpacity:1});
+          if(styled)items.push(...styled3D(o,style,{along,lo,hi,a0,a1,z0,z1,selected}));
+          else if(o.kind==='window')items.push({...rect(lo,hi),color:0x9fcbe0,opacity:.6,edgeColor:selected?0xe1743f:0xf6f2e6,edgeOpacity:1});
           else if(o.kind==='garage_door'){
             // A sectional garage door: painted panels with a joint line every section, on both faces.
             items.push({...rect(lo,hi),color:0xe4e0d6,opacity:1,edgeColor:selected?0xe1743f:0x8d8678,edgeOpacity:1});
@@ -438,6 +473,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
         // Plan symbols at floor level: swing arcs for doors, glazing lines for windows.
         const P=(u,v)=>{const q=[0,0,base+.9];q[along]=u;q[across]=v;return q;},color=selected?COLORS.selected:o.kind==='window'?'#3d87a6':'#7a4f2c';
         if(o.kind==='garage_door'){const v=(a0+a1)/2;items.push({points:[P(lo,v),P(hi,v)],color,opacity:.95,depthTest:false});const d=(a1-a0)/2+o.height*.12*(wall?.source==='exterior'?inward:1);items.push({points:[P(lo,v+d),P(hi,v+d)],color,opacity:.5,depthTest:false});continue;}
+        if(styled){const sd=wall?.source==='exterior'?(o.swing==='in'?inward:-inward):(o.swing==='in'?1:-1);items.push(...styledPlan(o,style,{along,lo,hi,a0,a1,base,color,side:sd,face:sd>0?a1:a0,P}));continue;}
         if(o.kind==='window'){for(const f2 of [.25,.5,.75]){const v=a0+(a1-a0)*f2;items.push({points:[P(lo,v),P(hi,v)],color,opacity:.95,depthTest:false});}continue;}
         const side=wall?.source==='exterior'?(o.swing==='in'?inward:-inward):(o.swing==='in'?1:-1),face=side>0?a1:a0;
         const arcs=o.kind==='double_door'?[[lo,1,o.width/2],[hi,-1,o.width/2]]:[[o.hinge==='left'?lo:hi,o.hinge==='left'?1:-1,o.width]];

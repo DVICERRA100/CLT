@@ -5,6 +5,7 @@ import {validateIntent,validateDesignMetadata} from './project-state.mjs';
 import {createSupportGeometry,isPorchSupport} from './support-geometry.mjs';
 import {stairProblem,autoPlaceStair,STAIR_RULES,STAIR_SHAPES} from './builder-stairs.mjs';
 import {createSupportContext} from './support-context.mjs';
+import {styleFits,OPENING_STYLES,DEFAULT_STYLE} from './opening-styles.mjs';
 
 const EPS=1e-7,FORMAT='sterling-house-builder-v3';
 const TYPES=['framed','clt','beam_posts','beam_clt','mixed'];
@@ -283,7 +284,7 @@ export function validateBuilderProject(project){
   }
   // Doors and windows sit on a wall of their floor and fit inside it.
   for(const [index,floor] of project.architecture.floors.entries())for(const o of floor.openings??[]){
-    fields(o,['id','kind','center','axis','width','height','sill','hinge','swing'],'Opening');identity(o.id,'Opening');
+    fields(o,['id','kind','center','axis','width','height','sill','hinge','swing'],'Opening',['style']);identity(o.id,'Opening');if(o.style!==undefined&&!styleFits(o.kind,o.style))throw Error('Opening '+o.id+': choose a style that fits a '+o.kind.replace('_',' '));
     if(!OPENING_KINDS.includes(o.kind))throw Error('Opening '+o.id+': choose a door, double door, garage door or window');point(o.center,'Opening');
     if(!['x','y'].includes(o.axis)||!['left','right'].includes(o.hinge)||!['in','out'].includes(o.swing))throw Error('Opening '+o.id+': unsupported orientation');
     for(const k of ['width','height','sill'])nonnegative(o[k],'Opening '+k);if(o.width<12||o.height<12)throw Error('Opening '+o.id+' is too small');
@@ -603,19 +604,28 @@ export function applyBuilderCommand(project,command){
     case 'setStair':{fields(c,['type','level','id','patch'],'Stair command');const st=(floor.stairs??[]).find(o=>o.id===c.id);if(!st)throw Error('Selected stair no longer exists');fields(c.patch,[],'Stair patch',['point','axis','dir','width','shape','landingAt']);
       // null clears a choice, so the stair goes back to the shape and landing its rise calls for.
       for(const [k,v] of Object.entries(copy(c.patch))){if(v===null)delete st[k];else st[k]=v;}break;}
-    case 'addOpening':{fields(c,['type','level','kind','point'],'Add opening command',['hinge','swing']);if(!OPENING_KINDS.includes(c.kind))throw Error('Choose a door, double door, garage door or window');point(c.point);
+    case 'addOpening':{fields(c,['type','level','kind','point'],'Add opening command',['hinge','swing','style']);if(c.style!==undefined&&!styleFits(c.kind,c.style))throw Error('Choose a style that fits a '+c.kind.replace('_',' '));if(!OPENING_KINDS.includes(c.kind))throw Error('Choose a door, double door, garage door or window');point(c.point);
       if(c.kind==='garage_door'&&c.level!==1)throw Error(garageRule);
       const d=openingDefaults[c.kind],at=placeOpening(next,c.level,c.kind,c.point);
       if(!at)throw Error(c.kind==='garage_door'?'Point at an outside wall on the ground floor to place a garage door':'Point at a wall to place it');if(!at.ok)throw Error(at.reason);
-      (floor.openings??=[]).push({id:nextId(next,'opening'),kind:c.kind,center:at.center,axis:at.axis,width:at.width,height:d.height,sill:d.sill,hinge:c.hinge??at.hinge,swing:c.swing??at.swing});break;}
+      (floor.openings??=[]).push({id:nextId(next,'opening'),kind:c.kind,center:at.center,axis:at.axis,width:at.width,height:d.height,sill:d.sill,hinge:c.hinge??at.hinge,swing:c.swing??at.swing,...(c.style&&c.style!==DEFAULT_STYLE[c.kind]?{style:c.style}:{})});break;}
     case 'moveOpening':{fields(c,['type','level','id','point'],'Move opening command');const o=(floor.openings??[]).find(o=>o.id===c.id);if(!o)throw Error('Selected object no longer exists');point(c.point);
       // Slides along its wall, or onto another wall it is dragged to, by the same rule as placing one; it keeps its swing.
       const at=placeOpening(next,c.level,o.kind,c.point,{width:o.width,ignoreId:o.id});
       if(!at)throw Error(o.kind==='garage_door'?'Drag it onto an outside wall':'Drag it onto a wall');if(!at.ok)throw Error(at.reason);
       if(at.wall.id!==openingWall(floor,o)?.id){o.swing=at.swing;o.hinge=at.hinge;}
       Object.assign(o,{center:at.center,axis:at.axis,width:at.width});break;}
-    case 'setOpening':{fields(c,['type','level','id','patch'],'Opening command');const o=(floor.openings??[]).find(o=>o.id===c.id);if(!o)throw Error('Selected object no longer exists');fields(c.patch,[],'Opening patch',['width','height','sill','hinge','swing','position','kind']);
-      const {position,...rest}=c.patch;Object.assign(o,rest);if(position!==undefined){const w=openingWall(floor,{...o,width:12})??openingWall(floor,o);if(w){const along=o.axis==='x'?0:1;o.center[along]=Math.min(w.a[along],w.b[along])+position;}}break;}
+    case 'setOpening':{fields(c,['type','level','id','patch'],'Opening command');const o=(floor.openings??[]).find(o=>o.id===c.id);if(!o)throw Error('Selected object no longer exists');fields(c.patch,[],'Opening patch',['width','height','sill','hinge','swing','position','kind','style']);
+      const {position,...rest}=c.patch;Object.assign(o,rest);if(o.style===null||o.style!==undefined&&!styleFits(o.kind,o.style))delete o.style;if(position!==undefined){const w=openingWall(floor,{...o,width:12})??openingWall(floor,o);if(w){const along=o.axis==='x'?0:1;o.center[along]=Math.min(w.a[along],w.b[along])+position;}}break;}
+    // A style is a look plus default sizes: the opening takes the style's sizes unless it already has one of its presets, and
+    // slides to where the new width fits; where nothing fits it keeps its width. It never refuses.
+    case 'setOpeningStyle':{fields(c,['type','level','id','style'],'Opening style command');const o=(floor.openings??[]).find(o=>o.id===c.id);if(!o)throw Error('Selected object no longer exists');
+      const group=Object.keys(OPENING_STYLES).find(g=>OPENING_STYLES[g][c.style]),st=group&&OPENING_STYLES[group][c.style];if(!st||(group==='window')!==(o.kind==='window'))throw Error('Choose one of the styles shown');
+      if(st.kind==='garage_door'&&(c.level!==1||openingWall(floor,o)?.source!=='exterior'))throw Error(garageRule);
+      const story=next.shell.storyHeights[c.level-1],width=st.widths.includes(o.width)?o.width:st.width,keepHeight=st.heights.includes(o.height),height=Math.min(keepHeight?o.height:st.height,story-1),sill=group==='window'?Math.min(keepHeight?o.sill:st.sill,story-height):0;
+      const at=placeOpening(next,c.level,st.kind,o.center,{width,ignoreId:o.id});
+      Object.assign(o,{kind:st.kind,height,sill,...(at?.ok?{center:at.center,width:at.width}:{})});
+      if(c.style===DEFAULT_STYLE[st.kind])delete o.style;else o.style=c.style;break;}
     case 'setConstructionLocks':{fields(c,['type','locks'],'Construction locks command');fields(c.locks,[],'Construction locks',CONSTRUCTION_LOCKS);const locks=Object.fromEntries(Object.entries(c.locks).filter(([,v])=>v===true));if(Object.keys(locks).length)next.construction={locks};else delete next.construction;break;}
     case 'setRequirements':fields(c,['type','patch'],'Requirements command');fields(c.patch,[],'Requirements patch',['minAreaFt2','lockFootprint','lockLength','lockWidth','minLegacyFootprintAreaFt2']);Object.assign(next.requirements,copy(c.patch));break;
     default:throw Error(`Unsupported builder command: ${c.type}`);

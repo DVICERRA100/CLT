@@ -558,3 +558,10 @@ button.offer:hover{background:var(--green-soft)}
 .package .price-package td.refs{color:var(--muted);font-size:var(--t-small)}
 .package .price-sources-list{font-size:var(--t-small);color:var(--muted);line-height:1.5;padding-left:20px}.package .price-sources-list li{margin:3px 0;word-break:break-word}
 .package .price-package h3{margin:16px 0 6px}
+
+/* Door and window style tiles in an opening's card. */
+.tiles.five{grid-template-columns:repeat(5,1fr)}
+.object-menu .opening-styles{margin-bottom:8px;gap:4px}
+.opening-styles .tile{min-height:54px;padding:6px 2px;gap:3px}
+.opening-styles .tile span{font-size:11px;line-height:1.1;text-align:center}
+.opening-styles .tile svg{width:34px;height:22px}
