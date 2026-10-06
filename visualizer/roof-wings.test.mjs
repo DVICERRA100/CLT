@@ -78,6 +78,23 @@ test('each wing has its own style, steepness, overhangs and ridge; mixed roofs s
  assert.ok(buildSolids(build(turned,catalog,joints)).parts.every(p=>validateSolid(p).valid));
 });
 
+test('owner edits: a wing breaks from the main roof keeping its look, matches again, and eaves stay above the ground',async()=>{
+ const {withRoofWingSetting,roofWingValue}=await import('./roof-wings.mjs'),{designShell,sliderSpecs,applySliderPatch}=await import('./builder-sliders.mjs'),{roofWingsHTML}=await import('./builder-roof-wings-ui.mjs');
+ const p=starterProject('ranch'),s=p.shell,id=roofWingLayout(s).segments[1].id,k=f=>`wing:${id}:${f}`;
+ const steeper=withRoofWingSetting(s,k('pitch'),9);assert.deepEqual(steeper.roofWings[id],{roof:'gable',pitch:9,eaveOverhang:s.eaveOverhang,rakeOverhang:s.rakeOverhang});
+ assert.equal(roofWingValue(steeper,k('match')),false);assert.equal(Object.hasOwn(withRoofWingSetting(steeper,k('match'),true),'roofWings'),false);
+ const hip=withRoofWingSetting(s,k('roof'),'hip');assert.equal(hip.roofWings[id].roof,'hip');assert.equal(withRoofWingSetting(s,k('roof'),'flat').roofWings[id].pitch,0);
+ assert.equal(Object.hasOwn(withRoofWingSetting(s,k('ridge'),'length'),'roofWings'),false,'the default ridge is not stored');
+ assert.deepEqual(withRoofWingSetting(s,'wing:main:ridge','length').roofWings,{main:{ridge:'length'}});
+ const notes=[],low=withRoofWingSetting(withRoofWingSetting({...s,storyHeights:[84]},k('pitch'),18),k('eaveOverhang'),60,notes);validate(low);assert.equal(notes.length,1);assert.ok(low.roofWings[id].eaveOverhang<60);
+ // Sliders, previews and guidance use the same keys.
+ assert.equal(designShell({[k('pitch')]:8},s).roofWings[id].pitch,8);assert.ok(sliderSpecs(steeper).some(x=>x.key===k('pitch')));assert.ok(!sliderSpecs(s).some(x=>x.key.startsWith('wing:')));
+ const moved=applySliderPatch(p,{[k('eaveOverhang')]:30});assert.equal(moved.project.shell.roofWings[id].eaveOverhang,30);assert.deepEqual(moved.roofWingNotes,[]);
+ const h={tile:(a,l,on)=>`<button ${a} aria-pressed="${on}">${l}</button>`,slider:key=>`<input data-slider="${key}">`,esc:v=>String(v),pitchText:v=>v+'/12',roofTileIcons:{},ridgeIcon:()=>''};
+ const html=roofWingsHTML(steeper,id,h);assert.match(html,/data-roof-wing="main"/);assert.match(html,new RegExp(`data-slider="wing:${id}:pitch"`));assert.match(html,/Match the main roof/);
+ assert.match(roofWingsHTML(s,id,h),/Follows the main roof/);assert.equal(roofWingsHTML(starterProject('cabin').shell,'main',h),null);
+});
+
 test('wing settings round-trip, old files open unchanged, and bad entries or eaves below the datum are refused',()=>{
  const p=starterProject('ranch'),id=roofWingLayout(p.shell).segments[1].id;
  assert.equal(Object.hasOwn(p.shell,'roofWings'),false);

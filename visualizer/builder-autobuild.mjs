@@ -17,7 +17,8 @@ import {stairGeometry,stairShape,HEADER_DEPTH_IN} from './builder-stairs.mjs';
 import {lineLoads,postSpacingIn,sizeSupports,supportPoints,defaultLoads,loadsFor} from './builder-sizing.mjs';
 export {defaultLoads,loadsFor};
 import {resizeHouse} from './builder-resize.mjs';
-import {applySliderPatch,withSupportsFrom,sliderSpec} from './builder-sliders.mjs';
+import {applySliderPatch,withSupportsFrom,sliderSpec,designShell,shellValue} from './builder-sliders.mjs';
+import {roofWingLayout,roofWingSettings} from './roof-wings.mjs';
 import {sweepSlider,roundSlider} from './builder-guidance.mjs';
 import {refitOwnerBeams,postsClearOfStairs,MAX_POSTS} from './builder-beams.mjs';
 import {polygonRectangles,resizeFootprint,effectiveEnclosure} from './footprint.mjs';
@@ -594,6 +595,10 @@ const adjustable={
  rakeOverhang:{label:'gable-end overhang',min:0,step:1,format:v=>ftIn(v),applies:p=>['gable','shed','flat'].includes(p.shell.roof)},
  eaveOverhang:{label:'eave overhang',min:0,step:1,format:v=>ftIn(v),applies:()=>true},
 };
+// A roof wing with its own look can be made gentler or shorter the same way ('wing:<id>:<field>', roof-wings.mjs).
+const wingAdjustable=shell=>(roofWingLayout(shell)?.segments??[]).filter(s=>!roofWingSettings(shell,s).match).flatMap(s=>['pitch','rakeOverhang','eaveOverhang'].map(k=>'wing:'+s.id+':'+k));
+const adjust=key=>{if(adjustable[key])return adjustable[key];const [,id,field]=key.split(':'),a=adjustable[field],word={pitch:'pitch',rakeOverhang:'gable-end overhang',eaveOverhang:'eave overhang'}[field];
+ return {...a,label:'wing roof '+word,applies:p=>{const seg=roofWingLayout(p.shell)?.segments.find(s=>s.id===id),st=seg&&roofWingSettings(p.shell,seg);return Boolean(st)&&!st.match&&(field!=='pitch'||st.roof!=='flat')&&(field!=='rakeOverhang'||st.roof!=='hip');}};};
 const ftIn=inches=>{const f=Math.floor(inches/12),i=Math.round(inches-f*12);return f?f+'′'+(i?' '+i+'″':''):i+'″';};
 function reasonFor(problems,project,built){
  if(problems.some(x=>x.kind==='stair'))return 'the floor around the stair opening could not be framed';
@@ -621,14 +626,14 @@ export function autoBuild(input,catalog,joints,spanTables,{locks=input.construct
  const first=autoConstruct(input,catalog,joints,spanTables,{locks,maxBuilds,work});
  if(first.buildable)return {...first,adjustments:[]};
  const reason=reasonFor(first.problems,first.project,first.built);
- const keys=Object.keys(adjustable).filter(k=>adjustable[k].applies(input)&&input.shell[k]>adjustable[k].min).sort((a,b)=>changed.includes(a)-changed.includes(b));
- const withValue=(key,value)=>applyBuilderCommand(input,{type:'setShell',shell:{...clone(input.shell),[key]:value}});
+ const keys=[...Object.keys(adjustable),...wingAdjustable(input.shell)].filter(k=>adjust(k).applies(input)&&shellValue(input.shell,k)>adjust(k).min).sort((a,b)=>changed.includes(a)-changed.includes(b));
+ const withValue=(key,value)=>applyBuilderCommand(input,{type:'setShell',shell:designShell({[key]:value},input.shell)});
  const solveAt=(key,value)=>{if(work.left<=0)return null;try{return autoConstruct(withValue(key,value),catalog,joints,spanTables,{locks,maxBuilds:12,work});}catch{return null;}};
  // If every adjustment at its minimum together still fails, no single adjustment can succeed.
- if(keys.length){let all;try{all=applyBuilderCommand(input,{type:'setShell',shell:{...clone(input.shell),...Object.fromEntries(keys.map(k=>[k,adjustable[k].min]))}});}catch{all=null;}
+ if(keys.length){let all;try{all=applyBuilderCommand(input,{type:'setShell',shell:designShell(Object.fromEntries(keys.map(k=>[k,adjust(k).min])),input.shell)});}catch{all=null;}
   const combined=all?autoConstruct(all,catalog,joints,spanTables,{locks,maxBuilds:12,work}):null;if(!combined?.buildable)keys.length=0;}
  for(const key of keys){
-  const a=adjustable[key],current=input.shell[key],floor=solveAt(key,a.min);
+  const a=adjust(key),current=shellValue(input.shell,key),floor=solveAt(key,a.min);
   if(!floor?.buildable)continue;
   // Largest buildable value between the minimum and the user's value.
   let lo=a.min,hi=current,best=floor;

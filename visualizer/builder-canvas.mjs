@@ -9,6 +9,7 @@ const SVG='http://www.w3.org/2000/svg';
 import {resizeFromWallPush} from './builder-resize.mjs';
 import {stairGeometry,stairBoxes,fitStairNear,stairAt} from './builder-stairs.mjs';
 import {drawnBeam,supportCarries} from './builder-beams.mjs';
+import {roofWingAt,roofWingOutline} from './builder-roof-wings-ui.mjs';
 const COLORS={stair:'#8a5a2b',beam:'#5d4a8a',wall:'#28776f',exterior:'#826941',room:'#609480',column:'#754f91',zone:'#b17429',selected:'#e1743f',invalid:'#bb4545'};
 // Builder view colours walls by how they are built; the homeowner view never shows construction.
 const CONSTRUCTION_COLORS={framed:'#6f9a63',clt:'#9a6b3d',beam_posts:'#3f6f9e',beam_clt:'#7a4f9a',mixed:'#8a7f3a'};
@@ -317,7 +318,9 @@ function polygonAnnotation(points,z,color,opacity=.10){
 }
 const dimension=n=>formatFeetInches(n);
 
-export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,onPreview,onError,onViewChange}={}){
+export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,onPreview,onError,onViewChange,onRoofWing}={}){
+  // The roof wing the Roof step is shaping (builder-roof-wings-ui.mjs): outlined, and a click on the house picks a wing.
+  let roofWingId=null;function setRoofWing(id){if(roofWingId===(id??null))return;roofWingId=id??null;scheduleOverlay();}
   if(!canvas?.parentElement)throw Error('Builder canvas needs a mounted canvas element.');
   let viewer=null,project=null,built=null,level=1,lowerContext=false,inspection='floor',tool='select',selection=null,panelsAbove=true,panelSpanLimit=null;
   let snap={enabled:true,grid:12},gesture=null,preview=null,comparison=null,comparisonActive=false,suggestion=null,changedIds=[],suggestionChangedIds=[],findings=[],affectedIds=[],frame=0,disposed=false,firstProject=true;
@@ -495,6 +498,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     overlay.setAttribute('viewBox',`0 0 ${Math.max(1,rect.width)} ${Math.max(1,rect.height)}`);overlay.replaceChildren();screenObjects=[];screenHandles=[];screenFindings=[];screenFindingGroups=[];screenProposalTargets=[];
     const local=p=>[p[0]-rect.left,p[1]-rect.top];
     const path=(points,attrs={},closed=false)=>svg(closed?'polygon':'polyline',{points:points.map(p=>local(p).join(',')).join(' '),fill:'none','stroke-linejoin':'round','stroke-linecap':'round',...attrs});
+    if(roofWingId&&built){const o=roofWingOutline(built,project.shell,roofWingId);if(inspection==='house')for(const poly of o.pieces)path(poly.map(p=>viewer.projectPoint(p).slice(0,2)),{stroke:'#e1743f','stroke-width':1.6,'stroke-opacity':.85},true);else if(o.rect)path(o.rect.map(p=>worldToScreen(p)),{stroke:'#e1743f','stroke-width':2.5,'stroke-dasharray':'8 5'},true);}
     // Labels read at 12 px. A state icon (lock, issue) is drawn, not typed, so it reads the same everywhere.
     function label(point,text,color='#345248',background='#fffff4',{icon=null,attrs={}}={}){
       const pad=icon?18:0,p=local(point),width=Math.min(rect.width-16,Math.max(54,text.length*7+16+pad)),x=Math.max(8,Math.min(rect.width-width-8,p[0]-width/2)),y=Math.max(8,Math.min(rect.height-31,p[1]-14));
@@ -724,6 +728,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     if(!viewer||!project||event.button!==0||tool==='orbit'||tool==='pan'||event.ctrlKey||event.metaKey)return;
     if(gesture){stopEvent(event);return;}
     canvas.focus({preventScroll:true});
+    if(roofWingId&&tool==='select'){const id=roofWingAt(built,project.shell,{physical:viewer.pickDetailsAt(event.clientX,event.clientY),point:screenToWorld(event.clientX,event.clientY)});if(id){stopEvent(event);onRoofWing?.(id);return;}}
     const picked=tool==='select'?pickAt(event.clientX,event.clientY):null;
     if(OPENING_TOOLS.includes(tool)){
       const p=screenToWorld(event.clientX,event.clientY);let place=null;try{place=p?placeOpening(project,level,tool,p):null;}catch{}
@@ -947,5 +952,5 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
   function carriesNow(a){if(carryCache.built!==built)carryCache={built,map:new Map()};const key=JSON.stringify([a.id,a.position,a.start,a.end]);
     if(!carryCache.map.has(key)){let v=true;try{v=supportCarries(project,built,{assembly:a}).carries;}catch{}carryCache.map.set(key,v);}return carryCache.map.get(key);}
   function setPanelsAbove(show,{limitIn=panelSpanLimit}={}){panelsAbove=Boolean(show);panelSpanLimit=limitIn;scheduleOverlay();}
-  return {setPanelsAbove,setNotices,setEmphasis,setCutaway,frameSide,setAudience,peek,captureView,restoreView,captureImage,setProject,setFloor,setInspection,setTool,setSelection,setSnap,setPreset,setComparison,setSuggestion,setFindings,setUsableViewport,focusSelection,getSelectionDetails,getState,fit,dispose,worldToScreen,screenToWorld,pickAt,zoom:factor=>viewer.zoom(factor)};
+  return {setRoofWing,setPanelsAbove,setNotices,setEmphasis,setCutaway,frameSide,setAudience,peek,captureView,restoreView,captureImage,setProject,setFloor,setInspection,setTool,setSelection,setSnap,setPreset,setComparison,setSuggestion,setFindings,setUsableViewport,focusSelection,getSelectionDetails,getState,fit,dispose,worldToScreen,screenToWorld,pickAt,zoom:factor=>viewer.zoom(factor)};
 }

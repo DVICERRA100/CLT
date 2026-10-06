@@ -345,3 +345,44 @@ export function compoundRoofDomains(state,compound,{roofThickness:rt,layup}){
    source:{kind:'conceptual_geometry',roofType:seg.st.roof,roofWingId:f.wingId,undersidePlane:{normal:[...normal],constant:p.c},interpretation:'Wing roof plane clipped where it meets the next roof in a valley or hip; ideal mitered boundaries, vertical shear, engineering required'}};
  });
 }
+
+// ---- Owner edits (Roof step) ----
+const FLOOR_T={TL300S:4.125,TL500S:6.875,TL700S:9.625};
+export const WING_KEY=/^wing:([A-Za-z0-9_-]+):(roof|pitch|eaveOverhang|rakeOverhang|ridge|match)$/;
+const eaveOf=s=>s.storyHeights.reduce((a,b)=>a+b,0)+(s.storyHeights.length-1)*(FLOOR_T[s.floorPly]??6.875);
+/** A wing setting's current value ('wing:<id>:<field>'), as the owner sees it. */
+export function roofWingValue(shell,key){
+ const m=WING_KEY.exec(key);if(!m)return undefined;const seg=roofWingLayout(shell)?.segments.find(s=>s.id===m[1]);if(!seg)return undefined;
+ const st=roofWingSettings(shell,seg);return m[2]==='match'?st.match:st[m[2]];
+}
+/**
+ * The shell with one wing setting changed. 'roofWings' replaces them all; 'wing:<id>:<field>' sets one. Changing a
+ * wing that matches the main roof first copies the main roof's look into it, so only the changed setting differs;
+ * 'match' true hands its look back to the main roof. A ridge set back to the wing's own default is forgotten, and an
+ * eave that would drop below the base datum is held to the most that fits, with a note pushed to notes.
+ */
+export function withRoofWingSetting(shell,key,value,notes=[]){
+ const s={...shell};let w=structuredClone(shell.roofWings??{});
+ if(key==='roofWings')w=structuredClone(value??{});
+ else{
+  const m=WING_KEY.exec(key);if(!m)throw Error('Unknown roof wing setting');const [,id,field]=m,o=w[id]??{};
+  if(field==='match'){if(value)for(const k of STYLE_KEYS)delete o[k];else for(const k of STYLE_KEYS)o[k]??=shell[k];}
+  else if(field==='ridge'){const seg=roofWingLayout(shell)?.segments.find(x=>x.id===id);if(seg&&value===seg.autoRidge)delete o.ridge;else o.ridge=value;}
+  else{if(id===MAIN_ROOF_ID)throw Error('The main roof takes its look from the house');if(!STYLE_KEYS.some(k=>Object.hasOwn(o,k)))for(const k of STYLE_KEYS)o[k]=shell[k];
+   o[field]=value;if(field==='roof')o.pitch=value==='flat'?0:o.pitch>=1?o.pitch:6;
+   const room=eaveOf(shell)-1,reach=()=>o.roof==='hip'?Math.max(o.eaveOverhang,o.rakeOverhang):o.eaveOverhang,drop=()=>o.roof==='flat'?0:reach()*o.pitch/12;
+   if(drop()>room){const before=o[field];
+    if(field==='pitch')o.pitch=Math.max(1,Math.floor(room*12/Math.max(1e-9,reach())*2)/2);
+    else for(const f of ['eaveOverhang','rakeOverhang'])if(o.roof==='hip'||f==='eaveOverhang')o[f]=Math.min(o[f],Math.floor(room*12/o.pitch));
+    notes.push({key,from:before,to:o[field]});}
+  }
+  if(Object.keys(o).length)w[id]=o;else delete w[id];
+ }
+ if(Object.keys(w).length)s.roofWings=w;else delete s.roofWings;
+ return s;
+}
+/** "Main roof", "Wing", or "Wing 1", "Wing 2"… in the order the wings join the house. */
+export function roofWingLabel(layout,id){
+ if(id===MAIN_ROOF_ID)return 'Main roof';const wings=layout.segments.filter(s=>s.id!==MAIN_ROOF_ID);
+ return wings.length===1?'Wing':'Wing '+(wings.findIndex(s=>s.id===id)+1);
+}

@@ -532,3 +532,8 @@ button.offer:hover{background:var(--green-soft)}
 .tiles.beam-posts button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44px;padding:6px 4px;font-size:var(--t-small)}
 .tiles.beam-posts button small{color:var(--muted);font-weight:500}
 .tiles.beam-posts button[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+/* Roof wings (builder-roof-wings-ui.mjs): a small plan with the picked part shaded. */
+.roof-wings .tile svg .wing-outline{fill:#f0ede3}
+.roof-wings .tile svg .wing-part{fill:#e1743f;fill-opacity:.5;stroke:#b5541f}
+.roof-wing h3:first-child{margin-top:12px}
+.roof-match{margin:6px 0 10px}
