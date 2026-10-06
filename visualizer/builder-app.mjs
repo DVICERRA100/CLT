@@ -12,7 +12,7 @@ import {designIssues,accessDoors,addAccessDoors,roomChanges} from './builder-not
 import {buildBuilderProject} from './builder-build.mjs';
 import {autoBuild,defaultLoads,loadsFor,longestPublishedSpanIn} from './builder-autobuild.mjs';
 import {openingStyleTiles} from './builder-opening-card.mjs';
-import {styleInfo,styleName,openingStyle} from './opening-styles.mjs';
+import {styleInfo,styleName,styleShort,openingStyle} from './opening-styles.mjs';
 import {beamOptions,sizeForPosts,freshSupportId,beamWallPlan,sizedDrawnBeam,supportCarries,supportReach,postsClearOfStairs} from './builder-beams.mjs';
 import {sizeSupports,BEAM_HEADROOM_IN} from './builder-sizing.mjs';
 import {GLULAM,DEFLECTION} from './beam-sizing.mjs';
@@ -484,14 +484,14 @@ function objectMenuHTML(){
   const names={door:'Door',double_door:'Double door',garage_door:'Garage door',window:'Window'},info=styleInfo(o),presets=info.widths,heights=info.heights;
   const w=openingWallOf(o),len=w?Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]):o.width,along=o.axis==='x'?0:1,pos=w?o.center[along]-Math.min(w.a[along],w.b[along]):0;
   const chips=(key,values,fmt=dim)=>'<div class="chips">'+values.map(v=>'<button data-opening="'+key+':'+v+'" aria-pressed="'+(Math.abs(o[key]-v)<.01)+'">'+fmt(v)+'</button>').join('')+'</div>';
-  let h='<header><strong>'+styleName(o)+'</strong><small>'+dim(o.width)+' × '+dim(o.height)+'</small>'+close+'</header><p class="menu-note">Drag it along the wall, or onto another wall.</p>';
+  let h='<header><strong>'+styleShort(o)+'</strong><small>'+dim(o.width)+' × '+dim(o.height)+'</small>'+close+'</header><p class="menu-note">Drag it along the wall, or onto another wall.</p>';
   // The look is the owner's pick, as picture tiles; the sizes that go with it are the chips below.
   const garageOk=(selection.level??level)===1&&w?.source==='exterior';
   h+=openingStyleTiles(o,{garageOk,tile});
   h+='<p class="mini-label">Width</p>'+chips('width',presets);
   if(o.kind==='garage_door'||o.kind==='window'||['sliding','french'].includes(openingStyle(o)))h+='<p class="mini-label">Height</p>'+chips('height',heights);
   if(o.kind==='window')h+='<p class="mini-label">Sill height</p>'+chips('sill',[12,24,36,48]);
-  if(o.kind==='door')h+='<p class="mini-label">Hinge · swing</p><div class="chips"><button data-opening="hinge:left" aria-pressed="'+(o.hinge==='left')+'">Left</button><button data-opening="hinge:right" aria-pressed="'+(o.hinge==='right')+'">Right</button><span class="chip-gap"></span><button data-opening="swing:in" aria-pressed="'+(o.swing==='in')+'">Opens in</button><button data-opening="swing:out" aria-pressed="'+(o.swing==='out')+'">Opens out</button></div>';
+  if(o.kind==='door'&&openingStyle(o)!=='sliding'||openingStyle(o)==='casement')h+='<p class="mini-label">Hinge · swing</p><div class="chips"><button data-opening="hinge:left" aria-pressed="'+(o.hinge==='left')+'">Left</button><button data-opening="hinge:right" aria-pressed="'+(o.hinge==='right')+'">Right</button><span class="chip-gap"></span><button data-opening="swing:in" aria-pressed="'+(o.swing==='in')+'">Opens in</button><button data-opening="swing:out" aria-pressed="'+(o.swing==='out')+'">Opens out</button></div>';
   if(o.kind==='double_door')h+='<p class="mini-label">Swing</p><div class="chips"><button data-opening="swing:in" aria-pressed="'+(o.swing==='in')+'">Opens in</button><button data-opening="swing:out" aria-pressed="'+(o.swing==='out')+'">Opens out</button></div>';
   h+='<p class="mini-label">Position along the wall</p><input type="range" data-opening-position min="'+(o.width/2+1)+'" max="'+(len-o.width/2-1)+'" step="1" value="'+pos+'" aria-label="Position along the wall">';
   return h+'<div class="menu-actions">'+deleteButton(kind)+'</div>'+exact('<form data-form="opening" data-autosubmit class="auto-form"><div class="field-grid">'+field('width','Width',o.width)+field('height','Height',o.height)+(o.kind==='window'?field('sill','Sill height',o.sill):'')+'</div></form>','Exact size');
