@@ -1131,6 +1131,22 @@
       ]
     },
     {
+      "id": "cutout_wall",
+      "label": "Door and window cutouts in the panels",
+      "reason": "No public price was found for machining door and window openings out of CLT panels. Ask Sterling.",
+      "when_items": [
+        "cutout_wall"
+      ]
+    },
+    {
+      "id": "cutout_stairwell",
+      "label": "Stairwell cutouts in the floor",
+      "reason": "No public price was found for cutting a stairwell out of CLT floor panels. Ask Sterling.",
+      "when_items": [
+        "cutout_stairwell"
+      ]
+    },
+    {
       "id": "connectors",
       "label": "Connectors and fasteners",
       "reason": "The builder counts none yet, and the parts are chosen by the engineer."

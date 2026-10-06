@@ -19,6 +19,28 @@ export function priceTable(raw){
   return {raw,sources,records,retrieved:raw.retrieved,notPriced:raw.not_priced??[],label:raw.label??PRICE_NOTICE};
 }
 
+// ---- The categories the owner thinks in. Each priced line belongs to exactly one, so the categories add up to the total. ----
+export const PRICE_CATEGORIES=[
+  {id:'panels',label:'CLT panels',items:['clt_panel','plywood_spline']},
+  {id:'beams',label:'Beams',items:['glulam_beam']},
+  {id:'posts',label:'Posts',items:['timber_post']},
+  {id:'framed',label:'Framed walls',items:['framing_2x4','drywall_half']},
+  {id:'openings',label:'Doors and windows',items:['door_interior','door_double_interior','door_exterior','door_double_exterior','window','garage_door_single','garage_door_double']},
+  {id:'cutouts',label:'Cutouts',items:['cutout_wall','cutout_stairwell']}
+];
+const CATEGORY_OF=new Map(PRICE_CATEGORIES.flatMap(c=>c.items.map(i=>[i,c.id]))),CONFIDENCE_RANK={low:0,medium:1,high:2};
+/** Group estimated lines (and the unpriced ones) into categories, each with its own low, typical and high and its own sources. */
+function categorize(lines,unpriced,facts){
+  const by=new Map(),slot=item=>{const id=CATEGORY_OF.get(item)??'other';if(!by.has(id))by.set(id,{id,label:PRICE_CATEGORIES.find(c=>c.id===id)?.label??'Other',low:0,typical:0,high:0,lines:[],unpriced:[]});return by.get(id);};
+  for(const l of lines){const c=slot(l.item);c.lines.push(l);c.low+=l.low;c.typical+=l.typical;c.high+=l.high;}
+  for(const u of unpriced)if(u.qty>0&&Number.isFinite(u.qty))slot(u.item).unpriced.push(u);
+  return [...PRICE_CATEGORIES.map(c=>c.id),'other'].filter(id=>by.has(id)).map(id=>{
+    const c=by.get(id),ids=[...new Set(c.lines.flatMap(l=>l.sourceIds))],rank=c.lines.length?Math.min(...c.lines.map(l=>CONFIDENCE_RANK[l.confidence]??0)):null;
+    return {...c,low:cents(c.low),typical:cents(c.typical),high:cents(c.high),status:!c.lines.length?'unpriced':c.unpriced.length?'partial':'priced',
+      confidence:rank===null?null:Object.keys(CONFIDENCE_RANK)[rank],sourceIds:ids,...(facts?.[id]?{fact:facts[id]}:{})};
+  });
+}
+
 /**
  * takeoff: {complete?: boolean, lines: [{item, label, qty, unit, detail?}]}. Prices are per `unit` and a line whose unit
  * differs from its price's is never converted: it is listed as unpriced.
@@ -37,7 +59,7 @@ export function estimateCost(takeoff,table){
   // What a reader should know is left out: the table's gaps, shown only when they apply to this house.
   const present=new Set((takeoff?.lines??[]).map(l=>l.item)),priced=new Set(lines.map(l=>l.item));
   const notIncluded=table.notPriced.filter(n=>(!n.when_items||n.when_items.some(i=>present.has(i)))&&!(n.unless_items??[]).some(i=>priced.has(i)));
-  return {currency:'USD',low:cents(low),typical:cents(typical),high:cents(high),lines,unpriced,notIncluded,complete:takeoff?.complete!==false,incompleteReason:takeoff?.incompleteReason??'',retrieved:table.retrieved,notice:PRICE_NOTICE};
+  return {currency:'USD',low:cents(low),typical:cents(typical),high:cents(high),lines,unpriced,categories:categorize(lines,unpriced,takeoff?.facts),notIncluded,complete:takeoff?.complete!==false,incompleteReason:takeoff?.incompleteReason??'',retrieved:table.retrieved,notice:PRICE_NOTICE};
 }
 
 // ---- Quantities the builder already produces, as takeoff lines ----
@@ -92,7 +114,14 @@ export function takeoffFromBuilt(project,built){
   for(const [item,count] of Object.entries(n))add(item,names[item],count,'each',plural(count,'door'));
   add('window','Windows',windowFt2,'ft2',plural(windows,'window'));
   if(q.stairs?.length)add('stairs','Stairs',q.stairs.length,'each',plural(q.stairs.length,'flight'));
-  return {complete,incompleteReason:complete?'':'Some pieces do not fit the available panel sizes yet, so the panel cost is not complete.',lines};
+  // Cutouts: openings machined out of CLT wall panels (header pockets are part of their opening) and stairwells cut from floors.
+  const cuts=(built.model?.cutouts??[]).filter(c=>c.role==='opening'),cutCount=new Set(cuts.map(c=>c.openingId)).size,cutFt2=sum(cuts,c=>c.areaIn2)/144,wells=q.stairs??[],wellFt2=sum(wells,s=>s.openingAreaFt2??0);
+  add('cutout_wall','Door and window cutouts',cutFt2,'ft2',plural(cutCount,'cutout'));
+  add('cutout_stairwell','Stairwell cutouts',wellFt2,'ft2',plural(wells.length,'stairwell'));
+  const facts={};
+  if(q.framing.partitionAreaFt2>EPS)facts.framed={qty:q.framing.partitionAreaFt2,unit:'ft2',text:Math.round(q.framing.partitionAreaFt2).toLocaleString('en-US')+' ft² of wall'};
+  if(cutFt2>EPS||wellFt2>EPS)facts.cutouts={qty:cutFt2+wellFt2,unit:'ft2',text:[cutFt2>EPS&&plural(cutCount,'cutout')+', '+Math.round(cutFt2)+' ft² removed',wellFt2>EPS&&plural(wells.length,'stairwell')+', '+Math.round(wellFt2)+' ft²'].filter(Boolean).join('; ')};
+  return {facts,complete,incompleteReason:complete?'':'Some pieces do not fit the available panel sizes yet, so the panel cost is not complete.',lines};
 }
 
 const estimates=new WeakMap();

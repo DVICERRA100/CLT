@@ -26,7 +26,7 @@ import {roofWingLayout} from './roof-wings.mjs';
 import {roofWingsHTML,roofWingWords,roofWingNote} from './builder-roof-wings-ui.mjs';
 import {sliderGuidance} from './builder-guidance.mjs';
 import {priceTable,estimateBuilt} from './builder-pricing.mjs';
-import {priceLineHTML,priceNoteHTML,priceSectionHTML} from './builder-pricing-ui.mjs';
+import {priceLineHTML,priceNoteHTML,priceSectionHTML,priceBreakdownHTML} from './builder-pricing-ui.mjs';
 import {lookOf,lookWith,describeLook} from './builder-look.mjs';
 import {lookFeatures,finishQuantities} from './builder-look-parts.mjs';
 import {lookStepHTML,finishesHTML} from './builder-look-ui.mjs';
@@ -1015,7 +1015,7 @@ function priceStat(){
  if(!priceData)return '';
  const now=estimateBuilt(project(),current().built,priceData);if(!now)return '';
  const shown=preview?.built&&preview.project?estimateBuilt(preview.project,preview.built,priceData)??now:now;
- return priceLineHTML(shown,now)+priceNoteHTML(shown,priceData);
+ return priceLineHTML(shown,now)+priceBreakdownHTML(shown,now)+priceNoteHTML(shown,priceData);
 }
 // The only construction message a homeowner ever sees: one question, in house terms, with picture choices.
 function questionHTML(r){

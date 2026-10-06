@@ -21,6 +21,35 @@ export function notCountedWords(est){
   return [...est.notIncluded.map(n=>lower(n.label)),...est.unpriced.filter(u=>!known.has(u.item)).map(u=>lower(u.label))];
 }
 
+/** The categories to show: every one with a cost or a quantity in this house; "other" only when something in it is priced. */
+export const shownCategories=est=>(est?.categories??[]).filter(c=>c.id!=='other'||c.lines.length);
+/** What the owner reads for a category: a range, or plainly "not priced" when nothing in it has a sourced price. */
+export function categoryRange(c){return c.status==='unpriced'?null:priceRange(c);}
+/** The change in a category's middle estimate: to the nearest $10, or to the nearest $100 once it is $1,000 or more. */
+export function categoryDelta(now,next){
+  const d=(next?.typical??0)-(now?.typical??0),step=Math.abs(d)>=1000?100:10,r=Math.round(d/step)*step;
+  return r?{amount:r,text:(r>0?'+':'−')+usd(Math.abs(r))}:null;
+}
+/** A category's quantity in words ("210 ft² of wall", "5 cutouts, 67 ft² removed"). */
+export const categoryQuantityText=c=>c.fact?.text??[...c.lines,...c.unpriced].map(quantityText).join('; ');
+const categorySources=(c,table)=>c.sourceIds.map(id=>table.sources.get(id)).filter(Boolean).map(s=>({id:s.id,publisher:s.publisher,title:s.title,url:s.url,type:s.source_type,retrieved:s.retrieved}));
+
+/**
+ * The always-visible breakdown under the summary card's price line: one row per category, "label  $low to $high", an unpriced
+ * category plainly "not priced". While a slider or tile previews, each row carries its own change like the total does.
+ */
+export function priceBreakdownHTML(est,now=est){
+  if(!est?.complete||!est.lines.length)return '';
+  const before=new Map((now?.categories??[]).map(c=>[c.id,c]));
+  return '<ul class="price-breakdown" aria-label="Estimate by part">'+shownCategories(est).map(c=>{
+    const r=categoryRange(c),d=est===now?null:categoryDelta(before.get(c.id),c);
+    const delta=d?'<span class="stat-delta '+(d.amount>0?'more':'less')+'">'+esc(d.text)+'</span>':'';
+    return '<li class="pb-row" data-category="'+esc(c.id)+'"><span class="pb-label">'+esc(c.label)+delta+'</span>'+
+     (r?'<span class="pb-amount">'+esc(r.text)+'</span>':'<span class="pb-amount pb-unpriced">not priced</span>')+
+     (!r?'<small class="pb-sub">'+esc(categoryQuantityText(c))+' · ask Sterling</small>':c.status==='partial'?'<small class="pb-sub">'+esc(c.unpriced.map(u=>lower(u.label)).join(', '))+' not priced</small>':'')+'</li>';
+  }).join('')+'</ul>';
+}
+
 /** The summary card's line: "about $X to $Y", approximate, with the change while a slider or tile previews. */
 export function priceLineHTML(est,now=est){
   if(!est?.complete||!est.lines.length)return '';
@@ -54,11 +83,19 @@ export function priceSectionHTML(est,table,{builder=false}={}){
   if(builder){
     return '<section class="builder-section price-builder"><h3>Cost estimate <small>approximate</small></h3>'+head+
      '<div class="price-total"><strong>'+esc(total.text)+'</strong><span>middle '+esc(usd(est.typical))+'</span></div>'+note+
+     '<h4>By part</h4>'+shownCategories(est).map(c=>{const r=categoryRange(c),src=categorySources(c,table);
+      return '<div class="price-row price-cat"><div><strong>'+esc(c.label)+'</strong><small>'+esc(categoryQuantityText(c))+(c.confidence?' · '+esc(CONFIDENCE[c.confidence]):'')+'</small>'+(src.length?'<small>'+sourceLinks(src)+'</small>':'<small>not priced: ask Sterling</small>')+
+       (c.id==='framed'?c.lines.map(l=>'<small class="price-sub">'+esc(l.label)+' · '+esc(quantityText(l))+' · '+esc(usd(l.low))+' to '+esc(usd(l.high))+'</small>').join(''):'')+'</div><span class="num">'+(r?esc(r.text):'not priced')+'</span></div>';}).join('')+
+     '<h4>Line by line</h4>'+
      est.lines.map(l=>'<div class="price-row"><div><strong>'+esc(l.label)+'</strong><small>'+esc(quantityText(l))+' · '+esc(unitPriceText(l))+' · '+esc(CONFIDENCE[l.confidence]??l.confidence)+'</small><small>'+sourceLinks(groups.find(g=>g.item===l.item).sources)+'</small></div><span class="num">'+esc(usd(l.low))+' to '+esc(usd(l.high))+'</span></div>').join('')+
      (notCounted?'<h4>Not counted</h4><ul class="checklist">'+notCounted+'</ul>':'')+'</section>';
   }
+  const cell=v=>'<td class="num">'+v+'</td>',byPart=shownCategories(est).map(c=>{const priced=c.status!=='unpriced',refs=c.sourceIds.map(id=>numbers.get(id)).join(', ');
+    return '<tr class="cat-row"><td><strong>'+esc(c.label)+'</strong></td><td>'+esc(categoryQuantityText(c))+'</td>'+(priced?cell(esc(usd(c.low)))+cell(esc(usd(c.typical)))+cell(esc(usd(c.high))):'<td class="num" colspan="3">not priced: ask Sterling</td>')+'<td class="refs">'+refs+'</td></tr>'+
+     (c.id==='framed'?c.lines.map(l=>'<tr class="cat-sub"><td>'+esc(l.label)+'</td><td>'+esc(quantityText(l))+'</td>'+cell(esc(usd(l.low)))+cell(esc(usd(l.typical)))+cell(esc(usd(l.high)))+'<td class="refs">'+l.sourceIds.map(id=>numbers.get(id)).join(', ')+'</td></tr>').join(''):'');}).join('');
   return '<section class="price-package"><h2>Approximate cost</h2>'+head+note+
-   '<table><thead><tr><th>Item</th><th>Quantity</th><th class="num">Low</th><th class="num">Middle</th><th class="num">High</th><th>Sources</th></tr></thead><tbody>'+
+   '<h3>By part</h3><table class="price-by-part"><thead><tr><th>Part</th><th>Quantity</th><th class="num">Low</th><th class="num">Middle</th><th class="num">High</th><th>Sources</th></tr></thead><tbody>'+byPart+'</tbody><tfoot><tr><td colspan="2">Total, materials counted here</td>'+cell(esc(usd(est.low)))+cell(esc(usd(est.typical)))+cell(esc(usd(est.high)))+'<td></td></tr></tfoot></table>'+
+   '<h3>Line by line</h3><table><thead><tr><th>Item</th><th>Quantity</th><th class="num">Low</th><th class="num">Middle</th><th class="num">High</th><th>Sources</th></tr></thead><tbody>'+
    est.lines.map(l=>'<tr><td>'+esc(l.label)+'</td><td>'+esc(quantityText(l))+'</td><td class="num">'+esc(usd(l.low))+'</td><td class="num">'+esc(usd(l.typical))+'</td><td class="num">'+esc(usd(l.high))+'</td><td class="refs">'+l.sourceIds.map(id=>numbers.get(id)).join(', ')+'</td></tr>').join('')+
    '</tbody><tfoot><tr><td colspan="2">Total, materials counted here</td><td class="num">'+esc(usd(est.low))+'</td><td class="num">'+esc(usd(est.typical))+'</td><td class="num">'+esc(usd(est.high))+'</td><td></td></tr></tfoot></table>'+
    '<p class="field-help">About '+esc(total.text)+'. The low and high ends add every item at its lowest and its highest listed price, so a real total is most likely in between. The panel price is an industry estimate for this kind of panel; Sterling has not published its own price, so a real quote may be different.</p>'+
