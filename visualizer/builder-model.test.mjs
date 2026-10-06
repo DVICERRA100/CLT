@@ -5,12 +5,16 @@ import * as builder from './builder-model.mjs';
 import {createBuilderProject,applyBuilderCommand as apply,validateBuilderProject,getFloor,builderSignature,snapBuilderPoint,serializeBuilderProject,parseBuilderProject,polygonAreaFt2} from './builder-model.mjs';
 import {cloneState,defaults,saveState} from './model.mjs';
 import {pushEnclosureWall,addFootprintStep,footprintPreset} from './footprint.mjs';
+import {starterProject} from './builder-starters.mjs';
 
-const room=(p,a=[24,24],b=[120,120],level=1)=>apply(p,{type:'addRoom',level,a,b});
+// Rooms are the spaces walls enclose; drawing a room draws its walls and names the space inside.
+const room=(p,a=[24,24],b=[120,120],level=1,name=`Room ${a}-${b}`)=>apply(p,{type:'addRoom',level,a,b,name});
+const named=(p,name,level=1)=>getFloor(p,level).rooms.find(r=>r.name===name);
+const between=(p,x,y,level=1)=>getFloor(p,level).walls.find(w=>!w.open&&w.roomIds.length===2&&w.roomIds.includes(named(p,x,level).id)&&w.roomIds.includes(named(p,y,level).id));
 const wall=(p,a=[24,24],b=[120,24],level=1)=>apply(p,{type:'addWall',level,a,b});
 const floor=p=>getFloor(p,1);
-const shared=p=>floor(p).walls.find(w=>w.roomIds.length===2);
-const interior=p=>floor(p).walls.filter(w=>w.source!=='exterior');
+const shared=p=>between(p,'Room 24,24-120,120','Room 120,24-216,120');
+const interior=p=>floor(p).walls.filter(w=>w.source!=='exterior'&&!w.open);
 const adjacent=()=>room(room(createBuilderProject()),[120,24],[216,120]);
 const set=(p,w,patch)=>apply(p,{type:'setWall',level:1,id:w.id,patch});
 const snapshot=p=>serializeBuilderProject(p);
@@ -19,12 +23,12 @@ const unchangedOnThrow=(p,command,pattern)=>{const before=snapshot(p);assert.thr
 test('two floors own separate records and deterministic identities',()=>{
   const shell={...cloneState(defaults),storyHeights:[108,108]},a=createBuilderProject(shell),b=createBuilderProject(shell);
   assert.deepEqual(a,b);assert.notEqual(a.shell.storyHeights,shell.storyHeights);assert.notEqual(a.architecture.floors[0].rooms,a.architecture.floors[1].rooms);
-  const p=room(a);assert.equal(getFloor(p,1).rooms.length,1);assert.equal(getFloor(p,2).rooms.length,0);assert.deepEqual(getFloor(p,2),getFloor(a,2));assert.equal(a.architecture.floors[0].rooms.length,0);
+  const p=room(a);assert.ok(named(p,'Room 24,24-120,120'));assert.equal(getFloor(p,2).rooms.length,1,'an empty floor is one open space');assert.deepEqual(getFloor(p,2),getFloor(a,2));assert.equal(a.architecture.floors[0].rooms.length,1);
 });
 test('full and partial adjacency planarize once; membership and construction retain original identity',()=>{
   let p=room(createBuilderProject(),[24,24],[120,168]),w=interior(p).find(w=>w.a[0]===120&&w.b[0]===120);p=set(p,w,{construction:'clt'});
-  p=room(p,[120,72],[216,120]);assert.equal(interior(p).length,9);assert.equal(shared(p).construction,'clt');assert.equal(shared(p).lineage.parentId,w.id);
-  const spans=interior(p).filter(w=>w.a[0]===120&&w.b[0]===120);assert.equal(spans.reduce((n,w)=>n+Math.abs(w.b[1]-w.a[1]),0),144);assert.equal(spans.filter(w=>w.roomIds.length===2).length,1);
+  p=room(p,[120,72],[216,120]);const s2=between(p,'Room 24,24-120,168','Room 120,72-216,120');assert.equal(s2.construction,'clt');assert.equal(s2.lineage.parentId,w.id);
+  const spans=interior(p).filter(w=>w.a[0]===120&&w.b[0]===120);assert.equal(spans.reduce((n,w)=>n+Math.abs(w.b[1]-w.a[1]),0),144,'the shared line is built once');
   assert.deepEqual(validateBuilderProject(p),p);
 });
 test('all construction switches retain endpoints, identity, room membership and independent bearing',()=>{
@@ -34,15 +38,15 @@ test('all construction switches retain endpoints, identity, room membership and 
 });
 test('shared boundary move updates both enclosed polygons and keeps adjoining assembly choices',()=>{
   let p=adjacent();for(const w of interior(p))p=set(p,w,{construction:'clt'});const w=shared(p),ids=interior(p).map(w=>w.id).sort();
-  p=apply(p,{type:'moveWall',level:1,id:w.id,delta:[12,0]});assert.equal(shared(p).id,w.id);assert.equal(shared(p).a[0],132);assert.deepEqual(interior(p).map(w=>w.id).sort(),ids);assert.ok(interior(p).every(w=>w.construction==='clt'));assert.deepEqual(floor(p).rooms.map(r=>polygonAreaFt2(r.polygon)),[72,56]);
+  p=apply(p,{type:'moveWall',level:1,id:w.id,delta:[12,0]});assert.equal(shared(p).id,w.id);assert.equal(shared(p).a[0],132);assert.deepEqual(interior(p).map(w=>w.id).sort(),ids);assert.ok(interior(p).every(w=>w.construction==='clt'));assert.deepEqual(['Room 24,24-120,120','Room 120,24-216,120'].map(n=>polygonAreaFt2(named(p,n).polygon)),[72,56]);
 });
 test('moving part of a longer boundary creates honest steps while adjacent rooms stay enclosed',()=>{
-  let p=room(room(createBuilderProject(),[24,24],[120,168]),[120,72],[216,120]),w=shared(p);
-  p=apply(p,{type:'moveWall',level:1,id:w.id,delta:[12,0]});assert.equal(floor(p).rooms[0].polygon.length,8);assert.equal(shared(p).id,w.id);assert.equal(polygonAreaFt2(floor(p).rooms[0].polygon),100);assert.equal(polygonAreaFt2(floor(p).rooms[1].polygon),28);assert.doesNotThrow(()=>validateBuilderProject(p));
+  let p=room(room(createBuilderProject(),[24,24],[120,168]),[120,72],[216,120]);const A='Room 24,24-120,168',B='Room 120,72-216,120',w=between(p,A,B);
+  p=apply(p,{type:'moveWall',level:1,id:w.id,delta:[12,0]});assert.equal(named(p,A).polygon.length,8);assert.equal(between(p,A,B).id,w.id);assert.equal(polygonAreaFt2(named(p,A).polygon),100);assert.equal(polygonAreaFt2(named(p,B).polygon),28);assert.doesNotThrow(()=>validateBuilderProject(p));
 });
 test('endpoint stretch propagates connected perpendicular boundary without diagonal polygons',()=>{
   let p=room(createBuilderProject()),w=interior(p).find(w=>w.a[1]===24&&w.b[1]===24),id=w.id;
-  p=apply(p,{type:'stretchWall',level:1,id,end:'b',point:[144,24]});w=floor(p).walls.find(w=>w.id===id);assert.deepEqual(w.b,[144,24]);assert.equal(polygonAreaFt2(floor(p).rooms[0].polygon),80);assert.doesNotThrow(()=>validateBuilderProject(p));
+  p=apply(p,{type:'stretchWall',level:1,id,end:'b',point:[144,24]});w=floor(p).walls.find(w=>w.id===id);assert.deepEqual(w.b,[144,24]);assert.equal(polygonAreaFt2(named(p,'Room 24,24-120,120').polygon),80);assert.doesNotThrow(()=>validateBuilderProject(p));
   unchangedOnThrow(p,{type:'stretchWall',level:1,id,end:'b',point:[145,25]},/along/);
 });
 test('split preserves first identity and records lineage; mixed intervals remap by actual position',()=>{
@@ -51,21 +55,23 @@ test('split preserves first identity and records lineage; mixed intervals remap 
   p=room(p,[24,24],[120,120]);assert.equal(interior(p).filter(x=>x.a[1]===24&&x.b[1]===24).length,2);
 });
 test('split room segment can move into a step and split point can stretch along its line',()=>{
-  let p=room(createBuilderProject()),w=interior(p)[0];p=apply(p,{type:'splitWall',level:1,id:w.id,t:.5});p=apply(p,{type:'stretchWall',level:1,id:w.id,end:'b',point:[84,24]});assert.equal(polygonAreaFt2(floor(p).rooms[0].polygon),64);
-  p=apply(p,{type:'moveWall',level:1,id:w.id,delta:[0,12]});assert.equal(polygonAreaFt2(floor(p).rooms[0].polygon),59);assert.doesNotThrow(()=>validateBuilderProject(p));
+  let p=room(createBuilderProject()),w=interior(p)[0];p=apply(p,{type:'splitWall',level:1,id:w.id,t:.5});p=apply(p,{type:'stretchWall',level:1,id:w.id,end:'b',point:[84,24]});assert.equal(polygonAreaFt2(named(p,'Room 24,24-120,120').polygon),64);
+  p=apply(p,{type:'moveWall',level:1,id:w.id,delta:[0,12]});assert.equal(polygonAreaFt2(named(p,'Room 24,24-120,120').polygon),59);assert.doesNotThrow(()=>validateBuilderProject(p));
 });
 test('drawn crossing walls split at one connected node and do not duplicate lengths',()=>{
   let p=wall(createBuilderProject(),[24,72],[168,72]);p=wall(p,[96,24],[96,120]);assert.equal(interior(p).length,4);assert.equal(interior(p).reduce((n,w)=>n+Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]),0),240);
   unchangedOnThrow(p,{type:'addWall',level:1,a:[24,72],b:[120,72]},/already/);
 });
 test('locks protect room geometry and boundary construction; explicit unlock is possible',()=>{
-  let p=adjacent(),r=floor(p).rooms[0],w=shared(p);p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{locked:true}});
+  let p=adjacent(),r=named(p,'Room 24,24-120,120'),w=shared(p);p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{locked:true}});
   unchangedOnThrow(p,{type:'moveWall',level:1,id:w.id,delta:[12,0]},/locked/i);unchangedOnThrow(p,{type:'setWall',level:1,id:w.id,patch:{construction:'clt'}},/locked/i);
   p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{locked:false}});p=set(p,w,{construction:'clt'});p=set(p,w,{locked:true});unchangedOnThrow(p,{type:'splitWall',level:1,id:w.id,t:.5},/locked/i);
 });
 test('room minima, overlapping rooms, diagonals and invalid mixed geometry reject without mutation',()=>{
-  let p=adjacent(),r=floor(p).rooms[0],w=shared(p);p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{minAreaFt2:64}});
-  unchangedOnThrow(p,{type:'moveWall',level:1,id:w.id,delta:[-1,0]},/minimum/i);unchangedOnThrow(p,{type:'addRoom',level:1,a:[24,24],b:[36,36]},/overlaps/);unchangedOnThrow(p,{type:'addWall',level:1,a:[12,12],b:[20,21]},/diagonal/);unchangedOnThrow(p,{type:'setWall',level:1,id:w.id,patch:{construction:'mixed',segments:[{t0:0,t1:.4,construction:'clt'}]}},/whole/);
+  let p=adjacent(),r=named(p,'Room 24,24-120,120'),w=shared(p);p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{minAreaFt2:64}});
+  unchangedOnThrow(p,{type:'moveWall',level:1,id:w.id,delta:[-1,0]},/minimum/i);
+  // A room drawn inside another splits it: the closet takes its share.
+  const closet=room(apply(p,{type:'setRoom',level:1,id:r.id,patch:{minAreaFt2:0}}),[24,24],[60,60],1,'Closet');assert.equal(polygonAreaFt2(named(closet,'Closet').polygon),9);assert.equal(polygonAreaFt2(named(closet,'Room 24,24-120,120').polygon),55);unchangedOnThrow(p,{type:'addWall',level:1,a:[12,12],b:[20,21]},/diagonal/);unchangedOnThrow(p,{type:'setWall',level:1,id:w.id,patch:{construction:'mixed',segments:[{t0:0,t1:.4,construction:'clt'}]}},/whole/);
 });
 test('keep-open tests full wall thickness and column extent, not just centerlines',()=>{
   let p=apply(createBuilderProject(),{type:'addZone',level:1,a:[60,60],b:[120,120]});unchangedOnThrow(p,{type:'addWall',level:1,a:[59,48],b:[59,132]},/keep-open/);unchangedOnThrow(p,{type:'addColumn',level:1,point:[58,90]},/keep-open/);p=apply(p,{type:'addColumn',level:1,point:[48,90]});const c=floor(p).columns[0];unchangedOnThrow(p,{type:'setColumn',level:1,id:c.id,patch:{width:30}},/keep-open/);
@@ -78,10 +84,10 @@ test('beam can cross explicit sufficient headroom while posts, piers and low bea
 });
 test('exterior resize keeps identity and construction and synchronizes attached room polygons',()=>{
   let p=room(createBuilderProject(),[240,24],[360,120]),w=floor(p).walls.find(w=>w.source==='exterior'&&w.roomIds.length);p=set(p,w,{construction:'beam_clt'});const before=floor(p).walls.filter(w=>w.exteriorId==='exterior-wall-2').map(w=>w.id);
-  p=apply(p,{type:'setShell',shell:{...cloneState(p.shell),length:384}});assert.deepEqual(floor(p).walls.filter(w=>w.exteriorId==='exterior-wall-2').map(w=>w.id),before);assert.equal(floor(p).walls.find(x=>x.id===w.id).construction,'beam_clt');assert.equal(polygonAreaFt2(floor(p).rooms[0].polygon),96);
+  p=apply(p,{type:'setShell',shell:{...cloneState(p.shell),length:384}});assert.deepEqual(floor(p).walls.filter(w=>w.exteriorId==='exterior-wall-2').map(w=>w.id),before);assert.equal(floor(p).walls.find(x=>x.id===w.id).construction,'beam_clt');assert.equal(polygonAreaFt2(named(p,'Room 240,24-360,120').polygon),96);
 });
 test('shell changes respect footprint lock, locked attached room, minimum area and zones',()=>{
-  let p=room(createBuilderProject(),[240,24],[360,120]),r=floor(p).rooms[0];p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{minAreaFt2:80}});unchangedOnThrow(p,{type:'setShell',shell:{...cloneState(p.shell),length:348}},/minimum/);p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{locked:true}});unchangedOnThrow(p,{type:'setShell',shell:{...cloneState(p.shell),length:384}},/locked/i);
+  let p=room(createBuilderProject(),[240,24],[360,120]),r=named(p,'Room 240,24-360,120');p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{minAreaFt2:80}});unchangedOnThrow(p,{type:'setShell',shell:{...cloneState(p.shell),length:348}},/minimum/);p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{locked:true}});unchangedOnThrow(p,{type:'setShell',shell:{...cloneState(p.shell),length:384}},/locked/i);
   let q=apply(createBuilderProject(),{type:'setRequirements',patch:{lockFootprint:true}});unchangedOnThrow(q,{type:'setShell',shell:pushEnclosureWall(q.shell,'exterior-wall-2',12)},/locked/);q=apply(createBuilderProject(),{type:'addZone',level:1,a:[300,48],b:[348,96]});unchangedOnThrow(q,{type:'setShell',shell:{...cloneState(q.shell),length:320}},/outside|keep-open/);
 });
 test('custom stepped footprint and recess imports retain actual exterior edge coverage',()=>{
@@ -89,7 +95,12 @@ test('custom stepped footprint and recess imports retain actual exterior edge co
   shell=addFootprintStep(cloneState(defaults),'exterior-wall-2',{startIn:48,lengthIn:72,depthIn:24});assert.equal(floor(createBuilderProject(shell)).walls.length,8);
 });
 test('deleting a room removes unshared boundaries but preserves a shared remaining enclosure',()=>{
-  const p=adjacent(),r=floor(p).rooms[0],q=apply(p,{type:'remove',level:1,id:r.id});assert.equal(interior(q).length,4);assert.equal(floor(q).rooms.length,1);assert.ok(interior(q).every(w=>w.roomIds.length===1));unchangedOnThrow(p,{type:'remove',level:1,id:shared(p).id},/needs this boundary/);
+  // Removing a room opens it into the neighbour it shares the most wall with; removing a wall joins its two rooms.
+  const p=adjacent(),r=named(p,'Room 24,24-120,120'),other=named(p,'Room 120,24-216,120'),q=apply(p,{type:'remove',level:1,id:r.id});
+  assert.equal(named(q,'Room 24,24-120,120'),undefined);assert.equal(floor(q).rooms.length,floor(p).rooms.length-1);
+  assert.ok(!interior(q).some(w=>!w.roomIds.length),'no loose walls are left behind');
+  const joined=apply(p,{type:'remove',level:1,id:shared(p).id});assert.equal(floor(joined).rooms.length,floor(p).rooms.length-1);
+  assert.equal(polygonAreaFt2(floor(joined).rooms.find(x=>x.id===r.id||x.id===other.id).polygon),128);
 });
 test('floor deletion never silently removes interior work or modified exterior concepts',()=>{
   let p=createBuilderProject({...cloneState(defaults),storyHeights:[108,108]});p=room(p,[24,24],[120,120],2);unchangedOnThrow(p,{type:'setShell',shell:cloneState(defaults)},/contains architecture/);
@@ -143,4 +154,50 @@ test('support commands enforce legacy and architectural keep-open envelopes whil
 test('support removal and batches preserve exact recoverable baseline and separate occupied floor work',()=>{
   const p=supportProject(),a=p.shell.supportLayout.assemblies[0],before=snapshot(p),q=apply(p,{type:'removeSupport',level:1,id:a.id});assert.equal(q.shell.supportLayout.assemblies.length,0);assert.deepEqual(q.architecture,p.architecture);assert.equal(snapshot(p),before);assert.deepEqual(parseBuilderProject(before),p);
   unchangedOnThrow(p,{type:'batch',commands:[{type:'moveSupport',level:1,id:a.id,delta:[0,12]},{type:'setSupport',level:1,id:a.id,patch:{end:1000}}]},/outside/);unchangedOnThrow(p,{type:'removeSupport',level:2,id:a.id},/floor/i);
+});
+
+test('rooms are the spaces the walls enclose: a wall splits a room, enclosing walls make one, removing one joins them',()=>{
+  let p=createBuilderProject();assert.equal(floor(p).rooms.length,1,'an empty floor is one open space');
+  p=room(p,[0,0],[200,216],1,'Living');const living=named(p,'Living');
+  // A wall across the living room splits it; the larger part keeps the name.
+  let q=wall(p,[80,0],[80,216]);assert.equal(polygonAreaFt2(named(q,'Living').polygon),120*216/144);assert.equal(named(q,'Living').id,living.id);assert.equal(floor(q).rooms.length,3);
+  // Walls drawn on their own that close in a space make a room to name.
+  q=wall(createBuilderProject(),[120,0],[120,216]);assert.equal(floor(q).rooms.length,2);
+  // Removing the wall between two rooms joins them under the bigger one.
+  const between=floor(p).walls.find(w=>w.roomIds.length===2);q=apply(p,{type:'remove',level:1,id:between.id});assert.equal(floor(q).rooms.length,1);assert.equal(floor(q).rooms[0].id,living.id);
+  // Names and types survive edits that leave the space in place.
+  q=apply(p,{type:'setRoom',level:1,id:living.id,patch:{use:'living'}});q=apply(q,{type:'addColumn',level:1,point:[300,100]});assert.equal(named(q,'Living').use,'living');
+});
+test('an open boundary divides two rooms with no wall: nothing is built, no door fits, and it can become a wall again',()=>{
+  let p=room(room(createBuilderProject(),[0,0],[200,216],1,'Living'),[200,0],[360,216],1,'Kitchen');
+  const w=floor(p).walls.find(x=>x.roomIds.length===2);p=apply(p,{type:'addOpening',level:1,kind:'door',point:[200,100]});
+  p=apply(p,{type:'setOpenBoundary',level:1,id:w.id,open:true});
+  assert.ok(named(p,'Living')&&named(p,'Kitchen'),'still two rooms');assert.equal(floor(p).openings.length,0,'its door went with the wall');
+  assert.throws(()=>apply(p,{type:'addOpening',level:1,kind:'door',point:[200,100]}),/wall/);
+  assert.throws(()=>apply(p,{type:'setWall',level:1,id:w.id,patch:{construction:'clt'}}),/open/);
+  const back=apply(p,{type:'setOpenBoundary',level:1,id:w.id,open:false});assert.equal(floor(back).walls.find(x=>x.id===w.id).open,undefined);
+});
+test('a room drawn in the middle of a floor gets an automatic open edge around it, which leaves when no longer needed',()=>{
+  let p=room(createBuilderProject(),[96,72],[192,144],1,'Box');
+  assert.ok(floor(p).walls.some(w=>w.open==='auto'),'the space around it is divided simply');
+  assert.doesNotThrow(()=>validateBuilderProject(p));
+  const sig=builderSignature(p);assert.equal(builderSignature(apply(p,{type:'setShell',shell:cloneState(p.shell)})),sig,'re-deriving it changes nothing');
+  p=apply(p,{type:'remove',level:1,id:named(p,'Box').id});assert.ok(!floor(p).walls.some(w=>w.open==='auto'));assert.equal(floor(p).rooms.length,1);
+});
+
+test('re-applying an unchanged shell leaves every wall end exactly where it was',()=>{
+  const p=apply(starterProject('family'),{type:'addWall',level:1,a:[219.9375,0],b:[219.9375,288]}),q=apply(p,{type:'setShell',shell:structuredClone(p.shell)});
+  for(const f of p.architecture.floors)assert.deepEqual(getFloor(q,f.level).walls.map(w=>[w.id,w.a,w.b]),f.walls.map(w=>[w.id,w.a,w.b]));
+});
+
+test('a grown house with free-standing boxes of walls keeps its open edges when the app plans it',async()=>{
+  // Saved from the app: three boxes drawn on a blank 30′ house, then the length dragged to 60′. Working the room outlines
+  // out again picked different open edges, so the app's plan looked like it changed the walls and was refused.
+  const p=parseBuilderProject(fs.readFileSync(new URL('../qa/rebuild/boxes-grown-to-60ft.json',import.meta.url),'utf8'));
+  const walls=q=>q.architecture.floors.map(f=>f.walls.map(w=>[w.id,w.a,w.b,w.open??null]));
+  assert.deepEqual(walls(apply(p,{type:'setShell',shell:structuredClone(p.shell)})),walls(p));
+  const {autoBuild}=await import('./builder-autobuild.mjs');
+  const catalog=JSON.parse(fs.readFileSync(new URL('../data/panels.json',import.meta.url))).records,joints=JSON.parse(fs.readFileSync(new URL('./joints.json',import.meta.url))),spans=JSON.parse(fs.readFileSync(new URL('../data/span_tables.json',import.meta.url)));
+  const r=autoBuild(p,catalog,joints,spans);
+  assert.deepEqual(r.project.architecture.floors.map(f=>f.walls.map(w=>[w.id,w.a,w.b])),p.architecture.floors.map(f=>f.walls.map(w=>[w.id,w.a,w.b])),'planning leaves the walls alone');
 });

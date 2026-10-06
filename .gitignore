@@ -62,3 +62,7 @@ qa/**
 
 # Current canonical source PDFs are kept; large historical QA galleries are not.
 !qa/audit-resolution/baseline/results.json
+
+# Local source checkpoints (tarballs) stay on this Mac.
+checkpoints/
+.claude/

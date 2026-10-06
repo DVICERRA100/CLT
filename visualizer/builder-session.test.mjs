@@ -16,10 +16,10 @@ test('an invalid edit leaves project, physical quantities, and history unchanged
  assert.equal(s.getState().canUndo,false);
 });
 test('one room command is one undoable change and redo restores its physical result',()=>{
- const s=session();s.command({type:'addRoom',level:1,a:[24,24],b:[120,120]});
- const added=s.getState();assert.equal(added.project.architecture.floors[0].rooms.length,1);
+ const s=session(),den=st=>st.project.architecture.floors[0].rooms.find(r=>r.name==='Den');s.command({type:'addRoom',level:1,a:[24,24],b:[120,120],name:'Den'});
+ const added=s.getState();assert.ok(den(added));
  assert.equal(added.built.quantities.framing.partitionAreaFt2,288);
- s.undo();assert.equal(s.getState().project.architecture.floors[0].rooms.length,0);
+ s.undo();assert.equal(den(s.getState()),undefined);
  s.redo();assert.deepEqual(s.getState().project,added.project);
  s.undo();s.command({type:'addColumn',level:1,point:[72,72]});assert.equal(s.getState().canRedo,false);
 });

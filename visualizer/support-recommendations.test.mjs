@@ -361,7 +361,8 @@ test('actual roof bay, snow cell and closed quantities remain reference-only wit
     openings:false,modifiedPanel:false,tableData,conditions,engineerVerified:true});
   assert.equal(structural.reference.status,'exact_published_cell');assert.match(structural.reference.recordId,/^roof_snow_30_d10_/);
   assert.equal(structural.status,'NOT_EVALUATED');assert.equal(structural.structuralApproval,false);
-  assert.ok(candidate.geometry.missingRoofBearingBayCount>0);assert.ok(candidate.geometry.unsupportedRoofStripCount>0);
+  // Roof edges remain unresolved bearings, but wall-to-wall beams now split every strip, including those over the end walls.
+  assert.ok(candidate.geometry.missingRoofBearingBayCount>0);assert.equal(candidate.geometry.unsupportedRoofStripCount,0);
 });
 
 test('legacy two-load saves migrate unknown snow before comparison while malformed load fields reject',()=>{

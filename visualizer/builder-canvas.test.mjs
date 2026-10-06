@@ -228,3 +228,17 @@ test('enabled canvas snap always reaches the grid on unmatched axes while retain
   const withSource=structuredClone(project);getFloor(withSource,1).columns.push({id:'source-column',point:[101.375,157.25],width:6,depth:6,locked:false});const aligned=canvasApi.builderCanvasSnapPoint(withSource,1,[102.4,157.9],{grid:12,tolerance:2});assert.deepEqual(aligned.point,[101.375,157.25]);assert.ok(aligned.guides.every(g=>g.kind==='alignment'&&g.objectId==='source-column'));
   assert.deepEqual(canvasApi.builderCanvasSnapPoint(project,1,input,{enabled:false}),{point:input,guides:[]});assert.deepEqual(canvasApi.builderCanvasSnapPoint(project,1,input,{altKey:true}),{point:input,guides:[]});assert.equal(JSON.stringify(project),before);assert.deepEqual(getFloor(withSource,1).columns[0].point,[101.375,157.25]);
 });
+
+test('new walls, boxes and beams snap onto nearby walls and never start outside the house',async()=>{
+  const {starterProject}=await import('./builder-starters.mjs');
+  const p=starterProject('family'),at=pt=>canvasApi.builderCanvasSnapPoint(p,1,pt,{grid:12,tolerance:6,wallTolerance:14}).point;
+  assert.deepEqual(at([150,-7]),[156,0],'a click just outside the front wall lands on it');
+  assert.deepEqual(at([60,-30]),[72,0],'outside a corner lands on the corner');
+  assert.deepEqual(at([271,60]),[260,60],'within reach of an inside wall, the wall beats the grid');
+  assert.deepEqual(at([255,60]),[260,60],'from either side');
+  assert.deepEqual(at([200,200]),[204,204],'away from walls, the grid');
+  // With snapping off a point still comes back inside, unrounded.
+  assert.deepEqual(canvasApi.builderCanvasSnapPoint(p,1,[150.5,-20],{enabled:false}).point,[150.5,0]);
+  // So a wall dragged from just outside the house to just outside the far side is drawn wall to wall.
+  const a=at([150,-6]),b=at([150,300]);assert.doesNotThrow(()=>applyBuilderCommand(p,{type:'addWall',level:1,a,b}));
+});

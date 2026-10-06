@@ -1,12 +1,18 @@
 import {createViewer,viewerPieceVisible,viewerOwnerFloorNumber} from './viewer.mjs';
-import {applyBuilderCommand,getFloor,getFloorSupports,builderSupportLevel,snapBuilderPoint} from './builder-model.mjs';
+import {applyBuilderCommand,getFloor,getFloorSupports,builderSupportLevel,snapBuilderPoint,wallFinish,placeOpening,openingDefaults} from './builder-model.mjs';
 import {enclosureEdges,pushEnclosureWall,effectiveEnclosure} from './footprint.mjs';
-import {formatArchitectural} from './units.mjs';
+import {formatArchitectural,formatFeetInches} from './units.mjs';
 import {conciseBuilderFeedback} from './builder-feedback.mjs';
 import {ShapeUtils,Vector2} from './vendor/three.module.js';
 
 const SVG='http://www.w3.org/2000/svg';
-const COLORS={wall:'#28776f',exterior:'#826941',room:'#609480',column:'#754f91',zone:'#b17429',selected:'#e1743f',invalid:'#bb4545'};
+import {resizeFromWallPush} from './builder-resize.mjs';
+import {stairGeometry,stairBoxes,fitStairNear,stairAt} from './builder-stairs.mjs';
+import {drawnBeam,supportCarries} from './builder-beams.mjs';
+const COLORS={stair:'#8a5a2b',beam:'#5d4a8a',wall:'#28776f',exterior:'#826941',room:'#609480',column:'#754f91',zone:'#b17429',selected:'#e1743f',invalid:'#bb4545'};
+// Builder view colours walls by how they are built; the homeowner view never shows construction.
+const CONSTRUCTION_COLORS={framed:'#6f9a63',clt:'#9a6b3d',beam_posts:'#3f6f9e',beam_clt:'#7a4f9a',mixed:'#8a7f3a'};
+const CONSTRUCTION_NAMES={framed:'Stud wall',clt:'CLT wall',beam_posts:'Beam + posts',beam_clt:'Beam + CLT ends',mixed:'Mixed'};
 const clone=value=>structuredClone(value);
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const round=n=>Math.round(n*10000)/10000;
@@ -14,12 +20,36 @@ export function builderRectangle(a,b){return [[Math.min(a[0],b[0]),Math.min(a[1]
 export function builderPointInPolygon(point,polygon){let inside=false;for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){const a=polygon[i],b=polygon[j];if((a[1]>point[1])!==(b[1]>point[1])&&point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;}
 export function builderSegmentDistance(point,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],denom=dx*dx+dy*dy,t=denom?Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/denom)):0;return {distance:distance(point,[a[0]+t*dx,a[1]+t*dy]),t};}
 export function builderPolygonArea(polygon){return Math.abs(polygon.reduce((sum,a,i)=>{const b=polygon[(i+1)%polygon.length];return sum+a[0]*b[1]-a[1]*b[0];},0))/2;}
+/** The nearest point of the house outline to p, or p itself when it is inside. */
+export function builderInsideHouse(project,p){
+  const outline=effectiveEnclosure(project.shell);if(builderPointInPolygon(p,outline))return [...p];
+  let best=null;
+  for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],d=[b[0]-a[0],b[1]-a[1]],len2=d[0]*d[0]+d[1]*d[1]||1;
+    const t=Math.max(0,Math.min(1,((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1])/len2)),q=[a[0]+d[0]*t,a[1]+d[1]*t],dist=Math.hypot(q[0]-p[0],q[1]-p[1]);
+    if(!best||dist<best.dist)best={q,dist};}
+  return best.q;
+}
+/**
+ * Where a new wall, box, open area or beam point lands. A point outside the house comes back onto its outside wall
+ * (anything drawn belongs inside). Then it snaps onto a wall it is near (any wall line, not just wall ends, within
+ * options.wallTolerance), or failing that to the enabled grid, without letting the grid push it outside again.
+ */
 export function builderCanvasSnapPoint(project,level,input,options={}){
-  const result=snapBuilderPoint(project,level,input,options);if(options.enabled===false||options.altKey)return result;
-  const grid=options.grid??12;
-  // Nearby actual alignment and nominal panel-module guides retain priority.
-  // The enabled grid still constrains an axis outside their screen tolerance.
-  for(let q=0;q<2;q++){const axis=q===0?'x':'y';if(!result.guides.some(g=>g.axis===axis)){result.point[q]=Math.round(input[q]/grid)*grid;result.guides.push({axis,value:result.point[q],kind:'grid',objectId:null});}}
+  const inside=builderInsideHouse(project,input);
+  const result=snapBuilderPoint(project,level,inside,options);if(options.enabled===false||options.altKey){result.point=inside;return result;}
+  const grid=options.grid??12,tol=Math.max(options.tolerance??6,options.wallTolerance??0),floor=getFloor(project,level);
+  for(let q=0;q<2;q++){const axis=q===0?'x':'y';
+    // A wall running across this axis: its line, when the point is beside the wall (or just past its end).
+    const lines=floor.walls.filter(w=>Math.abs(w.a[q]-w.b[q])<1e-6&&inside[1-q]>=Math.min(w.a[1-q],w.b[1-q])-tol&&inside[1-q]<=Math.max(w.a[1-q],w.b[1-q])+tol)
+      .map(w=>({value:w.a[q],id:w.id,d:Math.abs(w.a[q]-inside[q])})).filter(c=>c.d<=tol).sort((a,b)=>a.d-b.d);
+    const guide=result.guides.find(g=>g.axis===axis);
+    // A wall beats the grid; a wall end or column lined up exactly beats a farther wall.
+    if(lines.length&&(!guide||guide.kind==='grid'||guide.kind==='panel'||lines[0].d<Math.abs(guide.value-inside[q])-1e-6)){result.point[q]=lines[0].value;result.guides=result.guides.filter(g=>g.axis!==axis);result.guides.push({axis,value:lines[0].value,kind:'wall',objectId:lines[0].id});continue;}
+    if(!guide){result.point[q]=Math.round(inside[q]/grid)*grid;result.guides.push({axis,value:result.point[q],kind:'grid',objectId:null});}
+  }
+  // The grid may step past the outside wall; the wall wins.
+  const back=builderInsideHouse(project,result.point);
+  if(back[0]!==result.point[0]||back[1]!==result.point[1]){result.point=back;result.guides=result.guides.filter(g=>g.kind!=='grid');}
   return result;
 }
 
@@ -30,6 +60,7 @@ export function builderInspectionOptions(inspection,level,lowerContext=false){
 export function builderPhysicalSelection(project,physical,activeLevel=1){
   if(!physical?.id)return null;
   if(physical.architecturalId)for(const floor of project.architecture.floors){
+    if((floor.stairs??[]).some(o=>o.id===physical.architecturalId))return {kind:'stair',id:physical.architecturalId,level:floor.level};
     const object=[...floor.walls,...floor.columns,...floor.rooms,...floor.zones].find(o=>o.id===physical.architecturalId);
     if(object)return {kind:object.source==='exterior'?'exterior':physical.architecturalKind??(object.a?'wall':object.point?'column':floor.zones.includes(object)?'zone':'room'),id:object.id,level:floor.level};
   }
@@ -40,16 +71,93 @@ export function builderPhysicalSelection(project,physical,activeLevel=1){
 }
 const itemIds=item=>[item.id,item.pieceId,item.architecturalId,item.supportAssemblyId,item.assemblyId,...(item.architecturalIds??[])].filter(Boolean);
 const participantIds=item=>(item.participantIds??item.participants??[]).map(p=>typeof p==='string'?p:p.pieceId??p.panelId??p.id).filter(Boolean);
+// Homeowners see walls the way they will look. A stud wall is one solid wall faced with 1/2 in drywall on both sides,
+// not its studs and plates; a painted CLT inside wall shows as painted; a painted outside wall gets a drywall layer on
+// its inside face. Builders see the construction. The parts list still counts every stud and plate.
+const DRYWALL_IN=.5;
+const prismFaces=n=>[[...Array(n).keys()].reverse(),[...Array(n).keys()].map(i=>i+n),...[...Array(n).keys()].map(i=>[i,(i+1)%n,(i+1)%n+n,i+n])];
+// A flat polygon cut to lo <= coordinate k <= hi.
+function clipBetween(poly,k,lo,hi){
+  const clip=(pts,keep,at)=>{const out=[];for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length],pin=keep(p[k]),qin=keep(q[k]);if(pin)out.push(p);if(pin!==qin){const t=(at-p[k])/(q[k]-p[k]);out.push(p.map((v,j)=>v+(q[j]-v)*t));}}return out;};
+  return clip(clip(poly,v=>v>=lo-1e-6,lo),v=>v<=hi+1e-6,hi);
+}
+function prismPart(base,offset,metadata){
+  // Wind the base so its normal points along the offset; then every face below points outward.
+  const normal=base.reduce((n,p,i)=>{const q=base[(i+1)%base.length];return [n[0]+(p[1]-q[1])*(p[2]+q[2]),n[1]+(p[2]-q[2])*(p[0]+q[0]),n[2]+(p[0]-q[0])*(p[1]+q[1])];},[0,0,0]);
+  if(normal[0]*offset[0]+normal[1]*offset[1]+normal[2]*offset[2]<0)base=[...base].reverse();
+  const n=base.length,vertices=[...base,...base.map(p=>p.map((v,k)=>v+offset[k]))],faces=prismFaces(n);
+  return {...metadata,vertices,faces,triangles:faces.flatMap(f=>f.slice(1,-1).map((_,i)=>[f[0],f[i+1],f[i+2]]))};
+}
+export function drywallDisplayParts(solids,{project=null,pieces=[]}={}){
+  const walls=new Map((project?.architecture?.floors??[]).flatMap(f=>f.walls.map(w=>[w.id,w])));
+  const pieceById=new Map(pieces.map(p=>[p.id,p]));
+  const groups=new Map(),parts=[];
+  for(const part of solids?.parts??[]){
+    if(part.memberRole==='stud'||part.memberRole==='plate'){const key=part.supportAssemblyId??part.assemblyId??part.id;(groups.get(key)??groups.set(key,[]).get(key)).push(part);continue;}
+    const owners=['wall','gable'].includes(part.application)?(part.architecturalIds?.length?part.architecturalIds:[part.architecturalId]).map(id=>walls.get(id)).filter(Boolean):[];
+    if(!owners.length){parts.push(part);continue;}
+    const along=w=>Math.abs(w.a[1]-w.b[1])<1e-6?0:1,range=w=>[Math.min(w.a[along(w)],w.b[along(w)]),Math.max(w.a[along(w)],w.b[along(w)])];
+    if(owners[0].source!=='exterior'){
+      // An inside wall line can hold several walls; the one around the panel's middle decides its paint.
+      const k=along(owners[0]),xs=part.vertices.map(v=>v[k]),mid=(Math.min(...xs)+Math.max(...xs))/2,owner=owners.find(w=>{const [lo,hi]=range(w);return mid>=lo-1e-6&&mid<=hi+1e-6;})??owners[0];
+      parts.push(wallFinish(owner)==='painted'?{...part,finish:'painted'}:part);continue;
+    }
+    // An outside wall: its panels run the whole side while the wall is split per room, so each painted stretch gets
+    // its own drywall layer on the inside face, cut to that stretch and to the panel's outline (it follows the roof).
+    parts.push(part);
+    const painted=owners.filter(w=>wallFinish(w)==='painted'),piece=painted.length?pieceById.get(part.pieceId??part.id):null;
+    if(!piece?.polygon||!piece.extrusion)continue;
+    const len=Math.hypot(...piece.extrusion),unit=piece.extrusion.map(v=>v/len),inner=piece.polygon.map(p=>p.map((v,k)=>v+piece.extrusion[k]));
+    const {vertices:_v,faces:_f,triangles:_t,volumeIn3:_vol,id:_id,pieceId:_p,architecturalId:_a,...metadata}=part;
+    for(const w of painted){
+      const [lo,hi]=range(w),k=along(w),cut=clipBetween(inner,k,lo,hi);if(cut.length<3)continue;
+      parts.push(prismPart(cut,unit.map(v=>v*DRYWALL_IN),{...metadata,architecturalId:w.id,id:part.id+'-drywall-'+w.id,pieceId:part.id+'-drywall-'+w.id,material:'drywall',memberRole:'drywall',displayOnly:true,volumeIn3:0}));
+    }
+  }
+  for(const [key,members] of groups){
+    const pts=members.flatMap(m=>m.vertices),lo=[0,1,2].map(i=>Math.min(...pts.map(p=>p[i]))),hi=[0,1,2].map(i=>Math.max(...pts.map(p=>p[i])));
+    const thin=hi[0]-lo[0]<=hi[1]-lo[1]?0:1;lo[thin]-=DRYWALL_IN;hi[thin]+=DRYWALL_IN;
+    const [x0,y0,z0]=lo,[x1,y1,z1]=hi,vertices=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+    const faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],triangles=faces.flatMap(([a,b,c,d])=>[[a,b,c],[a,c,d]]);
+    const {vertices:_v,faces:_f,triangles:_t,volumeIn3:_vol,memberRole:_r,id:_id,pieceId:_p,...metadata}=members[0];
+    parts.push({...metadata,id:key+'-drywall',pieceId:key+'-drywall',application:'partition',material:'drywall',memberRole:'drywall',displayOnly:true,vertices,faces,triangles,volumeIn3:(x1-x0)*(y1-y0)*(z1-z0)});
+  }
+  return {...solids,parts};
+}
+// Exposed hangers, when the owner picks them for a beam: a steel saddle at each end that rests on a wall and side plates
+// at each post. Hidden connectors show nothing. Display only; the part and its capacity come from the engineer.
+const steelBox=(x0,x1,y0,y1,z0,z1,meta)=>{const vertices=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+  return {...meta,material:'steel',memberRole:'connector',displayOnly:true,vertices,faces,triangles:faces.flatMap(([a,b,c,d])=>[[a,b,c],[a,c,d]]),volumeIn3:0};};
+export function connectorDisplayParts(solids,project){
+  const assemblies=(project?.shell?.supportLayout?.assemblies??[]).filter(a=>a.kind==='beam_columns'&&a.connector==='hanger');
+  if(!assemblies.length)return solids;const parts=[...solids.parts];
+  for(const a of assemblies){
+    const beams=solids.parts.filter(x=>x.application==='beam'&&(x.supportAssemblyId===a.id||x.assemblyId===a.id));if(!beams.length)continue;
+    const pts=beams.flatMap(b=>b.vertices),zLo=Math.min(...pts.map(v=>v[2])),zHi=Math.max(...pts.map(v=>v[2])),depth=zHi-zLo,half=a.beam.width/2+.25;
+    // Hangers carry the beam's own metadata, so they show and hide with it on every floor view.
+    const {vertices:_v,faces:_f,triangles:_t,volumeIn3:_vol,id:_id,pieceId:_p,...beamMeta}=beams[0];
+    const box=(u0,u1,z0,z1,key)=>{const meta={...beamMeta,id:a.id+'-hanger-'+key,pieceId:a.id+'-hanger-'+key};
+      return a.axis==='length'?steelBox(u0,u1,a.position-half,a.position+half,z0,z1,meta):steelBox(a.position-half,a.position+half,u0,u1,z0,z1,meta);};
+    const posts=a.columns.map(c=>c.at),near=at=>posts.some(p=>Math.abs(p-at)<=12);
+    if(!near(a.start))parts.push(box(a.start,a.start+3,zLo-.25,zLo+depth*.6,'start'));
+    if(!near(a.end))parts.push(box(a.end-3,a.end,zLo-.25,zLo+depth*.6,'end'));
+    for(const c of a.columns){const w=Math.max(c.width,c.depth)/2+.5;parts.push(box(c.at-w,c.at+w,zLo-4,zLo+3,c.id));}
+  }
+  return {...solids,parts};
+}
 function physicalParts(built,id){return (built?.solids?.parts??[]).filter(p=>itemIds(p).includes(id));}
 function geometryPoints(item){return item?.vertices??item?.points??item?.polygon??item?.footprintPolygon??[];}
 function centerPoints(points){return [0,1,2].map(i=>(Math.min(...points.map(p=>p[i]??0))+Math.max(...points.map(p=>p[i]??0)))/2);}
 function objectLocation(project,built,id){
   for(const floor of project.architecture.floors){
     const z=built?.model?.stories?.[floor.level-1]?.wallTopZ??project.shell.storyHeights.slice(0,floor.level).reduce((a,b)=>a+b,0),base=built?.model?.stories?.[floor.level-1]?.baseZ??project.shell.storyHeights.slice(0,floor.level-1).reduce((a,b)=>a+b,0);
-    const object=[...floor.walls,...floor.columns,...floor.rooms,...floor.zones].find(o=>o.id===id);
+    const stair=(floor.stairs??[]).find(o=>o.id===id);
+    if(stair){const r=stairGeometry(project.shell,floor.level,stair).footprint,points=[[r.x0,r.y0,base+.7],[r.x1,r.y0,base+.7],[r.x1,r.y1,base+.7],[r.x0,r.y1,base+.7]];
+      return {objectId:id,selection:{kind:'stair',id,level:floor.level},point:centerPoints(points),points,objectLabel:'Stair'};}
+    const object=[...floor.walls,...floor.columns,...floor.rooms,...floor.zones,...(floor.openings??[])].find(o=>o.id===id);
     if(object){
-      const kind=object.source==='exterior'?'exterior':floor.walls.includes(object)?'wall':floor.columns.includes(object)?'column':floor.zones.includes(object)?'zone':'room';
-      const points=object.a?[[...object.a,z],[...object.b,z]]:object.point?[[...object.point,z]]:object.polygon.map(p=>[...p,base+.7]);
+      const kind=object.source==='exterior'?'exterior':floor.walls.includes(object)?'wall':floor.columns.includes(object)?'column':floor.zones.includes(object)?'zone':floor.openings?.includes(object)?'opening':'room';
+      const points=object.center?[[...object.center,base+.7]]:object.a?[[...object.a,z],[...object.b,z]]:object.point?[[...object.point,z]]:object.polygon.map(p=>[...p,base+.7]);
       return {objectId:id,selection:{kind,id,level:floor.level},point:centerPoints(points),points,objectLabel:object.name??`${kind==='exterior'?'Exterior wall':kind==='zone'?'Keep-open zone':kind[0].toUpperCase()+kind.slice(1)} ${id}`};
     }
   }
@@ -162,9 +270,18 @@ export function builderGestureCommand(project,level,gesture,point){
     return {type:'addWall',level,a:[...a],b};
   }
   if(gesture.kind==='column')return {type:'addColumn',level,point:p};
+  // A beam is drawn like a wall, straight along its main direction; it holds up the floor or roof just above.
+  if(gesture.kind==='beam'){
+    const b=Math.abs(p[0]-a[0])>=Math.abs(p[1]-a[1])?[p[0],a[1]]:[a[0],p[1]],drawn=drawnBeam(project,level,a,b);
+    if(drawn.reason)throw Error(drawn.reason);
+    return {type:'addSupport',level,assembly:drawn.assembly};
+  }
   const object=gesture.object;
   if(gesture.kind==='moveSupport')return {type:'moveSupport',level,id:object.id,delta:p.map((v,i)=>round(v-a[i]))};
+  if(gesture.kind==='moveOpening')return {type:'moveOpening',level,id:object.id,point:p.map((v,i)=>round(v-a[i]+object.center[i]))};
   if(gesture.kind==='moveColumn')return {type:'moveColumn',level,id:object.id,point:p.map((v,i)=>round(v-a[i]+object.point[i]))};
+  // A dragged stair settles in the nearest spot where it fits, so the drag never ends on a refusal.
+  if(gesture.kind==='moveStair'){const want={...object,point:p.map((v,i)=>round(v-a[i]+object.point[i]))},fit=fitStairNear(project,level,want,{radius:48});return {type:'setStair',level,id:object.id,patch:{point:(fit??want).point}};}
   if(gesture.kind==='stretchWall'){
     const fixed=object[gesture.end==='a'?'b':'a'],horizontal=Math.abs(object.a[0]-object.b[0])>=Math.abs(object.a[1]-object.b[1]);
     return {type:'stretchWall',level,id:object.id,end:gesture.end,point:horizontal?[p[0],fixed[1]]:[fixed[0],p[1]]};
@@ -185,7 +302,10 @@ export function builderGestureCommand(project,level,gesture,point){
 export function builderPreviewCommand(project,command){
   try{
     if(!command)return {valid:false,message:'Drag to define the geometry.'};
-    if(command.type==='moveExterior')applyBuilderCommand(project,{type:'setShell',shell:pushEnclosureWall(project.shell,command.id,command.offsetIn)});
+    // Supports the app added itself give way to design edits (the app re-solves them), so they never block a drawing.
+    const auto=project.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-'));
+    if(auto.length&&command.type!=='moveColumn'&&command.type!=='moveSupport')project=applyBuilderCommand(project,{type:'setShell',shell:{...structuredClone(project.shell),supportLayout:{...structuredClone(project.shell.supportLayout),assemblies:project.shell.supportLayout.assemblies.filter(a=>!a.id.startsWith('auto-'))}}});
+    if(command.type==='moveExterior'){if(!resizeFromWallPush(project,command))applyBuilderCommand(project,{type:'setShell',shell:pushEnclosureWall(project.shell,command.id,command.offsetIn)});}
     else applyBuilderCommand(project,command);
     return {valid:true,message:''};
   }catch(error){return {valid:false,message:error.message};}
@@ -195,11 +315,11 @@ function polygonAnnotation(points,z,color,opacity=.10){
   const triangles=ShapeUtils.triangulateShape(points.map(p=>new Vector2(...p)),[]);
   return {vertices:points.map(p=>[...p,z]),triangles,color,opacity,depthTest:false};
 }
-const dimension=n=>formatArchitectural(Math.round(n*16)/16);
+const dimension=n=>formatFeetInches(n);
 
 export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,onPreview,onError,onViewChange}={}){
   if(!canvas?.parentElement)throw Error('Builder canvas needs a mounted canvas element.');
-  let viewer=null,project=null,built=null,level=1,lowerContext=false,inspection='floor',tool='select',selection=null;
+  let viewer=null,project=null,built=null,level=1,lowerContext=false,inspection='floor',tool='select',selection=null,panelsAbove=true,panelSpanLimit=null;
   let snap={enabled:true,grid:12},gesture=null,preview=null,comparison=null,comparisonActive=false,suggestion=null,changedIds=[],suggestionChangedIds=[],findings=[],affectedIds=[],frame=0,disposed=false,firstProject=true;
   let screenObjects=[],screenHandles=[],screenFindings=[],screenFindingGroups=[],screenProposalTargets=[],proposalTargets=[],openFindingGroup=null,findingPopover=null,popoverContentKey='',ghostPartIds=[],hoverGuides=[],hoverPoint=null,lastViewKey='';
   const cleanup=[],parent=canvas.parentElement;
@@ -243,28 +363,93 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
   const scheduleOverlay=()=>{if(!frame&&!disposed)frame=requestAnimationFrame(()=>{frame=0;drawOverlay();});};
   const floor=()=>project?getFloor(project,level):null;
   const baseZ=(atLevel=level)=>built?.model?.stories?.[atLevel-1]?.baseZ??project?.shell?.storyHeights?.slice(0,atLevel-1).reduce((a,b)=>a+b,0)??0;
-  const wallZ=()=>built?.model?.stories?.[level-1]?.wallTopZ??baseZ()+(project?.shell?.storyHeights?.[level-1]??108);
+  // A floor view cuts just under that floor's ceiling: its walls show at full height, the floor or roof above is gone.
+  const cutZ=(atLevel=level)=>(built?.model?.stories?.[atLevel-1]?.clearTopZ??baseZ(atLevel)+(project?.shell?.storyHeights?.[atLevel-1]??108))-.05;
+  const wallZ=()=>{const top=built?.model?.stories?.[level-1]?.wallTopZ??baseZ()+(project?.shell?.storyHeights?.[level-1]??108);return inspection==='floor'?Math.min(top,planCutZ()):top;};
   const planeZ=()=>baseZ()+.6;
+  const planCutZ=()=>cutZ();
+  let audience='home',peekTimer=0,cutaway=null,noticeIds=new Map(),emphasisIds=[];
+  const displayOptions=()=>({seams:audience==='builder',splines:audience==='builder',showProblems:audience==='builder'});
+  // In 3D a floor chip cuts the house open at that floor, like the plan cut, with the floors below kept.
+  const viewOptions=()=>inspection==='house'&&cutaway&&project?.architecture.floors.some(f=>f.level===cutaway)?{floorMode:'builder',floorLevel:cutaway,lowerContext:true,roofVisible:false,planCut:cutZ(cutaway),...displayOptions()}:({...builderInspectionOptions(inspection,level,lowerContext),planCut:inspection==='floor'?planCutZ():null,planBeams:inspection!=='floor',...displayOptions()});
   function worldToScreen(point,atLevel=level){return viewer?.projectPoint([point[0],point[1],point[2]??baseZ(atLevel)+.6]).slice(0,2)??null;}
   function screenToWorld(clientX,clientY,atLevel=level){return viewer?.pointOnPlane(clientX,clientY,baseZ(atLevel)+.6)?.slice(0,2)??null;}
+  // What a support is for, in house words: never its internal identity.
+  const supportWords=a=>{const what=a.id.startsWith('auto-ridge-')?'Ridge beam':a.id.startsWith('auto-stair-')?'Stair opening beam':a.id.startsWith('auto-porch-')?'Porch posts':a.kind==='bearing_wall'?'Load-bearing wall':(a.columns?.length?'Beam and posts':'Beam');return what+' · holds up '+(a.supportedFloor==='roof'?'the roof':'floor '+a.supportedFloor);};
   const atHeight=(point,z)=>viewer.projectPoint([point[0],point[1],z]).slice(0,2);
-  const findObject=(id,atLevel=selection?.level??level)=>{const f=project&&getFloor(project,atLevel);return f&&[...f.walls,...f.rooms,...f.columns,...f.zones,...getFloorSupports(project,atLevel)].find(o=>o.id===id);};
+  const findObject=(id,atLevel=selection?.level??level)=>{const f=project&&getFloor(project,atLevel);return f&&[...f.walls,...f.rooms,...f.columns,...f.zones,...(f.openings??[]),...(f.stairs??[]),...getFloorSupports(project,atLevel)].find(o=>o.id===id);};
   const selectionFor=(kind,object)=>({kind:kind==='wall'&&object.source==='exterior'?'exterior':kind,id:object.id,level});
   function emitPreview(next){preview=next;onPreview?.(next);rebuildAnnotations();scheduleOverlay();}
   function error(error){onError?.(error instanceof Error?error:new Error(String(error)));}
   function stopEvent(event){event.preventDefault();event.stopImmediatePropagation();}
   function snapped(point,event,anchor=null){
-    const view=viewer.captureDisplayState(),tolerance=Math.max(2,Math.min(8,view.frustumHeight/view.zoom/Math.max(canvas.clientHeight,1)*8));
+    const view=viewer.captureDisplayState(),inchesPerPixel=view.frustumHeight/view.zoom/Math.max(canvas.clientHeight,1),tolerance=Math.max(2,Math.min(8,inchesPerPixel*8));
     // New placement always reaches the enabled grid. Existing-object gestures
     // retain their source-relative alignment and translation snap behavior.
-    const place=!gesture||['room','zone','wall','column'].includes(gesture.kind),snapPoint=place?builderCanvasSnapPoint:snapBuilderPoint;
-    const result=snapPoint(project,gesture?.level??level,point,{...snap,altKey:Boolean(event.altKey),tolerance});
+    // A wall within 14 px pulls a new point onto its line, at any zoom.
+    const place=!gesture||['room','zone','wall','column','beam'].includes(gesture.kind),snapPoint=place?builderCanvasSnapPoint:snapBuilderPoint;
+    const result=snapPoint(project,gesture?.level??level,point,{...snap,altKey:Boolean(event.altKey),tolerance,wallTolerance:Math.min(24,inchesPerPixel*14)});
     if(anchor&&snap.enabled&&!event.altKey){for(let i=0;i<2;i++)if(Math.abs(result.point[i]-anchor[i])<=tolerance)result.point[i]=anchor[i];}
     return result;
   }
+  // Doors and windows: a leaf or glass panel through the wall, plus plan symbols on the edited floor.
+  const OPENING_TOOLS=['door','double_door','garage_door','window'];
+  // The opening the door, window or garage tool would place, shown live under the pointer (placeOpening in builder-model).
+  let ghostOpening=null,ghostKey='';
+  function openingItems(){
+    if(!project)return [];
+    // In 3D a cutaway shows only the floors up to the cut, and cuts that floor's openings at plan height.
+    const items=[],levels=inspection==='house'?project.architecture.floors.map(f=>f.level).filter(l=>!cutaway||l<=cutaway):[level];
+    const box=(x0,x1,y0,y1,z0,z1)=>({vertices:[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],triangles:[[0,1,2],[0,2,3],[4,6,5],[4,7,6],[0,4,5],[0,5,1],[1,5,6],[1,6,2],[2,6,7],[2,7,3],[3,7,4],[3,4,0]]});
+    const t={TL300S:4.125,TL500S:6.875,TL700S:9.625}[project.shell.wallPly]??4.125,outline=effectiveEnclosure(project.shell),mid=[0,1].map(i=>(Math.min(...outline.map(p=>p[i]))+Math.max(...outline.map(p=>p[i])))/2);
+    for(const lv of levels){
+      const f=getFloor(project,lv),base=baseZ(lv),cut=inspection==='floor'||cutaway===lv?cutZ(lv):Infinity;
+      // Stairs: one solid block per step, from the floor to the step's top, cut at the plan height on a floor view.
+      const dragged=preview?.kind==='moveStair'&&preview.command?.id;
+      for(const st of f.stairs??[]){
+        const shown=dragged===st.id?{...st,point:preview.command.patch.point}:st,selected=selection?.id===st.id;
+        for(const b of stairBoxes(project.shell,lv,shown,base)){const z1=Math.min(b.z1,cut);if(z1<=b.z0+.1)continue;
+          items.push({...box(b.x0,b.x1,b.y0,b.y1,b.z0,z1),color:selected||dragged===st.id?0xe1a37f:0xc9a77a,opacity:dragged===st.id?.6:1,edgeColor:selected?0xe1743f:0x7a5a36,edgeOpacity:.9,id:st.id,architecturalId:st.id,pickable:true});}
+      }
+      const ghost=lv===level&&ghostOpening?.place&&!gesture?{id:'ghost-opening',kind:ghostOpening.kind,center:ghostOpening.place.center,axis:ghostOpening.place.axis,width:ghostOpening.place.width,height:openingDefaults[ghostOpening.kind].height,sill:openingDefaults[ghostOpening.kind].sill,hinge:ghostOpening.place.hinge,swing:ghostOpening.place.swing,ghost:ghostOpening.place.ok?'ok':'bad'}:null;
+      for(const original of [...(f.openings??[]),...(ghost?[ghost]:[])]){
+        const o=preview?.kind==='moveOpening'&&preview.opening?.id===original.id?preview.opening:original;
+        const along=o.axis==='x'?0:1,across=1-along,wall=f.walls.find(w=>(Math.abs(w.a[1]-w.b[1])<1e-6?'x':'y')===o.axis&&Math.abs(w.a[across]-o.center[across])<1e-3);
+        const thick=wall?.source==='exterior'?t:wall?.construction==='framed'?3.5:wall?.construction==='clt'?t:6;
+        const inward=wall?.source==='exterior'?Math.sign(mid[across]-o.center[across])||1:0;
+        const a0=wall?.source==='exterior'?Math.min(o.center[across],o.center[across]+inward*thick):o.center[across]-thick/2,a1=wall?.source==='exterior'?Math.max(o.center[across],o.center[across]+inward*thick):o.center[across]+thick/2;
+        const z0=base+o.sill,z1=Math.min(base+o.sill+o.height,cut),lo=o.center[along]-o.width/2,hi=o.center[along]+o.width/2,selected=selection?.id===o.id||o.ghost==='ok';
+        // The preview reads as a preview: translucent, and red where it does not fit.
+        if(o.ghost){if(z1>z0)items.push({...(along===0?box(lo,hi,a0-.8,a1+.8,z0,z1):box(a0-.8,a1+.8,lo,hi,z0,z1)),color:o.ghost==='ok'?0x3d8b9d:0xc0563f,opacity:.35,edgeColor:o.ghost==='ok'?0x2c6f7e:0xa13d2a,edgeOpacity:1});if(inspection!=='floor'||o.ghost!=='ok')continue;}
+        const rect=(l,h)=>{const r=along===0?box(l,h,a0-.6,a1+.6,z0,z1):box(a0-.6,a1+.6,l,h,z0,z1);return r;};
+        if(z1>z0){
+          if(o.kind==='window')items.push({...rect(lo,hi),color:0x9fcbe0,opacity:.6,edgeColor:selected?0xe1743f:0xf6f2e6,edgeOpacity:1});
+          else if(o.kind==='garage_door'){
+            // A sectional garage door: painted panels with a joint line every section, on both faces.
+            items.push({...rect(lo,hi),color:0xe4e0d6,opacity:1,edgeColor:selected?0xe1743f:0x8d8678,edgeOpacity:1});
+            const sections=Math.max(3,Math.round(o.height/21));
+            // Joints are thin grooves standing just proud of each face, so they draw over the door panel.
+            for(let i=1;i<sections;i++){const z=z0+(o.height*i)/sections;if(z+.4>=z1)break;for(const [p0,p1] of [[a0-.9,a0-.6],[a1+.6,a1+.9]]){const g=along===0?box(lo+1,hi-1,p0,p1,z-.4,z+.4):box(p0,p1,lo+1,hi-1,z-.4,z+.4);items.push({...g,color:selected?0xe1743f:0x9d968a,opacity:1});}}
+          }
+          else if(o.kind==='double_door'){items.push({...rect(lo,o.center[along]-.5),color:0x8b5e3c,opacity:.95,edgeColor:selected?0xe1743f:0x5a3b22,edgeOpacity:1});items.push({...rect(o.center[along]+.5,hi),color:0x8b5e3c,opacity:.95,edgeColor:selected?0xe1743f:0x5a3b22,edgeOpacity:1});}
+          else items.push({...rect(lo,hi),color:0x8b5e3c,opacity:.95,edgeColor:selected?0xe1743f:0x5a3b22,edgeOpacity:1});
+        }
+        if(inspection!=='floor')continue;
+        // Plan symbols at floor level: swing arcs for doors, glazing lines for windows.
+        const P=(u,v)=>{const q=[0,0,base+.9];q[along]=u;q[across]=v;return q;},color=selected?COLORS.selected:o.kind==='window'?'#3d87a6':'#7a4f2c';
+        if(o.kind==='garage_door'){const v=(a0+a1)/2;items.push({points:[P(lo,v),P(hi,v)],color,opacity:.95,depthTest:false});const d=(a1-a0)/2+o.height*.12*(wall?.source==='exterior'?inward:1);items.push({points:[P(lo,v+d),P(hi,v+d)],color,opacity:.5,depthTest:false});continue;}
+        if(o.kind==='window'){for(const f2 of [.25,.5,.75]){const v=a0+(a1-a0)*f2;items.push({points:[P(lo,v),P(hi,v)],color,opacity:.95,depthTest:false});}continue;}
+        const side=wall?.source==='exterior'?(o.swing==='in'?inward:-inward):(o.swing==='in'?1:-1),face=side>0?a1:a0;
+        const arcs=o.kind==='double_door'?[[lo,1,o.width/2],[hi,-1,o.width/2]]:[[o.hinge==='left'?lo:hi,o.hinge==='left'?1:-1,o.width]];
+        for(const [hinge,dir,r] of arcs){const pts=[];for(let i=0;i<=16;i++){const th=i/16*Math.PI/2;pts.push(P(hinge+dir*r*Math.cos(th),face+side*r*Math.sin(th)));}items.push({points:pts,color,opacity:.9,depthTest:false});items.push({points:[P(hinge,face),P(hinge,face+side*r)],color,opacity:.95,depthTest:false});}
+      }
+    }
+    return items;
+  }
   function annotationsForProject(){
-    if(!project||inspection==='house')return [];
-    const f=floor(),items=[];
+    if(!project)return [];
+    if(inspection==='house')return openingItems();
+    const f=floor(),items=openingItems();
     for(const room of f.rooms)items.push(polygonAnnotation(room.polygon,planeZ(),COLORS.room,selection?.id===room.id ? .18:.06));
     for(const zone of f.zones)items.push(polygonAnnotation(zone.polygon,planeZ()+.1,COLORS.zone,.16));
     if(snap.enabled){
@@ -296,6 +481,8 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     }
     for(const target of builderSpatialTargets(project,built,findings,{affectedIds})){
       if(inspection==='floor'&&target.selection.level!==level&&!(lowerContext&&target.selection.level<level))continue;
+      // Failing panels are already filled red; an outline drawn through the model on top only adds noise.
+      if(target.selection.kind==='part'||built.model.bad?.includes(target.objectId))continue;
       if(target.points.length>=2)items.push({points:target.points,closed:target.selection.kind==='room'||target.selection.kind==='zone',color:target.severity==='required'?COLORS.invalid:'#b17429',opacity:.85,depthTest:false});
     }
     viewer.setAnnotations(items);
@@ -308,27 +495,77 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     overlay.setAttribute('viewBox',`0 0 ${Math.max(1,rect.width)} ${Math.max(1,rect.height)}`);overlay.replaceChildren();screenObjects=[];screenHandles=[];screenFindings=[];screenFindingGroups=[];screenProposalTargets=[];
     const local=p=>[p[0]-rect.left,p[1]-rect.top];
     const path=(points,attrs={},closed=false)=>svg(closed?'polygon':'polyline',{points:points.map(p=>local(p).join(',')).join(' '),fill:'none','stroke-linejoin':'round','stroke-linecap':'round',...attrs});
-    function label(point,text,color='#345248',background='#fffff4'){
-      const p=local(point),width=Math.min(rect.width-16,Math.max(54,text.length*6.5+16)),x=Math.max(8,Math.min(rect.width-width-8,p[0]-width/2)),y=Math.max(8,Math.min(rect.height-31,p[1]-14));
-      svg('rect',{x,y,width,height:25,rx:6,fill:background,stroke:color,'stroke-opacity':.2});
-      svg('text',{x:x+width/2,y:y+16,'text-anchor':'middle','font-size':11,'font-family':'system-ui,sans-serif','font-weight':600,fill:color},text);
+    // Labels read at 12 px. A state icon (lock, issue) is drawn, not typed, so it reads the same everywhere.
+    function label(point,text,color='#345248',background='#fffff4',{icon=null,attrs={}}={}){
+      const pad=icon?18:0,p=local(point),width=Math.min(rect.width-16,Math.max(54,text.length*7+16+pad)),x=Math.max(8,Math.min(rect.width-width-8,p[0]-width/2)),y=Math.max(8,Math.min(rect.height-31,p[1]-14));
+      svg('rect',{x,y,width,height:25,rx:6,fill:background,stroke:icon==='issue'?'#b5741c':color,'stroke-opacity':icon==='issue'?.9:.2,...attrs});
+      if(icon==='lock')lockGlyph(x+13,y+12.5,'#7a4f2a');
+      if(icon==='issue')issueGlyph(x+13,y+12.5);
+      svg('text',{x:x+pad/2+width/2,y:y+17,'text-anchor':'middle','font-size':12,'font-family':'system-ui,sans-serif','font-weight':600,fill:color},text);
     }
+    function lockGlyph(cx,cy,color){svg('path',{d:`M${cx-4} ${cy-1}h8v6h-8zM${cx-2.5} ${cy-1}v-2.2a2.5 2.5 0 0 1 5 0v2.2`,fill:'none',stroke:color,'stroke-width':1.5,'stroke-linejoin':'round'});}
+    function issueGlyph(cx,cy){svg('path',{d:`M${cx} ${cy-6}l6 11h-12z`,fill:'#f2b84b',stroke:'#8a5a12','stroke-width':1.1,'stroke-linejoin':'round'});svg('path',{d:`M${cx} ${cy-2.2}v3.6M${cx} ${cy+3}v.4`,stroke:'#5b3a08','stroke-width':1.4,'stroke-linecap':'round'});}
     const f=inspection==='floor'?floor():{walls:[],columns:[],rooms:[],zones:[]};
     for(const [kind,objects]of [['room',f.rooms],['zone',f.zones]])for(const object of objects){
       const points=object.polygon.map(p=>atHeight(p,planeZ())),selected=selection?.id===object.id;
       path(points,{stroke:selected?COLORS.selected:COLORS[kind],'stroke-width':selected?3:1.2,'stroke-opacity':selected?.95:.65,'stroke-dasharray':kind==='zone'?'7 5':'none',fill:selected?COLORS.selected:'none','fill-opacity':.05},true);
       const center=object.polygon.reduce((s,p)=>[s[0]+p[0]/object.polygon.length,s[1]+p[1]/object.polygon.length],[0,0]);
       const screen=atHeight(center,planeZ());
-      label(screen,`${object.name|| (kind==='room'?'Room':'Keep open')} · ${Math.round(builderPolygonArea(object.polygon)/144)} ft²`,COLORS[kind]);
+      const issue=noticeIds.get(object.id),emphasis=emphasisIds.includes(object.id);
+      if(emphasis)path(points,{stroke:'#d9822b','stroke-width':4,fill:'#f2b84b','fill-opacity':.14,class:'builder-emphasis'},true);
+      label(screen,`${object.name|| (kind==='room'?'Room':'Keep open')} · ${Math.round(builderPolygonArea(object.polygon)/144)} ft²`,COLORS[kind],issue?'#fff6e2':'#fffff4',{icon:issue?'issue':object.locked?'lock':null,attrs:issue?{'data-issue':object.id}:object.locked?{'data-room-lock':object.id}:{}});
       screenObjects.push({kind,id:object.id,level,points,center:screen});
+    }
+    // Panels overhead: every panel of the floor (or roof) just above, outlined, with its two ends drawn solid, because
+    // each end must land on a wall or beam. A floor panel longer than any published Sterling panel can span at these
+    // loads is red, with its span, so it is clear where another support is needed.
+    if(inspection==='floor'&&panelsAbove&&built?.model){
+      const top=level>=project.architecture.floors.length,above=built.model.pieces.filter(x=>top?x.application==='roof':x.application==='floor'&&(x.supportedFloor??x.storyIndex+2)===level+1);
+      for(const x of above){
+        const pts=x.polygon.map(v=>[v[0],v[1]]),l=[x.lengthAxis[0],x.lengthAxis[1]],n=Math.hypot(...l)||1,t=v=>(v[0]*l[0]+v[1]*l[1])/n;
+        const ts=pts.map(t),t0=Math.min(...ts),t1=Math.max(...ts),span=x.panelClearSpanIn??(t1-t0),long=!top&&Number.isFinite(span)&&Number.isFinite(panelSpanLimit)&&span>panelSpanLimit+.5;
+        path(pts.map(P=>atHeight(P,planeZ())),{stroke:long?'#c0392b':'#6f7f75','stroke-width':long?2:1,'stroke-opacity':long?.9:.5,'stroke-dasharray':long?'none':'3 3',fill:long?'#c0392b':'none','fill-opacity':long?.06:0},true);
+        for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],end=[t0,t1].find(e=>Math.abs(t(a)-e)<.5&&Math.abs(t(b)-e)<.5);
+          if(end!==undefined)path([atHeight(a,planeZ()),atHeight(b,planeZ())],{stroke:long?'#c0392b':'#2f3d35','stroke-width':2.4,'stroke-opacity':.85});}
+        if(long){const mid=pts.reduce((m,v)=>[m[0]+v[0]/pts.length,m[1]+v[1]/pts.length],[0,0]);label(atHeight(mid,planeZ()),dimension(span)+' span · max '+dimension(panelSpanLimit),'#a12f22','#fff5f2');}
+      }
+    }
+    // Stairs in plan: treads and an UP arrow on the floor they start from, the dashed stairwell and DN upstairs.
+    const stairsHere=inspection==='floor'?[...(f.stairs??[]).map(st=>({st,lv:level,up:true})),...(project.architecture.floors.find(x=>x.level===level-1)?.stairs??[]).map(st=>({st,lv:level-1,up:false}))]:[];
+    for(const {st,lv,up} of stairsHere){
+      const shown=preview?.kind==='moveStair'&&preview.command?.id===st.id?{...st,point:preview.command.patch.point}:st;
+      let g;try{g=stairGeometry(project.shell,lv,shown);}catch{continue;}
+      const selected=selection?.id===st.id,color=selected?COLORS.selected:COLORS.stair,P=q=>atHeight(q,planeZ());
+      const box=r=>[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]].map(P),pieces=(up?g.footprints:g.openings).map(box);
+      for(const corners of pieces)path(corners,{stroke:color,'stroke-width':selected?3:1.6,'stroke-dasharray':up?'none':'6 4',fill:color,'fill-opacity':selected?.1:.04},true);
+      if(up)for(const step of g.steps)path(box(step),{stroke:color,'stroke-width':step.landing?1.2:1,'stroke-opacity':step.landing?.5:.75},true);
+      // The arrow follows the walking line, round the turn: up from the bottom step, down from the top over the stairwell.
+      const total=g.path.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-g.path[i][0],q[1]-g.path[i][1]),0);
+      const along=(from,to)=>{const out=[];let walked=0;for(let i=1;i<g.path.length;i++){const p0=g.path[i-1],p1=g.path[i],len=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);
+        const at=d=>[p0[0]+(p1[0]-p0[0])*(d-walked)/len,p0[1]+(p1[1]-p0[1])*(d-walked)/len];
+        if(len>1e-6&&walked+len>=from&&walked<=to){if(!out.length)out.push(at(Math.max(from,walked)));if(to<=walked+len){out.push(at(to));break;}out.push(p1);}walked+=len;}return out;};
+      const line=(up?along(6,total-6):along(Math.max(6,total-g.openingLengthIn+6),total-6).reverse()).map(P);
+      if(line.length>1){path(line,{stroke:color,'stroke-width':1.6});
+        const tip=line.at(-1),tail=line.at(-2),ang=Math.atan2(tip[1]-tail[1],tip[0]-tail[0]),head=k=>[tip[0]-10*Math.cos(ang+k),tip[1]-10*Math.sin(ang+k)];path([head(.45),tip,head(-.45)],{stroke:color,'stroke-width':1.6});}
+      const centre=line.length?line[Math.floor((line.length-1)/2)].map((v,i)=>(v+line[Math.ceil((line.length-1)/2)][i])/2):pieces[0][0];
+      label(centre,up?'Up':'Down',color,'#fffff4',{icon:up&&noticeIds.has(st.id)?'issue':null});
+      for(const corners of pieces)screenObjects.push({kind:'stair',id:st.id,level:lv,points:corners,center:centre});
+      if(selected&&up)screenHandles.push({kind:'stair',id:st.id,level:lv,screen:centre,world:[...shown.point,planeZ()],radius:22});
+    }
+    for(const o of f.openings??[]){
+      const along=o.axis==='x'?0:1,across=1-along,corner=(u,v)=>{const q=[0,0];q[along]=u;q[across]=v;return atHeight(q,planeZ());};
+      const pts=[corner(o.center[along]-o.width/2,o.center[across]-8),corner(o.center[along]+o.width/2,o.center[across]-8),corner(o.center[along]+o.width/2,o.center[across]+8),corner(o.center[along]-o.width/2,o.center[across]+8)];
+      screenObjects.push({kind:'opening',id:o.id,level,points:pts,center:atHeight(o.center,planeZ())});
     }
     for(const wall of f.walls){
       const selected=selection?.id===wall.id,kind=wall.source==='exterior'?'exterior':'wall',a=atHeight(wall.a,wallZ()),b=atHeight(wall.b,wallZ()),bottom=[atHeight(wall.a,planeZ()),atHeight(wall.b,planeZ())],highlight=(comparisonActive?changedIds:suggestionChangedIds).includes(wall.id);
-      const color=selected?COLORS.selected:highlight?'#2f8069':COLORS[kind];
-      path([a,b],{stroke:color,'stroke-width':selected?4:kind==='wall'?2:1.25,'stroke-opacity':selected?1:.6});
+      const color=selected?COLORS.selected:highlight?'#2f8069':audience==='builder'&&kind==='wall'?CONSTRUCTION_COLORS[wall.construction]??COLORS[kind]:COLORS[kind];
+      // An open edge between rooms is a dashed line on the floor: there is no wall to draw.
+      if(wall.open)path(bottom,{stroke:color,'stroke-width':selected?3:1.4,'stroke-opacity':selected?1:.55,'stroke-dasharray':'6 5'});
+      else path([a,b],{stroke:color,'stroke-width':selected?4:kind==='wall'?2:1.25,'stroke-opacity':selected?1:.6});
       if(selected){
         path([a,b,bottom[1],bottom[0]],{stroke:color,'stroke-width':1,fill:color,'fill-opacity':.08},true);
-        label([(a[0]+b[0])/2,(a[1]+b[1])/2-18],`${dimension(distance(wall.a,wall.b))} · ${wall.construction.replaceAll('_',' / ')}`,color);
+        label([(a[0]+b[0])/2,(a[1]+b[1])/2-18],audience==='builder'?`${dimension(distance(wall.a,wall.b))} · ${CONSTRUCTION_NAMES[wall.construction]??wall.construction}`:dimension(distance(wall.a,wall.b)),color);
         if(kind!=='exterior')for(const [end,p]of [['a',a],['b',b]]){
           const l=local(p);svg('circle',{cx:l[0],cy:l[1],r:9,fill:'#fff9ed',stroke:color,'stroke-width':3});
           screenHandles.push({kind:'endpoint',id:wall.id,end,level,screen:p,world:[...wall[end],wallZ()],radius:18});
@@ -338,6 +575,16 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
         screenHandles.push({kind:'body',id:wall.id,level,screen:center,world:[(wall.a[0]+wall.b[0])/2,(wall.a[1]+wall.b[1])/2,wallZ()],radius:16});
       }
       screenObjects.push({kind,id:wall.id,level,a,b,bottom,center:[(a[0]+b[0])/2,(a[1]+b[1])/2]});
+      // Builder overrides are always visible: a lock badge sits on every wall a builder set by hand.
+      // A pinned wall shows its padlock to everyone: it explains why the wall won't move or delete.
+      if(emphasisIds.includes(wall.id))path([a,b],{stroke:'#d9822b','stroke-width':7,'stroke-opacity':.8,class:'builder-emphasis'});
+      if(wall.locked&&!selected){const m=local([(a[0]+b[0])/2,(a[1]+b[1])/2]);svg('circle',{cx:m[0],cy:m[1],r:10,fill:'#fff9ed',stroke:'#7a4f2a','stroke-width':1.5,'data-lock':wall.id});lockGlyph(m[0],m[1]-.5,'#7a4f2a');}
+    }
+    if(audience==='builder'&&inspection==='floor'&&f.walls.some(w=>w.source!=='exterior')){
+      // The wall-type key sits at the top left, clear of the view bar, the tools and the receipts.
+      const used=[...new Set(f.walls.filter(w=>w.source!=='exterior').map(w=>w.construction))],x=24,y=30;
+      svg('rect',{x:x-6,y:y-16,width:150,height:used.length*18+12,rx:7,fill:'#fffdf6','fill-opacity':.94,stroke:'#cfd7ca'});
+      used.forEach((c,i)=>{svg('line',{x1:x,y1:y+i*18-4,x2:x+18,y2:y+i*18-4,stroke:CONSTRUCTION_COLORS[c]??COLORS.wall,'stroke-width':3});svg('text',{x:x+26,y:y+i*18,'font-size':12,'font-family':'system-ui,sans-serif',fill:'#26342d'},CONSTRUCTION_NAMES[c]??c);});
     }
     for(const column of f.columns){
       const selected=selection?.id===column.id,screen=atHeight(column.point,wallZ()),p=local(screen),color=selected?COLORS.selected:COLORS.column;
@@ -347,8 +594,21 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     }
     for(const support of inspection==='house'?project.shell.supportLayout.assemblies:getFloorSupports(project,level)){
       const target=objectLocation(project,built,support.id);if(!target)continue;
-      const screen=viewer.projectPoint(target.point).slice(0,2);screenObjects.push({kind:'support',id:support.id,level:target.selection.level,center:screen,points:target.points.map(p=>viewer.projectPoint(p).slice(0,2))});
-      if(selection?.id===support.id){const p=local(screen);svg('circle',{cx:p[0],cy:p[1],r:9,fill:COLORS.selected,stroke:'#fff9ed','stroke-width':2});label([screen[0],screen[1]-28],`Support · ${support.id}`,COLORS.selected);screenHandles.push({kind:'support',id:support.id,level:target.selection.level,screen,world:target.point,radius:20});}
+      const screen=viewer.projectPoint(target.point).slice(0,2),object={kind:'support',id:support.id,level:target.selection.level,center:screen,points:target.points.map(p=>viewer.projectPoint(p).slice(0,2))};screenObjects.push(object);
+      // Overhead beams in plan, as architects draw them: dashed edges and centre line, posts as solid dots.
+      if(inspection==='floor'&&support.kind==='beam_columns'){
+        // A beam the panels overhead don't rest on (it stops short, or runs the same way as them) is drawn faded. The
+        // app's stair headers stop at the stairwell on purpose: they carry the cut panel ends there.
+        const idle=support.supportedFloor!=='roof'&&!support.id.startsWith('auto-stair-')&&!carriesNow(support);
+        const color=selection?.id===support.id?COLORS.selected:idle?'#9a93ad':COLORS.beam,w=support.beam.width/2,along=support.axis==='length'?0:1;
+        const at=(u,v)=>{const q=[0,0];q[along]=u;q[1-along]=support.position+v;return atHeight(q,planeZ());};
+        for(const v of [-w,w])path([at(support.start,v),at(support.end,v)],{stroke:color,'stroke-width':1.6,'stroke-dasharray':'7 4'});
+        path([at(support.start,-w),at(support.start,w)],{stroke:color,'stroke-width':1.6});path([at(support.end,-w),at(support.end,w)],{stroke:color,'stroke-width':1.6});
+        for(const c of support.columns??[]){const p=local(at(c.at,0));svg('circle',{cx:p[0],cy:p[1],r:5,fill:color,stroke:'#fff9ed','stroke-width':1.5});}
+        object.line=[at(support.start,0),at(support.end,0)];
+        if(idle&&selection?.id!==support.id)label(at((support.start+support.end)/2,0),'Not carrying yet','#6b6480','#f6f4fa');
+      }
+      if(selection?.id===support.id){const p=local(screen);svg('circle',{cx:p[0],cy:p[1],r:9,fill:COLORS.selected,stroke:'#fff9ed','stroke-width':2});label([screen[0],screen[1]-28],supportWords(support),COLORS.selected);screenHandles.push({kind:'support',id:support.id,level:target.selection.level,screen,world:target.point,radius:20});}
     }
     const markerRadius=rect.width>=760?12:18;
     for(const target of builderSpatialTargets(project,built,findings,{affectedIds})){
@@ -378,7 +638,10 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     const proposalObstacles=[...overlay.querySelectorAll('rect')].map(n=>({left:Number(n.getAttribute('x')),top:Number(n.getAttribute('y')),width:Number(n.getAttribute('width')),height:Number(n.getAttribute('height'))}));
     for(const control of [...screenHandles,...screenFindingGroups]){const p=local(control.screen),radius=control.radius??18;proposalObstacles.push({left:p[0]-radius,top:p[1]-radius,width:radius*2,height:radius*2});}
     const liveProposals=new Set();
+    // A whole-house change touches every object; labelling each one buries the model, so large proposals keep outlines only.
+    const labelProposals=proposalTargets.length<=3;
     for(const target of proposalTargets){
+      if(!labelProposals){path(target.points.map(p=>viewer.projectPoint(p).slice(0,2)),{stroke:'#197b9e','stroke-width':2,'stroke-dasharray':'6 4','stroke-opacity':.9});continue;}
       const projected=viewer.projectPoint(target.point),anchorScreen=projected.slice(0,2),anchor=local(anchorScreen);if(projected[2]<-1||projected[2]>1||anchor[0]<0||anchor[0]>rect.width||anchor[1]<0||anchor[1]>rect.height)continue;
       const placement=builderProposalLabelRect({viewport:usable,anchor,obstacles:proposalObstacles}),center=[placement.left+placement.width/2+rect.left,placement.top+placement.height/2+rect.top];proposalObstacles.push(placement);
       path(target.points.map(p=>viewer.projectPoint(p).slice(0,2)),{stroke:'#197b9e','stroke-width':2,'stroke-dasharray':'6 4','stroke-opacity':.9});path([anchorScreen,center],{stroke:'#197b9e','stroke-width':1,'stroke-dasharray':'3 3','stroke-opacity':.8});
@@ -387,6 +650,21 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     }
     for(const [id,label]of proposalLabels)if(!liveProposals.has(id)){label.remove();proposalLabels.delete(id);}
     renderFindingPopover(usable,rect);
+    // Placing or dragging an opening: the gap to each end of the wall and the opening's width, or why it does not fit.
+    const placing=gesture?.kind==='moveOpening'?{place:preview?.place,point:preview?.pointer}:OPENING_TOOLS.includes(tool)?ghostOpening:null;
+    if(placing){
+      const z=planeZ()+1,place=placing.place;
+      if(!place&&placing.point)label(atHeight(placing.point,z),'Point at a wall','#5a6b62','#fffff4');
+      // The reason sits beside the wall, on the pointer's side, so it does not cover what is already there.
+      else if(place&&!place.ok){const ac=place.axis==='x'?1:0,q=[...place.center];q[ac]+=placing.point?(Math.sign(placing.point[ac]-q[ac])||1)*40:40;label(atHeight(q,z),place.reason,COLORS.invalid,'#fff0ef');}
+      else if(place?.ok){
+        const al=place.axis==='x'?0:1,ac=1-al,line=place.center[ac],off=placing.point?Math.sign(placing.point[ac]-line)||1:1,lo=place.center[al]-place.width/2,hi=place.center[al]+place.width/2;
+        const at=(u,d=0)=>{const q=[0,0];q[al]=u;q[ac]=line+off*d;return atHeight(q,z);};
+        const dim=(a,b,text,color)=>{if(b-a<1)return;path([at(a,16),at(b,16)],{stroke:color,'stroke-width':1.5});path([at(a,10),at(a,22)],{stroke:color,'stroke-width':1.5});path([at(b,10),at(b,22)],{stroke:color,'stroke-width':1.5});label(at((a+b)/2,30),text,color,'#ffffff');};
+        if(place.gaps){dim(lo-place.gaps[0],lo,dimension(place.gaps[0]),'#5a6b62');dim(hi,hi+place.gaps[1],dimension(place.gaps[1]),'#5a6b62');}
+        dim(lo,hi,dimension(place.width),'#2c6f7e');
+      }
+    }
     const guides=preview?.guides??hoverGuides,anchor=preview?.snapPoint??hoverPoint;
     if(anchor&&guides.length){
       const point=atHeight(anchor,planeZ()),p=local(point);
@@ -413,7 +691,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
   function updateViewerSelection(){
     if(!viewer||!built)return;
     const object=selection?findObject(selection.id):null;
-    const pieces=[...built.model.pieces,...(built.model.supports?.members??[])].filter(p=>p.architecturalId===selection?.id);
+    const pieces=selection?[...built.model.pieces,...(built.model.supports?.members??[])].filter(p=>p.architecturalId===selection.id):[];
     viewer.setOptions({selectedId:selection?.kind==='part'?selection.id:pieces[0]?.id??null,selectedSupportAssemblyId:selection?.kind==='support'?selection.id:pieces.find(p=>p.supportAssemblyId)?.supportAssemblyId??null,selectedExteriorSegmentId:object?.source==='exterior'?object.exteriorId:null});
   }
   function choose(next){setSelection(next);onSelect?.(next?clone(next):null);}
@@ -421,13 +699,20 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     if(!project)return null;drawOverlay();const point=[clientX,clientY],f=floor();
     const marker=screenFindingGroups.find(m=>distance(point,m.screen)<=m.radius);if(marker)return marker.count>1?{kind:'findingGroup',id:marker.id,level,marker:true}:{...marker.markers[0].selection,marker:marker.markers[0]};
     const handle=screenHandles.find(h=>distance(point,h.screen)<=h.radius);if(handle)return {...selection,handle};
+    // On a floor plan a door or window is picked before anything behind it.
+    if(inspection==='floor'){const opening=screenObjects.filter(o=>o.kind==='opening').find(o=>builderPointInPolygon(point,o.points)||distance(point,o.center)<=12);if(opening)return {kind:'opening',id:opening.id,level};}
     const physical=viewer.pickDetailsAt(clientX,clientY),physicalSelection=builderPhysicalSelection(project,physical,level);
     if(physicalSelection?.kind==='support'||physicalSelection?.kind==='column')return physicalSelection;
     const proposed=viewer.pickAnnotationDetailsAt(clientX,clientY),proposedSelection=builderPhysicalSelection(project,proposed,level);
     if(proposedSelection&&objectLocation(project,built,proposedSelection.id))return proposedSelection;
     if(inspection==='house')return physicalSelection;
     const column=screenObjects.filter(o=>o.kind==='column').find(o=>distance(point,o.center)<=16);if(column)return {kind:'column',id:column.id,level};
+    const opening=screenObjects.filter(o=>o.kind==='opening').find(o=>builderPointInPolygon(point,o.points)||distance(point,o.center)<=12);if(opening)return {kind:'opening',id:opening.id,level};
+    const stair=screenObjects.filter(o=>o.kind==='stair').find(o=>builderPointInPolygon(point,o.points));if(stair)return {kind:'stair',id:stair.id,level:stair.level};
     const near=screenObjects.filter(o=>o.kind==='wall'||o.kind==='exterior').map(o=>({...o,distance:builderSegmentDistance(point,o.a,o.b).distance})).sort((a,b)=>a.distance-b.distance)[0];
+    // A dashed beam is picked by its line; a wall right under the pointer wins a tie.
+    const beam=screenObjects.filter(o=>o.kind==='support'&&o.line).map(o=>({...o,distance:builderSegmentDistance(point,o.line[0],o.line[1]).distance})).sort((a,b)=>a.distance-b.distance)[0];
+    if(beam?.distance<=8&&!(near?.distance<=beam.distance))return {kind:'support',id:beam.id,level:beam.level};
     if(near?.distance<=10)return {kind:near.kind,id:near.id,level};
     if(physical?.architecturalId&&physicalSelection)return physicalSelection;
     if(physical?.exteriorSegmentId){const wall=f.walls.find(w=>w.exteriorId===physical.exteriorSegmentId);if(wall)return selectionFor('wall',wall);}
@@ -436,10 +721,18 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     return physicalSelection;
   }
   function start(event){
-    if(!viewer||!project||event.button!==0||tool==='orbit'||event.ctrlKey||event.metaKey)return;
+    if(!viewer||!project||event.button!==0||tool==='orbit'||tool==='pan'||event.ctrlKey||event.metaKey)return;
     if(gesture){stopEvent(event);return;}
     canvas.focus({preventScroll:true});
     const picked=tool==='select'?pickAt(event.clientX,event.clientY):null;
+    if(OPENING_TOOLS.includes(tool)){
+      const p=screenToWorld(event.clientX,event.clientY);let place=null;try{place=p?placeOpening(project,level,tool,p):null;}catch{}
+      if(place?.ok){onCommand?.({type:'addOpening',level,kind:tool,point:p,hinge:place.hinge,swing:place.swing});ghostKey='';}
+      else{ghostOpening={kind:tool,place,point:p,flash:true};scheduleOverlay();}
+      stopEvent(event);return;
+    }
+    // The stair tool places a stair where you click; it then can be dragged, turned and reshaped from its card.
+    if(tool==='stair'){const p=screenToWorld(event.clientX,event.clientY);if(p){const st=stairAt(project,level,p);if(st.reason)error(new Error(st.reason));else onCommand?.({type:'addStair',level,...st});}stopEvent(event);return;}
     let kind=tool,object=null,end=null,z=planeZ(),startPoint;
     if(tool==='select'){
       if(picked?.kind==='findingGroup'){showFindingGroup(picked.id);stopEvent(event);return;}
@@ -448,13 +741,13 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
       if(picked.marker){focusFinding(picked.marker);stopEvent(event);return;}
       if(picked.kind==='room'||picked.kind==='zone'||picked.kind==='part'){stopEvent(event);return;}
       object=clone(findObject(picked.id,picked.level));
-      kind=picked.kind==='support'?'moveSupport':picked.kind==='column'?'moveColumn':picked.kind==='exterior'?'moveExterior':picked.handle?.kind==='endpoint'?'stretchWall':'moveWall';
+      kind=picked.kind==='support'?'moveSupport':picked.kind==='stair'?'moveStair':picked.kind==='opening'?'moveOpening':picked.kind==='column'?'moveColumn':picked.kind==='exterior'?'moveExterior':picked.handle?.kind==='endpoint'?'stretchWall':'moveWall';
       end=picked.handle?.end;
-      z=picked.handle?.world?.[2]??(kind==='moveSupport'?objectLocation(project,built,picked.id)?.point[2]:null)??built.model.stories?.[picked.level-1]?.wallTopZ??wallZ();
+      z=kind==='moveStair'||kind==='moveOpening'?baseZ(picked.level)+.6:picked.handle?.world?.[2]??(kind==='moveSupport'?objectLocation(project,built,picked.id)?.point[2]:null)??built.model.stories?.[picked.level-1]?.wallTopZ??wallZ();
     }
     startPoint=viewer.pointOnPlane(event.clientX,event.clientY,z)?.slice(0,2);
     if(!startPoint){emitPreview({kind,valid:false,message:'Choose Top or an angled view to draw and drag on this floor.',points:[],dimensions:{}});stopEvent(event);return;}
-    if(['room','wall','column','zone'].includes(kind)){const result=snapped(startPoint,event);startPoint=result.point;}
+    if(['room','wall','column','zone','beam'].includes(kind)){const result=snapped(startPoint,event);startPoint=result.point;}
     gesture={kind,object,end,z,level:picked?.level??level,start:startPoint,pointerId:event.pointerId,startScreen:[event.clientX,event.clientY],moved:false,command:null};
     viewer.setNavigationEnabled(false);canvas.setPointerCapture(event.pointerId);stopEvent(event);
     if(kind==='column')updateGesture(event);else emitPreview(null);
@@ -463,6 +756,15 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     const g=gesture;let points=[],dimensions={};
     if(['room','zone'].includes(g.kind)){points=builderRectangle(command.a,command.b);const width=Math.abs(command.a[0]-command.b[0]),depth=Math.abs(command.a[1]-command.b[1]);dimensions={width,depth,areaFt2:width*depth/144,text:`${(width*depth/144).toFixed(1)} ft²`};}
     else if(g.kind==='wall'){points=[command.a,command.b];dimensions={length:distance(...points),text:dimension(distance(...points))};}
+    else if(g.kind==='beam'){const x=command.assembly,al=x.axis==='length'?0:1,pt=u=>{const q=[0,0];q[al]=u;q[1-al]=x.position;return q;};points=[pt(x.start),pt(x.end)];dimensions={length:x.end-x.start,text:'Beam · '+dimension(x.end-x.start)};}
+    else if(g.kind==='moveOpening'){
+      // The opening where it would land: on its wall, or the wall it was dragged to.
+      let o=null;try{o=getFloor(applyBuilderCommand(project,command),g.level).openings.find(x=>x.id===command.id);}catch{}
+      let place=null;try{place=placeOpening(project,g.level,g.object.kind,command.point,{width:g.object.width,ignoreId:g.object.id});}catch{}
+      if(o){const al=o.axis==='x'?0:1,ac=1-al,pt=(u,v)=>{const q=[0,0];q[al]=u;q[ac]=v;return q;};points=[pt(o.center[al]-o.width/2,o.center[ac]-8),pt(o.center[al]+o.width/2,o.center[ac]-8),pt(o.center[al]+o.width/2,o.center[ac]+8),pt(o.center[al]-o.width/2,o.center[ac]+8)];}
+      return {kind:g.kind,...result,valid:Boolean(place?.ok),message:place?(place.ok?'':place.reason):'Drag it onto a wall',command:clone(command),points:[],dimensions:{},opening:o,place,pointer:command.point};
+    }
+    else if(g.kind==='moveStair'){const r=stairGeometry(project.shell,g.level,{...g.object,point:command.patch.point}).footprint;points=builderRectangle([r.x0,r.y0],[r.x1,r.y1]);dimensions={text:'Move stair'};}
     else if(g.kind==='column'||g.kind==='moveColumn'){const p=command.point,w=g.object?.width??6,d=g.object?.depth??6;points=builderRectangle([p[0]-w/2,p[1]-d/2],[p[0]+w/2,p[1]+d/2]);dimensions={width:w,depth:d,text:`${dimension(p[0])}, ${dimension(p[1])}`};}
     else if(g.kind==='moveSupport'){
       const along=g.object.axis==='length',a=along?[g.object.start,g.object.position]:[g.object.position,g.object.start],b=along?[g.object.end,g.object.position]:[g.object.position,g.object.end];
@@ -487,9 +789,10 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     g.moved||=distance([event.clientX,event.clientY],g.startScreen)>4;
     // For translations snap the object anchor, so grabbing midway between grid
     // lines does not introduce an arbitrary offset in a moved wall or column.
-    const anchor=g.kind==='moveColumn'?g.object.point:g.kind==='moveSupport'?(g.object.axis==='length'?[g.object.start,g.object.position]:[g.object.position,g.object.start]):['moveWall','moveExterior'].includes(g.kind)?g.object.a:null;
+    const anchor=g.kind==='moveOpening'?g.object.center:g.kind==='moveColumn'||g.kind==='moveStair'?g.object.point:g.kind==='moveSupport'?(g.object.axis==='length'?[g.object.start,g.object.position]:[g.object.position,g.object.start]):['moveWall','moveExterior'].includes(g.kind)?g.object.a:null;
     const translated=anchor?p.map((v,i)=>v-g.start[i]+anchor[i]):p;
-    const result=snapped(translated,event,['room','zone','wall'].includes(g.kind)?g.start:null);
+    // An opening follows the pointer to the inch; placeOpening snaps it to the middle of its wall.
+    const result=g.kind==='moveOpening'?{point:translated.map(v=>Math.round(v)),guides:[]}:snapped(translated,event,['room','zone','wall','beam'].includes(g.kind)?g.start:null);
     const endpoint=anchor?result.point.map((v,i)=>v+g.start[i]-anchor[i]):result.point;
     try{
       const command=builderGestureCommand(project,g.level,g,endpoint);g.command=command;
@@ -499,7 +802,13 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
   }
   function move(event){
     if(gesture){updateGesture(event);return;}
-    if(!viewer||!project||!['room','wall','zone','column'].includes(tool))return;
+    if(viewer&&project&&OPENING_TOOLS.includes(tool)){
+      const p=screenToWorld(event.clientX,event.clientY);
+      let place=null;try{place=p?placeOpening(project,level,tool,p):null;}catch{}
+      const key=JSON.stringify([tool,place?.ok,place?.center,place?.hinge,place?.swing,place?.reason]);
+      ghostOpening={kind:tool,place,point:p};if(key!==ghostKey){ghostKey=key;rebuildAnnotations();}scheduleOverlay();return;
+    }
+    if(!viewer||!project||!['room','wall','zone','column','beam'].includes(tool))return;
     const p=screenToWorld(event.clientX,event.clientY);if(!p)return;
     const result=snapped(p,event);hoverPoint=result.point;hoverGuides=result.guides??[];scheduleOverlay();
   }
@@ -512,7 +821,8 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     updateGesture(event);const g=gesture,p=preview;
     gesture=null;if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);viewer.setNavigationEnabled(true);stopEvent(event);
     if(!g.moved&&g.kind!=='column'){emitPreview(null);return;}
-    if(!p?.valid){if(p?.message)error(new Error(p.message));return;}
+    // A door dropped where it does not fit goes back to where it was; the reason was shown while dragging.
+    if(!p?.valid){if(g.kind==='moveOpening'){emitPreview(null);rebuildAnnotations();scheduleOverlay();return;}if(p?.message)error(new Error(p.message));return;}
     try{
       const result=onCommand?.(clone(g.command));
       if(result&&typeof result.then==='function')result.then(value=>{if(value!==false)emitPreview(null);}).catch(error);
@@ -531,7 +841,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
   listen(canvas,'pointerdown',start,{capture:true});listen(canvas,'pointermove',move,{capture:true});listen(canvas,'pointerup',finish,{capture:true});
   listen(canvas,'pointercancel',event=>{if(gesture){cancel();stopEvent(event);}},{capture:true});
   listen(canvas,'lostpointercapture',()=>{if(gesture)cancel();});listen(canvas,'keydown',keydown,{capture:true});
-  listen(canvas,'pointerleave',()=>{if(!gesture){hoverPoint=null;hoverGuides=[];scheduleOverlay();}});
+  listen(canvas,'pointerleave',()=>{if(!gesture){hoverPoint=null;hoverGuides=[];if(ghostOpening){ghostOpening=null;ghostKey='';rebuildAnnotations();}scheduleOverlay();}});
   function columnDropPreview(event){
     const point=screenToWorld(event.clientX,event.clientY);if(!point)return {kind:'column',valid:false,message:'Choose Top or an angled view to place a column.',points:[],dimensions:{}};
     const result=snapped(point,event),command=builderGestureCommand(project,level,{kind:'column',start:result.point},result.point),check=builderPreviewCommand(project,command);
@@ -550,35 +860,46 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     try{const result=onCommand?.(clone(next.command));if(result&&typeof result.then==='function')result.then(value=>{if(value!==false)emitPreview(null);}).catch(error);else if(result!==false)emitPreview(null);}catch(e){emitPreview({...next,valid:false,message:e.message});error(e);}
   });
   viewer=await createViewer(canvas,{onError:error,onViewChange:()=>{scheduleOverlay();if(viewer){const state=viewer.captureDisplayState(),key=JSON.stringify([state.camera,state.zoom,state.preset]);if(key!==lastViewKey){lastViewKey=key;onViewChange?.({preset:state.preset,zoom:state.zoom,camera:state.camera,level});}}}});
-  canvas.setAttribute('aria-label','House builder canvas. Select and drag walls or columns. Draw rooms, walls and keep-open zones with the palette. Right drag pans, wheel zooms. Escape cancels; Home gives isometric; T gives Top.');
+  canvas.setAttribute('aria-label','House builder canvas. Click to select; drag walls to move them. Middle-drag pans, Shift and middle-drag orbits, the wheel zooms, and a double middle-click fits. Escape cancels; T gives Top.');
   function setProject(nextProject,nextBuilt){
     if(gesture)cancel();
     closeFindingPopover();
     const state=!firstProject?viewer.captureDisplayState():null;
     project=nextProject;built=nextBuilt;level=Math.min(Math.max(1,level),project.architecture.floors.length);
-    viewer.setDisplayModel(built.model,built.solids,{viewState:state});
-    viewer.setOptions({...builderInspectionOptions(inspection,level,lowerContext),seams:true});
-    if(firstProject){viewer.setPreset('iso',{direction:[-1.2,-1.5,2]});firstProject=false;}
-    if(selection&&!objectLocation(project,built,selection.id))selection=null;
-    updateViewerSelection();rebuildAnnotations();scheduleOverlay();
+    // One display update for the model, view options and selection together.
+    viewer.batch(()=>{
+      viewer.setDisplayModel(built.model,connectorDisplayParts(audience==='builder'?built.solids:drywallDisplayParts(built.solids,{project,pieces:built.model.pieces}),project),{viewState:state});
+      viewer.setOptions(viewOptions());
+      if(firstProject){viewer.setPreset('iso',{direction:[-1.2,-1.5,2]});firstProject=false;}
+      if(selection&&!objectLocation(project,built,selection.id))selection=null;
+      updateViewerSelection();
+    });
+    rebuildAnnotations();scheduleOverlay();
   }
   function setFloor(nextLevel,{lowerContext:context=lowerContext}={}){
     if(!Number.isInteger(nextLevel)||nextLevel<1||project&&!project.architecture.floors.some(f=>f.level===nextLevel))throw Error('Choose an occupied floor in this house.');
     closeFindingPopover();cancel();level=nextLevel;lowerContext=Boolean(context);selection=null;
-    viewer.setOptions(builderInspectionOptions(inspection,level,lowerContext));updateViewerSelection();rebuildAnnotations();scheduleOverlay();
+    viewer.setOptions(viewOptions());updateViewerSelection();rebuildAnnotations();scheduleOverlay();
   }
   function setInspection(next){
-    const options=builderInspectionOptions(next,level,lowerContext);closeFindingPopover();cancel();inspection=next;
-    viewer.setOptions(options,{fit:false});
+    builderInspectionOptions(next,level,lowerContext);closeFindingPopover();cancel();inspection=next;
+    viewer.setOptions(viewOptions(),{fit:false});
     if(selection&&inspection==='floor'&&selection.level!==level)selection=null;
     updateViewerSelection();rebuildAnnotations();scheduleOverlay();
   }
-  function setTool(next){if(!['select','room','wall','column','zone','orbit'].includes(next))throw Error('Unknown builder tool.');cancel();tool=next;canvas.style.cursor=next==='select'?'default':next==='orbit'?'grab':'crosshair';scheduleOverlay();}
+  // Orbit and pan make a plain left-drag move the camera; right-drag always does the other one.
+  function setTool(next){if(!['select','room','wall','beam','stair','column','zone','orbit','pan','door','double_door','garage_door','window'].includes(next))throw Error('Unknown builder tool.');cancel();ghostOpening=null;ghostKey='';tool=next;viewer.setMode(next==='pan'?'pan':next==='orbit'?'orbit':'select');canvas.style.cursor=next==='select'?'default':next==='orbit'||next==='pan'?'grab':'crosshair';scheduleOverlay();}
   function setSnap(next){snap={...snap,...next};if(!Number.isFinite(snap.grid)||snap.grid<=0)throw Error('Snap grid must be a positive number of inches.');rebuildAnnotations();scheduleOverlay();}
   function setPreset(name){cancel();viewer.setPreset(name,name==='iso'?{direction:[-1.2,-1.5,2]}:{});scheduleOverlay();}
   function setComparison(next,{changedIds:ids=[],active=next!==null}={}){comparison=next;comparisonActive=Boolean(active);changedIds=[...ids];rebuildAnnotations();scheduleOverlay();}
   function setSuggestion(next,{changedIds:ids=[]}={}){suggestion=next;suggestionChangedIds=[...ids];rebuildAnnotations();scheduleOverlay();}
   function setFindings(next,{affectedIds:ids=[]}={}){findings=clone(Array.isArray(next)?next:[]);affectedIds=[...ids];rebuildAnnotations();scheduleOverlay();}
+  // Design notices are badges on their objects; emphasis pulses the objects that hold an edit back.
+  function setNotices(list=[]){noticeIds=new Map();for(const n of list)for(const id of n.objectIds??[])if(!noticeIds.has(id))noticeIds.set(id,n.id);scheduleOverlay();}
+  function setEmphasis(ids=[]){emphasisIds=[...ids];scheduleOverlay();}
+  function setCutaway(next){cutaway=Number.isInteger(next)?next:null;if(viewer&&project)viewer.setOptions(viewOptions(),{fit:false});rebuildAnnotations();scheduleOverlay();}
+  // Frame a side of the house: the front gable end, or a corner that shows eaves and a gable together.
+  function frameSide(view){if(!project)return;const front=project.shell.ridge==='width'?[0,-1]:[-1,0];const dir=view==='front'?[front[0]*1.5+(front[0]?0:-.85),front[1]*1.5+(front[1]?0:-.85),.65]:[front[0]*1.4+(front[0]?0:-1.1),front[1]*1.4+(front[1]?0:-1.1),.9];cancel();viewer.setPreset('iso',{direction:dir});scheduleOverlay();}
   function setUsableViewport(rect,options={}){viewer.setUsableViewport(rect,options);scheduleOverlay();}
   function focusSelection(next=selection){
     if(!next||!project)return false;
@@ -598,7 +919,33 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     return clone({selection:next,part,piece,parts,outline,seam,seams,connections});
   }
   function fit(){viewer.fit();scheduleOverlay();}
+  function setAudience(next){if(!['home','builder'].includes(next))throw Error('Choose the home or builder audience.');const changed=next!==audience;audience=next;if(changed&&project&&built)setProject(project,built);else viewer.setOptions(viewOptions(),{fit:false});rebuildAnnotations();scheduleOverlay();}
+  // A brief look inside: cut the house open at a floor and highlight new supports, then return.
+  function peek(atLevel,ids=[],ms=1900){
+    if(!project||inspection!=='house'||!project.architecture.floors.some(f=>f.level===atLevel))return false;
+    clearTimeout(peekTimer);
+    const cut=cutZ(atLevel);
+    viewer.setOptions({floorMode:'builder',floorLevel:atLevel,roofVisible:false,planCut:cut,highlightedSupportAssemblyIds:ids},{fit:false});scheduleOverlay();
+    peekTimer=setTimeout(()=>{if(disposed)return;viewer.setOptions({...viewOptions(),highlightedSupportAssemblyIds:[]},{fit:false});scheduleOverlay();},ms);
+    return true;
+  }
+  const captureView=()=>viewer.captureDisplayState();
+  function restoreView(state){if(state)viewer.restoreDisplayState({...state,options:viewer.captureDisplayState().options});scheduleOverlay();}
+  // Still images for the design package: the whole house from a preset, or one floor in plan.
+  function captureImage({preset='iso',floorLevel=null,width=1200,height=800,type='image/png',quality}={}){
+    const saved=viewer.captureDisplayState();
+    try{
+      const options=floorLevel?{...builderInspectionOptions('floor',floorLevel,false),planCut:cutZ(floorLevel),...displayOptions(),selectedId:null}:{...builderInspectionOptions('house',level,false),planCut:null,...displayOptions(),selectedId:null};
+      viewer.setOptions(options,{fit:false});viewer.setPreset(floorLevel?'top':preset,preset==='iso'&&!floorLevel?{direction:[-1.2,-1.5,2]}:{});
+      // The picture is framed for its own size, not for the part of the screen the panels leave free.
+      return viewer.capture({width,height,fit:true,type,quality});
+    }finally{viewer.restoreDisplayState(saved);scheduleOverlay();}
+  }
   function getState(){drawOverlay();return {...viewer.getState(),level,lowerContext,inspection,tool,selection:clone(selection),snap:{...snap},preview:clone(preview),gesture:gesture?{kind:gesture.kind,moved:gesture.moved,command:clone(gesture.command)}:null,architecturalObjects:clone(screenObjects),handles:clone(screenHandles),findings:clone(screenFindings),findingMarkers:clone(screenFindings),findingGroups:clone(screenFindingGroups),findingPopover:openFindingGroup?{groupId:openFindingGroup}:null,proposedTargets:clone(screenProposalTargets),ghostPartIds:[...ghostPartIds],suggestion:suggestion?{changedIds:[...suggestionChangedIds],ghost:!comparisonActive,proposed:true}:null,comparison:comparisonActive?{changedIds:[...changedIds],ghost:Boolean(comparison)}:null,editingPlaneZ:planeZ()};}
   function dispose(){disposed=true;if(frame)cancelAnimationFrame(frame);cleanup.forEach(fn=>fn());overlay.remove();findingLayer.remove();viewer.dispose();}
-  return {setProject,setFloor,setInspection,setTool,setSelection,setSnap,setPreset,setComparison,setSuggestion,setFindings,setUsableViewport,focusSelection,getSelectionDetails,getState,fit,dispose,worldToScreen,screenToWorld,pickAt,zoom:factor=>viewer.zoom(factor)};
+  let carryCache={built:null,map:new Map()};
+  function carriesNow(a){if(carryCache.built!==built)carryCache={built,map:new Map()};const key=JSON.stringify([a.id,a.position,a.start,a.end]);
+    if(!carryCache.map.has(key)){let v=true;try{v=supportCarries(project,built,{assembly:a}).carries;}catch{}carryCache.map.set(key,v);}return carryCache.map.get(key);}
+  function setPanelsAbove(show,{limitIn=panelSpanLimit}={}){panelsAbove=Boolean(show);panelSpanLimit=limitIn;scheduleOverlay();}
+  return {setPanelsAbove,setNotices,setEmphasis,setCutaway,frameSide,setAudience,peek,captureView,restoreView,captureImage,setProject,setFloor,setInspection,setTool,setSelection,setSnap,setPreset,setComparison,setSuggestion,setFindings,setUsableViewport,focusSelection,getSelectionDetails,getState,fit,dispose,worldToScreen,screenToWorld,pickAt,zoom:factor=>viewer.zoom(factor)};
 }

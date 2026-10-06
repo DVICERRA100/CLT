@@ -95,7 +95,8 @@ test('no-improvement and infeasible baseline are explicit; partial purchases nev
 
 test('same-purchase options explicitly promise less scrap without reduced buying',()=>{
   // Tight bounds retain the same stock count while a source-derived infill threshold reduces scrap.
-  const s=state(),r=suggestEfficientDimensions(s,catalog,rules,{maxDeltaIn:1,maxAreaChangePct:1,maxCandidates:3});checkResult(r,s,{maxDeltaIn:1,maxAreaChangePct:1,maxCandidates:3});
+  // Two inches of freedom: usable panel lengths keep Sterling's 1/4 in length tolerance in reserve.
+  const s=state(),r=suggestEfficientDimensions(s,catalog,rules,{maxDeltaIn:2,maxAreaChangePct:1,maxCandidates:3});checkResult(r,s,{maxDeltaIn:2,maxAreaChangePct:1,maxCandidates:3});
   assert.equal(r.status,'same_purchase_less_scrap');assert.ok(r.candidates.length);
   for(const c of r.candidates){assert.equal(c.improvementType,'same_purchase_less_scrap');near(c.purchasedCltVolumeIn3,r.baseline.purchasedCltVolumeIn3);assert.equal(c.stockCount,r.baseline.stockCount);assert.ok(c.wasteVolumeIn3<r.baseline.wasteVolumeIn3);assert.ok(c.improvementReasons.some(s=>s.includes('does not reduce buying')));}
   assert.ok(r.search.wasteDefinition.includes('potential reusable offcuts are separate'));

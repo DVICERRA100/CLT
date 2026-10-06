@@ -45,19 +45,23 @@ test('strict support root migrates only a missing legacy field and deeply clones
 test('empty support layout preserves V3 panel geometry, stock, joints and closed solids for every roof/joint',()=>{
   // Captured before support integration. The fingerprints cover the entire
   // panel/solid geometry and stock accounting, including source metadata.
+  // Re-captured 2026-10-04 when stock packing began keeping Sterling's 1/4 in panel
+  // length tolerance in reserve (model.mjs PANEL_LENGTH_TOLERANCE_IN): stock records changed.
+  // Re-captured 2026-10-05 for sloped roofs: every roof face now lays panels from the front (support-context.mjs),
+  // so both slopes keep their partial panel at the back. Stock counts and purchased area are unchanged.
   const snapshots={
-    'gable:butt':'9e1021c0e48d5cee2c01106909734fec8d92cb5b9a1e57fc7f767067879d1597',
-    'gable:half_lap':'6c3a732623c6ac866e50e9d84d46ec376c747b499d41e5ca6fb2a2c183f3cc08',
-    'gable:recessed_spline':'41c7de9e9ca7729678622ccd8613988b327b14dbbd96cbad54758d5fe2391fe3',
-    'shed:butt':'98c6a6fb1650a6f2203786921e4985c950efd622a90371094fd76287f03dce88',
-    'shed:half_lap':'9abda498a5cc9594b897dedf4875f5ef5a786d2ad4f69062487423e8379184c6',
-    'shed:recessed_spline':'8ff97bc5260d9c2d7e34b11574db068adc2d62b412d9c50f9866a00ca7444102',
-    'flat:butt':'9fdb75a3f1a227ff85e4772dc9001d55e0fd86de08dd8333cb1954fb467982d2',
-    'flat:half_lap':'99e5b314b4d731a3c684a7fb889b9f817dc666378eed26596defa996850a539e',
-    'flat:recessed_spline':'1a6ef8f1d4906ccd2e05930629c781b0fb608fb0ba1e7707c555191dd664cf37',
-    'hip:butt':'176c7b4674ac8496b3eafedcffa04f544c7343208db6fce2936cd5bf5a72e666',
-    'hip:half_lap':'7af07c39ccdf59ed3a0a6fee07b0bf506addd65919d7560249ebcd7ca7f4b5a2',
-    'hip:recessed_spline':'38eb59f28f310e676cf919339f29f687ded866180e111f6b5a79d800e4267f4b',
+    'gable:butt':'873d439193532c66bc468ea7d017d55387d167324cbeb4b252ebd7e924f427a8',
+    'gable:half_lap':'0ac8d4e294b19c5a17a2824d7dd23c531126a1c0251696bb93cacd84e45fb27a',
+    'gable:recessed_spline':'7dac81f037406d640654d9e17e77289af7836d2c8a24da2620c08fff101e00d6',
+    'shed:butt':'21c5f863788d0dee818c0a83dcfd5968b4b0a45b47d5680ccc9d9933aba0e0e0',
+    'shed:half_lap':'2b07aeadd4d4d566dd65af421f0b1b2b0c793b902b26654f1973bd6d7c3f1cf5',
+    'shed:recessed_spline':'6b827c9c66c01929eb536408f48019c8a1a4bdf3ca87718d5af9f08487247bda',
+    'flat:butt':'0dba48d56f6fa2a96e20c31bc93fc922b71fc07290da85f97ab301f2475decef',
+    'flat:half_lap':'b61909fb6be8366d25bdfae8c2db5ab5f5fb1dd09bd94ed9e2a6c370d5589061',
+    'flat:recessed_spline':'f2726de9232d55c44b81e98432651fa2ec5f3e2bc53fdae4032a38cc642db319',
+    'hip:butt':'87ad50dbaebbc2c53cecae5b12f5426300b054d66d6075e2f0ad1b977e3aa60d',
+    'hip:half_lap':'2768d6ec1283cba08edb56fc4544f93dcf3e2b93f3f2a0ecb1bbdfaa6e27bbf1',
+    'hip:recessed_spline':'1ebdce0eef65f2d28a92160ca7f1e3c302a1eb790bc35a3c360dbe3186de4500',
   };
   for(const roof of ['gable','shed','flat','hip'])for(const joint of ['butt','half_lap','recessed_spline']){
     const {model:m,solids:s}=complete(state({roof,joint,pitch:roof==='flat'?0:6,storyHeights:[96,108]}));

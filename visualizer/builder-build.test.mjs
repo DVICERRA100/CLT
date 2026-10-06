@@ -35,8 +35,8 @@ test('real construction switches keep identity and floor ownership while separat
 
 test('adjacent room boundary is purchased once and independent floors retain exact framing area',()=>{
   let p=createBuilderProject(state({storyHeights:[108,108]}));for(const [a,b] of [[[24,24],[120,120]],[[120,24],[216,120]]])p=command(p,{type:'addRoom',level:1,a,b,name:'Room'});
-  const b=run(p);near(b.quantities.framing.wallLengthFt,672/12);near(b.quantities.framing.partitionAreaFt2,504);assert.equal(getFloor(p,2).rooms.length,0);
-  const shared=getFloor(p,1).walls.filter(w=>w.roomIds.length===2);assert.equal(shared.length,1);assert.ok(b.solids.parts.some(part=>part.architecturalId===shared[0].id));
+  const b=run(p);near(b.quantities.framing.wallLengthFt,672/12);near(b.quantities.framing.partitionAreaFt2,504);assert.equal(getFloor(p,2).rooms.length,1,'an empty floor is one open space');
+  const drawn=getFloor(p,1).rooms.filter(r=>r.name==='Room').map(r=>r.id),shared=getFloor(p,1).walls.filter(w=>!w.open&&w.roomIds.length===2&&drawn.every(id=>w.roomIds.includes(id)));assert.equal(shared.length,1);assert.ok(b.solids.parts.some(part=>part.architecturalId===shared[0].id));
 });
 
 test('full transverse candidate wall drives real panel bays; type alone and partial walls never imply support',()=>{

@@ -1,12 +1,14 @@
 # Live desktop browser regression QA
 
-This is the current desktop journey runner for the live building pass. Historical audit/mobile probes remain under their original directories and are not run here.
-
-Run against the existing preview on port 4173 from the repository root:
+**Current runner (v3.2, homeowner interface): `homeowner-journeys.mjs`.** It follows the journeys in `UX-AUDIT-2026-10-03.md` §7 using only homeowner controls: every starter house; porches, outlines and resizes with rooms in place; every slider at both ends; every roof × porch × 1–4 floors; adding a room by type; text size and contrast; the design package; builder-view locks and Reset all; a held wall that names what holds it and releases it in one Undo step; receipts that say which rooms joined; tools from every step that never move the camera; right-click verbs. It also captures the six main screens of `DESIGN-RETHINK-2026-10-04.md` §3 (`journeys/state-1…6-*.png`) for visual review. Results and screenshots go to `journeys/`.
 
 ```sh
-node qa/live-desktop-regressions/browser-regressions.mjs
+node qa/live-desktop-regressions/homeowner-journeys.mjs
 ```
+
+`browser-regressions.mjs` below is the previous runner for the v3.1 three-panel interface. It drives controls that no longer exist (the right-hand build-status column, Construction details, the view cube) and is kept as history only.
+
+Run against the existing preview on port 4173 from the repository root.
 
 Or run `npm run test:browser` from `visualizer/`. Chrome needs the authorized sandbox escalation in this execution environment. The runner exits nonzero on failed assertions, uncaught JavaScript errors or recorded unhandled rejections. Output defaults to `final/`; use `STERLING_QA_OUTPUT='./calibration-name/'` to preserve a separate run. `STERLING_QA_ONLY` selects matching suite titles.
 
@@ -22,4 +24,4 @@ Desktop sizes are 1440×900, 1920×1080 and 1280×800. This pass contains no mob
 
 `fixtures/history/` preserves the initial exploratory artifact. Calibration directories preserve preliminary results. `frozen-first-conflict-location-mismatch/` retains the initial frozen attempt with the old conflict-message assertion; `frozen-preview-outage/` retains the interrupted preview-server run. They are not final acceptance evidence.
 
-**Final acceptance: 60/60 checks, zero uncaught JavaScript errors or unhandled rejections, 26 screenshots.** See [REPORT.md](REPORT.md) and [final/results.json](final/results.json). All 60 production/data/source-PDF hashes remained unchanged; all 16 directly served runtime assets matched. The immutable snapshot is [final/source-runtime-hashes.json](final/source-runtime-hashes.json). The runner exits nonzero if tracked production changes during verification. No mobile tests are included in this pass.
+**Final acceptance (customizer with automatic construction, 2026-10-03): 46/46 checks, zero uncaught JavaScript errors.** The journeys cover: first launch at three desktop sizes; rooms, open areas and porches following every resize with kept-size rooms holding; shapes, porches and floor removal that make room instead of blocking; the edit menu beside the clicked object; doors, double doors and windows; the camera bar; free resizing from 14′ to 50′ (typed, slider and outside-wall drag) never blocked by automatic supports; wide flat roofs with deep overhangs on one automatic beam; live slider preview and one-step Undo; overhang and roof controls; automatic supports with exact Undo, Redo and refresh; open areas kept clear of posts; room walls preferred over posts; impossible designs with working one-click fixes; automatic pitch repair with explanation; builder overrides; exact imports with "Let the app decide"; rapid edits; size ideas; porch, balcony and shapes; legacy supports. See [final/results.json](final/results.json) and [final/source-runtime-hashes.json](final/source-runtime-hashes.json). All 62 tracked production/data/source files stayed unchanged during the run. The earlier drawer-UI journeys are in git history.

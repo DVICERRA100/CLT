@@ -1,4 +1,4 @@
-import {build, validate, cloneState} from './model.mjs';
+import {build, validate, cloneState, PANEL_LENGTH_TOLERANCE_IN} from './model.mjs';
 import {buildSolids} from './solid.mjs';
 import {materialQuantities} from './materials.mjs';
 import {validateEfficiencyIntent,defaultEfficiencyIntent} from './efficiency-intent.mjs';
@@ -81,7 +81,8 @@ function candidateGeometry(state,baseline,catalog,rules,options){
   const ridgeAxis=state.ridge,acrossAxis=ridgeAxis==='length'?'width':'length';
   const t=baseline.t,rt=baseline.rt,k=state.pitch/12,cos=baseline.cos;
   const widths=layup=>[...new Set(catalog.filter(c=>c.layup===layup).map(c=>c.width_in))].sort((a,b)=>a-b);
-  const lengths=layup=>[...new Set(catalog.filter(c=>c.layup===layup).map(c=>c.length_in))].sort((a,b)=>a-b);
+  // Usable panel lengths keep Sterling's length tolerance in reserve, as stock packing does.
+  const lengths=layup=>[...new Set(catalog.filter(c=>c.layup===layup).map(c=>c.length_in-PANEL_LENGTH_TOLERANCE_IN))].sort((a,b)=>a-b);
   const descriptors=[{axis:ridgeAxis,offset:0,layup:state.wallPly,basis:'side-wall raw panel coverage'},
     {axis:acrossAxis,offset:-2*t,layup:state.wallPly,basis:'end-wall inset raw panel coverage'},
     {axis:ridgeAxis,offset:2*state.rakeOverhang,layup:state.roofPly,basis:'roof width including rake overhang'}];

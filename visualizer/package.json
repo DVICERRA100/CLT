@@ -7,7 +7,8 @@
     "test": "node --test *.test.mjs",
     "test:sections": "node viewer-section-check.mjs",
     "test:builder": "node --test builder-*.test.mjs",
-    "test:browser": "node ../qa/live-desktop-regressions/browser-regressions.mjs",
+    "test:browser": "node ../qa/live-desktop-regressions/homeowner-journeys.mjs",
+    "test:browser-v31": "node ../qa/live-desktop-regressions/browser-regressions.mjs",
     "test:canvas": "node --test builder-canvas.test.mjs"
   },
   "devDependencies": {
@@ -17,5 +18,5 @@
   "dependencies": {
     "three": "^0.186.1"
   },
-  "version": "3.1.0"
+  "version": "3.2.0"
 }

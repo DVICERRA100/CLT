@@ -125,7 +125,13 @@ test('roof walls and profiled beam/posts meet independent min-plane heights and 
   }
 });
 
-test('roof splits only covered width strips, keeps rakes continuous, and distinguishes known clear spans from unknown edges',()=>{
+test('a roof beam that stops short of the end walls keeps the rake strips continuous',()=>{
+  const state=fixture({storyHeights:[108]});
+  support(state,beam(state,{id:'short',supportedFloor:'roof',axis:'length',position:60,start:60,end:300,columns:[{id:'short-a',at:66,material:'glulam',width:6,depth:6},{id:'short-b',at:294,material:'glulam',width:6,depth:6}]}));
+  const low=createSupportGeometry(state).bays.filter(b=>b.faceId==='roof-low');
+  assert.equal(low.filter(b=>b.unsupportedStrip).length,2);
+});
+test('wall-to-wall roof beams also split the strips over the end walls and rakes; known clear spans are distinguished from unknown edges',()=>{
   const state=fixture({storyHeights:[108]}),make=(id,position)=>beam(state,{id,supportedFloor:'roof',axis:'length',position,
     columns:[{id:`${id}-a`,at:12,material:'glulam',width:6,depth:6},{id:`${id}-b`,at:348,material:'glulam',width:6,depth:6}]});
   support(state,make('line-a',60),make('line-b',84));const g=createSupportGeometry(state),low=g.bays.filter(b=>b.faceId==='roof-low');
@@ -134,11 +140,9 @@ test('roof splits only covered width strips, keeps rakes continuous, and disting
   for(const b of low.filter(b=>b.missingBearing)) {
     assert.equal(b.panelClearSpanIn,null);assert.equal(b.projectedClearSpanIn,null);assert.ok(b.panelSurfaceLengthIn>0);
   }
-  const untouched=low.filter(b=>b.unsupportedStrip);assert.equal(untouched.length,2);
-  for(const b of untouched)near(b.projectedIntervalIn,120);
-  assert.equal(g.endSeams.filter(s=>s.application==='roof').length,2);assert.ok(g.partitionConnections.length>=6);
+  assert.equal(low.filter(b=>b.unsupportedStrip).length,0,'no strip keeps its full eave-to-ridge length');
+  assert.equal(g.endSeams.filter(s=>s.application==='roof').length,2);assert.equal(g.partitionConnections.filter(c=>c.application==='roof').length,0,'no artificial lateral strip seams');
   for(const seam of g.endSeams.filter(s=>s.application==='roof'))for(const p of seam.bearingPoints)near(p[2],independentRoofHeight(state,p[0],p[1]));
-  assert.ok(g.review.some(s=>s.includes('no modeled machining/connection')));
   const base=createSupportContext(state),high=g.roofDomains.filter(d=>d.regionId==='roof-high');
   assert.deepEqual(high,[base.roofDomains.find(d=>d.regionId==='roof-high')]);
   for(const d of g.roofDomains)assert.deepEqual(d.lengthAxis,base.roofDomains.find(b=>b.regionId===(d.baseDomainId??d.regionId)).lengthAxis);

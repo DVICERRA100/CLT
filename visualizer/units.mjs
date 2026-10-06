@@ -90,6 +90,14 @@ export function formatArchitectural(inches,{signed=false,precision}={}){
   const part=components(inches,precision);return `${part.negative?'−':signed?'+':''}${part.feet}′ ${part.inches}″`;
 }
 
+// Feet and inches to the nearest eighth, with fraction glyphs: 10′ 10⅝″. For people, not for exact entry.
+const EIGHTHS=['','⅛','¼','⅜','½','⅝','¾','⅞'];
+export function formatFeetInches(inches){
+  if(!Number.isFinite(inches))return '—';
+  const e=Math.round(Math.abs(inches)*8),feet=Math.floor(e/96),rest=e-feet*96;
+  return `${inches<0&&e?'−':''}${feet}′ ${Math.floor(rest/8)}${EIGHTHS[rest%8]}″`;
+}
+
 export function parseInches(text){return parseArchitectural(text,{bareUnit:'inches'});}
 
 export function formatInches(inches,{signed=false,precision}={}){

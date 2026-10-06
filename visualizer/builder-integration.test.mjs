@@ -18,7 +18,7 @@ function carriage(){let p=createBuilderProject(shell());for(const c of [
  {type:'addRoom',level:2,a:[168,24],b:[288,108],name:'Bedroom'},
  ])p=applyBuilderCommand(p,c);return p;}
 test('carriage house integrates distinct floors, one shared wall and construction quantities',()=>{
- let p=carriage();const f=getFloor(p,2),shared=f.walls.filter(w=>w.roomIds.length===2);assert.equal(shared.length,1);
+ let p=carriage();const f=getFloor(p,2),ids=['Living','Bedroom'].map(n=>f.rooms.find(r=>r.name===n).id),shared=f.walls.filter(w=>!w.open&&ids.every(id=>w.roomIds.includes(id)));assert.equal(shared.length,1);
  const before=clone(shared[0]),lower=JSON.stringify(getFloor(p,1));const values=[];
  for(const construction of ['framed','clt','beam_posts','beam_clt','mixed']){
   const patch={construction};if(construction==='mixed')patch.segments=[{t0:0,t1:.4,construction:'clt'},{t0:.4,t1:1,construction:'beam_posts'}];
