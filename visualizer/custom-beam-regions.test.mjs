@@ -39,8 +39,10 @@ test('custom roof cells generate distinct closed beam segments with logical face
       assert.equal(picked.id,member.id);assert.equal(picked.kind,'support_part');assert.equal(picked.assemblyId,'roof-beam');
       assert.equal(picked.segmentId,member.segmentId);assert.equal(picked.faceId,member.faceId);assert.equal(picked.surfaceId,member.surfaceId);
     }
-    if(roof==='hip'&&axis==='width') {
-      const sameFace=beams.filter(member=>member.faceId==='hip-u-low');assert.ok(sameFace.length>1);
+    // A compound roof (roof-wings.mjs) gives the beam one segment per wing face it crosses, each with its own id.
+    if(roof==='hip'&&axis==='width'&&model.roofWings){assert.ok(beams.length>1);assert.equal(new Set(beams.map(member=>member.id)).size,beams.length);sharedHipFaces++;}
+    else if(roof==='hip'&&axis==='width') {
+      const sameFace=beams.filter(member=>member.faceId.endsWith('hip-u-low'));assert.ok(sameFace.length>1);
       assert.equal(new Set(sameFace.map(member=>member.id)).size,sameFace.length);sharedHipFaces++;
     }
     near(q.glulamVolumeIn3,solids.parts.filter(part=>part.material==='glulam').reduce((sum,part)=>sum+part.volumeIn3,0));

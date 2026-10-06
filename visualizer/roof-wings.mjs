@@ -6,7 +6,7 @@
 // the roof at every point is the highest wing roof there. Inches, world x/y. Geometry only: valleys, hips, every
 // junction and the framing under them stay conceptual and need engineering (structuralApproval:false).
 import {effectiveFootprint,isCustomFootprint,footprintEdges} from './footprint.mjs';
-const EPS=1e-7,TIE=1e-7,AREA=1e-4;
+const EPS=1e-7,TIE=1e-10,AREA=1e-4;
 export const ROOF_STYLES=['gable','hip','shed','flat'];
 export const MAIN_ROOF_ID='main';
 const STYLE_KEYS=['roof','pitch','eaveOverhang','rakeOverhang'];
@@ -144,7 +144,7 @@ export function validateRoofWings(state,eaveZ){
   if(eaveZ-roofWingDrop(st)<=1e-8)throw Error('Roof underside at an overhang must stay above the base datum; increase clear heights or reduce pitch/overhang');}
 }
 /** How far a wing's eave drops below the eave line at the edge of its overhang. */
-export const roofWingDrop=st=>st.roof==='flat'?0:st.eaveOverhang*st.pitch/12;
+export const roofWingDrop=st=>st.roof==='flat'?0:(st.roof==='hip'?Math.max(st.eaveOverhang,st.rakeOverhang):st.eaveOverhang)*st.pitch/12;
 /** Override entries without the wings the outline no longer has removed; null when nothing is left. */
 export function liveRoofWings(state){
  const w=state.roofWings;if(!w)return null;const ids=new Set((roofWingLayout(state)?.segments??[]).map(s=>s.id)),out={};
@@ -189,7 +189,7 @@ function burialDepth(seg,st,wingPlanes,parent,E){
  const step=Math.max(.5,avail/256);let lo=0,hi=null;
  for(let d=step;d<avail+step;d+=step){const x=Math.min(d,avail);if(gap(x)<=1e-6){hi=x;break;}lo=x;if(x>=avail)break;}
  if(hi===null)return {depth:null,avail};
- for(let n=0;n<40&&hi-lo>1e-5;n++){const m=(lo+hi)/2;if(gap(m)<=1e-6)hi=m;else lo=m;}
+ for(let n=0;n<80&&hi-lo>1e-10;n++){const m=(lo+hi)/2;if(gap(m)<=1e-9)hi=m;else lo=m;}
  return {depth:hi,avail};
 }
 // Strips of one roof plane, cut only along its slope so every panel runs the full way from ridge to eave or valley.
@@ -214,7 +214,7 @@ function slabMerge(pieces,widthX){
   for(const o of open)out.push(o);open.length=0;open.push(...next);}
  out.push(...open);
  return out.map(t=>{const pt=(w,l)=>widthX?[w,l]:[l,w],poly=[pt(t.wa,t.loA),pt(t.wb,t.loB),pt(t.wb,t.hiB),pt(t.wa,t.hiA)];
-  return poly.filter((p,i)=>{const q=poly[(i+1)%poly.length];return Math.hypot(p[0]-q[0],p[1]-q[1])>1e-9;});}).filter(p=>p.length>=3&&area2(p)>AREA);
+  return poly.filter((p,i)=>{const q=poly[(i+1)%poly.length];return Math.hypot(p[0]-q[0],p[1]-q[1])>1e-9;});}).filter(p=>p.length>=3&&area2(p)>AREA&&area2(p)>1e-3*Math.max(...p.map((v,i)=>Math.hypot(v[0]-p[(i+1)%p.length][0],v[1]-p[(i+1)%p.length][1]))));
 }
 function subtract(pieces,halfPlanes){
  const out=[];
@@ -269,8 +269,8 @@ function buildCompound(state,layout,E){
    seg.ext={side:seg.side,line,depth:ext,through,buried:b.depth,junction};
   }
   seg.planes=planesFor(seg,st,E,ends);seg.ends=ends;
-  const q={...r},grow=side=>{const parallel=side[0]!==(alongX?'x':'y'),o=st.roof==='hip'||parallel?st.eaveOverhang:st.rakeOverhang;q[side]+=side.endsWith('1')?o:-o;};
-  for(const side of ['x0','x1','y0','y1']){if(parent&&side===seg.side){const sign=side.endsWith('1')?1:-1;q[side]=r[side]+sign*ext;if(through)q[side]+=sign*(st.roof==='hip'||side[0]!==(alongX?'x':'y')?st.eaveOverhang:st.rakeOverhang);}else grow(side);}
+  const q={...r},grow=side=>{const parallel=side[0]!==(alongX?'x':'y'),o=parallel?st.eaveOverhang:st.rakeOverhang;q[side]+=side.endsWith('1')?o:-o;};
+  for(const side of ['x0','x1','y0','y1']){if(parent&&side===seg.side){const sign=side.endsWith('1')?1:-1;q[side]=r[side]+sign*ext;if(through)q[side]+=sign*(side[0]!==(alongX?'x':'y')?st.eaveOverhang:st.rakeOverhang);}else grow(side);}
   seg.q=q;
  }
  // Visible parts of every plane: inside its own wing, where it is that wing's roof, and not under another wing's.
