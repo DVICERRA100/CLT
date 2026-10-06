@@ -452,6 +452,8 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
         // The preview reads as a preview: translucent, and red where it does not fit.
         if(o.ghost){if(z1>z0)items.push({...(along===0?box(lo,hi,a0-.8,a1+.8,z0,z1):box(a0-.8,a1+.8,lo,hi,z0,z1)),color:o.ghost==='ok'?0x3d8b9d:0xc0563f,opacity:.35,edgeColor:o.ghost==='ok'?0x2c6f7e:0xa13d2a,edgeOpacity:1});if(inspection!=='floor'||o.ghost!=='ok')continue;}
         const rect=(l,h)=>{const r=along===0?box(l,h,a0-.6,a1+.6,z0,z1):box(a0-.6,a1+.6,l,h,z0,z1);return r;};
+        // On the plan the wall is open where the opening is: a gap in the wall, with the symbol drawn over it.
+        if(inspection==='floor'&&!o.ghost){const g0=base+.8,pts=along===0?[[lo,a0-.4],[hi,a0-.4],[hi,a1+.4],[lo,a1+.4]]:[[a0-.4,lo],[a1+.4,lo],[a1+.4,hi],[a0-.4,hi]];items.push({vertices:pts.map(([x,y])=>[x,y,g0]),triangles:[[0,1,2],[0,2,3]],color:0xecebe3,opacity:1,depthTest:false});}
         // A style other than the app's original look (single, double, fixed, sectional) is drawn by builder-opening-draw.mjs.
         const style=openingStyle(o),styled=!['single','double','fixed','sectional'].includes(style);
         if(z1>z0){
