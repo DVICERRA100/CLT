@@ -573,6 +573,8 @@ button.offer:hover{background:var(--green-soft)}
 /* Estimate by part (builder-pricing-ui.mjs): always under the summary card's price line. */
 .summary-card:has(.price-breakdown){width:292px}
 .summary-card:has(.price-breakdown):has(.price-note[open]){width:320px}
+.summary-compact .summary-price{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.summary-compact .stat-delta{margin-left:6px}
 .price-breakdown{list-style:none;margin:7px 0 2px;padding:0;font-size:var(--t-body)}
 .price-breakdown .pb-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:0 10px;padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .price-breakdown .pb-row:first-child{border-top:0}
@@ -580,9 +582,9 @@ button.offer:hover{background:var(--green-soft)}
 .price-breakdown .pb-amount{text-align:right;font-weight:600;white-space:nowrap;color:var(--ink)}
 .price-breakdown .pb-unpriced{font-weight:500;font-style:italic;color:var(--muted)}
 .price-breakdown .pb-sub{grid-column:1/-1;color:var(--muted);font-size:var(--t-small);line-height:1.35}
-.price-breakdown .stat-delta{margin-left:6px}
+.price-breakdown .stat-delta{grid-column:2;justify-self:end;margin:1px 0 0}
 .price-cat .price-sub{padding-left:10px;border-left:2px solid var(--line)}
-.package .price-by-part .cat-sub td{color:var(--muted);font-size:var(--t-small);padding-left:18px}
-.package .price-by-part .cat-sub td.num{padding-left:0}
+.package .price-by-part .cat-sub td{color:var(--muted);font-size:var(--t-small)}
+.package .price-by-part .cat-sub td:first-child{padding-left:18px}
 .package .price-by-part tfoot td{font-weight:650;border-top:2px solid var(--ink);border-bottom:0}
 .package .price-by-part td.refs{color:var(--muted);font-size:var(--t-small)}

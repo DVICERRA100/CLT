@@ -26,7 +26,7 @@ import {roofWingLayout} from './roof-wings.mjs';
 import {roofWingsHTML,roofWingWords,roofWingNote} from './builder-roof-wings-ui.mjs';
 import {sliderGuidance} from './builder-guidance.mjs';
 import {priceTable,estimateBuilt} from './builder-pricing.mjs';
-import {priceLineHTML,priceNoteHTML,priceSectionHTML,priceBreakdownHTML} from './builder-pricing-ui.mjs';
+import {priceLineHTML,priceNoteHTML,priceSectionHTML,priceBreakdownHTML,priceCompactHTML} from './builder-pricing-ui.mjs';
 import {lookOf,lookWith,describeLook} from './builder-look.mjs';
 import {lookFeatures,finishQuantities} from './builder-look-parts.mjs';
 import {lookStepHTML,finishesHTML} from './builder-look-ui.mjs';
@@ -997,7 +997,7 @@ function renderSummary(){
  el.classList.toggle('compact',false);
  if(asking){patchHTML(el,questionHTML(r));return;}
  // In the plan the summary shrinks to one line so the floor gets the room; it opens on click.
- if(inspection==='floor'&&!summaryOpen){el.classList.add('compact');patchHTML(el,'<button type="button" class="summary-compact" data-action="summary-toggle" title="Show the house summary"><strong>'+num(f.total,0)+'</strong> ft²'+(f.bedrooms?' · '+f.bedrooms+' bd':'')+(f.baths?' · '+f.baths+' ba':'')+'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>');scheduleViewport();return;}
+ if(inspection==='floor'&&!summaryOpen){el.classList.add('compact');patchHTML(el,'<button type="button" class="summary-compact" data-action="summary-toggle" title="Show the house summary"><strong>'+num(f.total,0)+'</strong> ft²'+(f.bedrooms?' · '+f.bedrooms+' bd':'')+(f.baths?' · '+f.baths+' ba':'')+priceCompact()+'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>');scheduleViewport();return;}
  patchHTML(el,'<div class="area"><strong>'+num(f.total,0)+'</strong><span>ft²'+(f.floors>1?' on '+f.floors+' floors':'')+'</span></div><dl>'+
   (f.bedrooms?'<dt>Bedrooms</dt><dd>'+f.bedrooms+'</dd>':'')+(f.baths?'<dt>Bathrooms</dt><dd>'+f.baths+'</dd>':'')+
   '<dt>Rooms</dt><dd>'+f.rooms+'</dd><dt>Doors · windows</dt><dd>'+f.doors+' · '+f.windows+'</dd>'+panelsStat()+'</dl><p class="footprint">'+dim(p.shell.length)+' × '+dim(p.shell.width)+(f.floors>1?' · '+num(f.perFloor,0)+' ft² a floor':'')+'</p>'+priceStat()+(inspection==='floor'?'<button type="button" class="text-button summary-less" data-action="summary-toggle">Show less</button>':''));
@@ -1016,6 +1016,12 @@ function priceStat(){
  const now=estimateBuilt(project(),current().built,priceData);if(!now)return '';
  const shown=preview?.built&&preview.project?estimateBuilt(preview.project,preview.built,priceData)??now:now;
  return priceLineHTML(shown,now)+priceBreakdownHTML(shown,now)+priceNoteHTML(shown,priceData);
+}
+// In the plan the card is one line; the estimate stays on it, and the breakdown opens with the card.
+function priceCompact(){
+ if(!priceData)return '';
+ const now=estimateBuilt(project(),current().built,priceData);if(!now)return '';
+ return priceCompactHTML(preview?.built&&preview.project?estimateBuilt(preview.project,preview.built,priceData)??now:now,now);
 }
 // The only construction message a homeowner ever sees: one question, in house terms, with picture choices.
 function questionHTML(r){

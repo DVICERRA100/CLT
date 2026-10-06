@@ -50,7 +50,7 @@ test('cutouts: the real quantity is shown, and with no public price they are lis
   const openings=new Set(b.model.cutouts.filter(x=>x.role==='opening').map(x=>x.openingId));
   assert.equal(c.unpriced[0].detail,openings.size+' cutouts','headers are part of their opening, not extra cutouts');
   assert.ok(openings.size>=10);assert.equal(c.unpriced[1].detail,'1 stairwell');assert.ok(Math.abs(c.unpriced[1].qty-b.quantities.stairs[0].openingAreaFt2)<1e-9);
-  assert.match(categoryQuantityText(c),/^10 cutouts, \d+ ft² removed; 1 stairwell, \d+ ft²$/);
+  assert.match(categoryQuantityText(c),/^10 cutouts, \d+ ft² removed and 1 stairwell$/);
   assert.ok(e.notIncluded.some(n=>n.id==='cutout_wall')&&e.notIncluded.some(n=>n.id==='cutout_stairwell'));
   const without=estimateCost({...takeoffFromBuilt(p,b),lines:takeoffFromBuilt(p,b).lines.filter(l=>!l.item.startsWith('cutout_'))},table);
   assert.equal(e.typical,without.typical,'excluded from the total');
@@ -85,7 +85,7 @@ test('the card breakdown: at most six rows, "label  $low to $high", unpriced sho
   const p=start('family'),e=estimateBuilt(p,build(p),table),html=priceBreakdownHTML(e);
   const rows=html.match(/<li /g);assert.ok(rows.length<=6&&rows.length>=4);assert.equal(shownCategories(e).length,rows.length);
   assert.match(text(html),/CLT panels \$[\d,]+ to \$[\d,]+/);assert.match(text(html),/Framed walls \$[\d,]+ to \$[\d,]+/);
-  assert.match(text(html),/Cutouts not priced \d+ cutouts, \d+ ft² removed; 1 stairwell, \d+ ft² · ask Sterling/);
+  assert.match(text(html),/Cutouts not priced \d+ cutouts, \d+ ft² removed and 1 stairwell · ask Sterling/);
   assert.ok(!/\b(ply|sku|layup|span|psf|null|undefined|NaN)\b|cutout_|clt_panel/i.test(text(html)));
   const small=priceTable({currency:'USD',retrieved:'2026-10-06',sources:[{id:'s',publisher:'P',title:'T',url:'https://example.com',source_type:'listing',retrieved:'2026-10-06'}],records:[{id:'glulam_beam',label:'B',unit:'bf',low:2,typical:3,high:4,confidence:'low',source_ids:['s']}]});
   const one=estimateCost({lines:[{item:'glulam_beam',label:'Glulam beams',qty:100,unit:'bf'}]},small);
@@ -96,8 +96,8 @@ test('the card breakdown: at most six rows, "label  $low to $high", unpriced sho
 test('while a slider previews, each row shows its own change; rows without one stay quiet',()=>{
   const p=start('cabin'),now=estimateBuilt(p,build(p),table),p2=applyBuilderCommand(p,{type:'addOpening',level:1,kind:'window',point:[200,192]}),next=estimateBuilt(p2,build(p2),table);
   const html=priceBreakdownHTML(next,now);
-  assert.match(html,/data-category="openings"><span class="pb-label">Doors and windows<span class="stat-delta more">\+\$\d+<\/span>/);
-  assert.ok(!/data-category="beams"[^>]*><span class="pb-label">Beams<span class="stat-delta/.test(html));
+  assert.match(html,/data-category="openings"><span class="pb-label">Doors and windows<\/span><span class="pb-amount">[^<]*<\/span><span class="stat-delta more">\+\$\d+<\/span>/);
+  assert.ok(!/data-category="beams"[^>]*><span class="pb-label">Beams<\/span><span class="pb-amount">[^<]*<\/span><span class="stat-delta/.test(html));
   assert.ok(!/stat-delta/.test(priceBreakdownHTML(now,now)),'no change shown at rest');
   assert.equal(categoryDelta({typical:1000},{typical:1004}),null);assert.equal(categoryDelta({typical:1000},{typical:1014}).text,'+$10');
   assert.equal(categoryDelta({typical:40000},{typical:41234}).text,'+$1,200');assert.equal(categoryDelta({typical:500},{typical:380}).text,'−$120');

@@ -44,8 +44,8 @@ export function priceBreakdownHTML(est,now=est){
   return '<ul class="price-breakdown" aria-label="Estimate by part">'+shownCategories(est).map(c=>{
     const r=categoryRange(c),d=est===now?null:categoryDelta(before.get(c.id),c);
     const delta=d?'<span class="stat-delta '+(d.amount>0?'more':'less')+'">'+esc(d.text)+'</span>':'';
-    return '<li class="pb-row" data-category="'+esc(c.id)+'"><span class="pb-label">'+esc(c.label)+delta+'</span>'+
-     (r?'<span class="pb-amount">'+esc(r.text)+'</span>':'<span class="pb-amount pb-unpriced">not priced</span>')+
+    return '<li class="pb-row" data-category="'+esc(c.id)+'"><span class="pb-label">'+esc(c.label)+'</span>'+
+     (r?'<span class="pb-amount">'+esc(r.text)+'</span>':'<span class="pb-amount pb-unpriced">not priced</span>')+delta+
      (!r?'<small class="pb-sub">'+esc(categoryQuantityText(c))+' · ask Sterling</small>':c.status==='partial'?'<small class="pb-sub">'+esc(c.unpriced.map(u=>lower(u.label)).join(', '))+' not priced</small>':'')+'</li>';
   }).join('')+'</ul>';
 }
@@ -55,6 +55,12 @@ export function priceLineHTML(est,now=est){
   if(!est?.complete||!est.lines.length)return '';
   const r=priceRange(est),d=est===now?null:priceDelta(now,est);
   return '<p class="price-line"><span class="price-about">about</span> <strong>'+esc(r.text)+'</strong>'+(d?'<span class="stat-delta '+(d.amount>0?'more':'less')+'">'+esc(d.text)+'</span>':'')+' <span class="price-tag">approximate, materials only</span></p>';
+}
+/** The estimate on the summary card's one-line (plan) form: "about $X to $Y", with the change while a slider or tile previews. */
+export function priceCompactHTML(est,now=est){
+  if(!est?.complete||!est.lines.length)return '';
+  const d=est===now?null:priceDelta(now,est);
+  return ' · <span class="summary-price">about '+esc(priceRange(est).text)+(d?'<span class="stat-delta '+(d.amount>0?'more':'less')+'">'+esc(d.text)+'</span>':'')+'</span>';
 }
 /** The note under it: what is counted and not, the date, and the sources. */
 export function priceNoteHTML(est,table){

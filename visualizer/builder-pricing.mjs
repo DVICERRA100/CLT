@@ -118,9 +118,10 @@ export function takeoffFromBuilt(project,built){
   const cuts=(built.model?.cutouts??[]).filter(c=>c.role==='opening'),cutCount=new Set(cuts.map(c=>c.openingId)).size,cutFt2=sum(cuts,c=>c.areaIn2)/144,wells=q.stairs??[],wellFt2=sum(wells,s=>s.openingAreaFt2??0);
   add('cutout_wall','Door and window cutouts',cutFt2,'ft2',plural(cutCount,'cutout'));
   add('cutout_stairwell','Stairwell cutouts',wellFt2,'ft2',plural(wells.length,'stairwell'));
-  const facts={};
+  const facts={},panelFt3=sum(stocks,x=>x.width*x.length*x.thickness)/1728,splineFt2=q.totals?.splineAreaFt2??0;
+  if(panelFt3>EPS)facts.panels={qty:panelFt3,unit:'ft3',text:plural(stocks.length,'panel')+', '+Math.round(panelFt3).toLocaleString('en-US')+' ft³'+(splineFt2>EPS?', plus '+Math.round(splineFt2)+' ft² of joint plywood':'')};
   if(q.framing.partitionAreaFt2>EPS)facts.framed={qty:q.framing.partitionAreaFt2,unit:'ft2',text:Math.round(q.framing.partitionAreaFt2).toLocaleString('en-US')+' ft² of wall'};
-  if(cutFt2>EPS||wellFt2>EPS)facts.cutouts={qty:cutFt2+wellFt2,unit:'ft2',text:[cutFt2>EPS&&plural(cutCount,'cutout')+', '+Math.round(cutFt2)+' ft² removed',wellFt2>EPS&&plural(wells.length,'stairwell')+', '+Math.round(wellFt2)+' ft²'].filter(Boolean).join('; ')};
+  if(cutFt2>EPS||wellFt2>EPS)facts.cutouts={qty:cutFt2+wellFt2,unit:'ft2',text:[cutFt2>EPS&&plural(cutCount,'cutout')+', '+Math.round(cutFt2)+' ft² removed',wellFt2>EPS&&plural(wells.length,'stairwell')].filter(Boolean).join(' and ')};
   return {facts,complete,incompleteReason:complete?'':'Some pieces do not fit the available panel sizes yet, so the panel cost is not complete.',lines};
 }
 
