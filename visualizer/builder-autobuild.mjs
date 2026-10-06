@@ -482,6 +482,8 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
    const ridges=!g.at(-1).roof?[]:ctx.compoundRoof?ctx.compoundRoof.summary.wings.filter(w=>w.roof==='gable'&&w.ridgeLine&&(w.ridgeLine.axis==='width')===(c===0)).map(w=>w.ridgeLine.position):s.roof==='gable'?[(c===0?s.length:s.width)/2]:[];
    for(const d of ctx.occupiedDomains.filter(d=>d.storyIndex===g[0].level-1)){
     const u0=q===0?d.x0:d.y0,u1=q===0?d.x1:d.y1,v0=(c===0?d.x0:d.y0)-t/2,v1=(c===0?d.x1:d.y1)+t/2,full=r=>r.lo<=u0+1e-6&&r.hi>=u1-1e-6;
+    // Under a compound roof a slope can run out over an open porch to the porch beam at its edge, so its bays start there.
+    const reach=[v0,v1];if(ctx.compoundRoof&&g.at(-1).roof)for(const r of recessCutRectangles(s).filter(r=>!r.spec.balconyFloor&&(q===0?r.x1>u0&&r.x0<u1:r.y1>u0&&r.y0<u1))){const [a,b]=c===0?[r.x0,r.x1]:[r.y0,r.y1];if(Math.abs(b+t/2-v0)<1)reach[0]=a+3;if(Math.abs(a-t/2-v1)<1)reach[1]=b-3;}
     const cost=(v,k)=>{const L=info[k];
      if(L.stairs.some(r=>v>(c===0?r.x0:r.y0)+1e-6&&v<(c===0?r.x1:r.y1)-1e-6&&(q===0?r.x1:r.y1)>u0&&(q===0?r.x0:r.y0)<u1))return Infinity;
      if(k===g.length-1&&ridges.some(r=>Math.abs(v-r)<MIN_GAP_IN))return Infinity;
@@ -494,7 +496,7 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
     for(let v=Math.ceil((v0+POST)/grid)*grid;v<v1-POST;v+=grid)positions.add(v);
     for(const L of info)for(const r of L.runs)if(r.at>v0+POST&&r.at<v1-POST)positions.add(r.at);
     for(const r of ridges)positions.add(r);
-    const picked=jointLines(v0,v1,max,[...positions].sort((a,b)=>a-b),cost,v=>ridges.some(r=>Math.abs(v-r)<1e-6));if(!picked){failed=true;break;}
+    const picked=jointLines(reach[0],reach[1],max,[...positions].sort((a,b)=>a-b),cost,v=>ridges.some(r=>Math.abs(v-r)<1e-6));if(!picked){failed=true;break;}
     for(const {at,m} of picked)g.forEach((L,k)=>{if(m>>k&1&&!(k===g.length-1&&ridges.some(r=>Math.abs(at-r)<1e-6))){if(!lines.has(L.level))lines.set(L.level,[]);lines.get(L.level).push({...L,v:at,domain:d,q,c});}});
    }
    if(failed)break;

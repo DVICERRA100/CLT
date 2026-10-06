@@ -29,9 +29,9 @@ test('every gable wing gets a ridge beam under its ridge; a wing ridge rests on 
  assert.ok(r.built.solids.parts.every(p=>validateSolid(p).valid));
 });
 
-test('a wide stepped house gets roof lines around its main ridge, and each wing ridge rests on the nearest one',async()=>{
+test('a wide stepped house, with or without a porch under its eaves, gets roof lines around its main ridge, and each wing ridge rests on the nearest one',async()=>{
  const {fitShape}=await import('./builder-resize.mjs'),stepped=fitShape(ranch,'stepped').project;
- for(const storyHeights of [[108],[108,99]]){const r=solve(refitForShell(stepped,{...structuredClone(stepped.shell),storyHeights})),list=r.project.shell.supportLayout.assemblies;
+ for(const storyHeights of [[108],[108,99]])for(const recess of [stepped.shell.recess,{front:{depth:72,segment:null,balconyFloor:null,accessRequired:true},back:null}]){const r=solve(refitForShell(stepped,{...structuredClone(stepped.shell),storyHeights,recess})),list=r.project.shell.supportLayout.assemblies;
   assert.equal(r.buildable,true,String(storyHeights.length));
   const lines=list.filter(a=>a.id.startsWith('auto-line-roof-')),wings=list.filter(a=>/^auto-ridge-wing-/.test(a.id));
   assert.ok(lines.length>=2&&lines.every(a=>a.axis==='width'));assert.equal(wings.length,2);
