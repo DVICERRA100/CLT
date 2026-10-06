@@ -22,6 +22,7 @@ def infer(values,key=''):
  return schema
 (R/'schemas').mkdir(exist_ok=True)
 for p in (R/'data').glob('*.json'):
+ if p.name=='pricing-approx.json':continue # its schema is written by hand
  s=infer([json.loads(p.read_text())]); s.update({'$schema':'https://json-schema.org/draft/2020-12/schema','$id':'urn:sterling-clt:'+p.stem+':1.0.0','title':p.stem})
  (R/'schemas'/p.name).write_text(json.dumps(s,indent=2)+'\n')
 print('Opening modifiers and schemas written')
