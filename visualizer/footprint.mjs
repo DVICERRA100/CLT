@@ -59,6 +59,26 @@ export function enclosureEdges(state){
 }
 // Corner cells have one owner. This partitions the exact wall ring rather than
 // extruding every edge through another wall at convex or reentrant corners.
+/**
+ * Walls along the outline where it runs past a porch. A rectangular plan keeps its side walls full length, so a porch
+ * at either end has a wall on each side; a drawn outline (L, stepped, a moved wall) gets the same walls here. One strip
+ * per stretch of outline edge that bounds a porch from the side, one wall thickness into the porch. A part-width porch's
+ * inner side is already an enclosure wall (a return) and is not repeated.
+ */
+export function porchSideStrips(state,{wallInsetIn}={}){
+  finite(wallInsetIn,'Wall thickness');if(wallInsetIn<=0)throw Error('Wall thickness must be positive');
+  const cuts=recessCutRectangles(state);if(!cuts.length)return [];
+  const lateral=state.ridge==='width'?'width':'length',q=lateral==='length'?0:1,out=[];
+  for(const r of cuts){const [lo,hi]=q===0?[r.x0,r.x1]:[r.y0,r.y1];
+    for(const e of footprintEdges(state).filter(e=>e.axis===lateral)){
+      const side=q===0?[r.y0,r.y1]:[r.x0,r.x1];if(!side.some(v=>near(v,e.position)))continue;
+      const a=Math.max(lo,Math.min(e.start[q],e.end[q])),b=Math.min(hi,Math.max(e.start[q],e.end[q]));if(b-a<=EPS)continue;
+      const n=e.inwardNormal[1-q],c0=Math.min(e.position,e.position+n*wallInsetIn),c1=Math.max(e.position,e.position+n*wallInsetIn);
+      const rect=q===0?{x0:a,x1:b,y0:c0,y1:c1}:{x0:c0,x1:c1,y0:a,y1:b};
+      out.push({...rect,polygon:rectangle(rect),edge:{...e,editableFootprintWallId:e.id,sourceWallId:e.id,recessEnd:r.end,recessPart:'porch_side',source:{kind:'footprint_wall',wallId:e.id}},segmentId:e.id,stripId:`${e.id}-porch-${r.end}-${out.length+1}`});}
+  }
+  return out;
+}
 export function footprintWallStrips(state,{wallInsetIn}={}){
   finite(wallInsetIn,'Wall thickness');if(wallInsetIn<=0)throw Error('Wall thickness must be positive');
   const outer=effectiveEnclosure(state),inner=offsetInward(outer,wallInsetIn),edges=enclosureEdges(state);

@@ -450,7 +450,10 @@ export function reshapeBuilderProject(project,shell,{mapPoint=p=>p}={}){
   // person's rooms (by their stable ids) that are gone count as removed, however it happened.
   for(const f of project.architecture.floors){const g=out.architecture.floors.find(x=>x.level===f.level);if(!g)continue;
     for(const r of f.rooms)if((r.use||!/^Room \d+$/.test(r.name))&&!g.rooms.some(x=>x.id===r.id)&&!removed.includes(r.name))removed.push(r.name);}
-  return {project:out,trimmed:trimmed.filter(n=>!removed.includes(n)),removed};
+  // Doors and windows on a wall the new outline took away have nowhere to go; they are counted so the change can say so.
+  const lostOpenings={door:0,window:0,garage_door:0};
+  for(const f of project.architecture.floors){const g=out.architecture.floors.find(x=>x.level===f.level);for(const o of f.openings??[])if(!g||!(g.openings??[]).some(x=>x.id===o.id)){const k=o.kind==='window'?'window':o.kind==='garage_door'?'garage_door':'door';lostOpenings[k]++;}}
+  return {project:out,trimmed:trimmed.filter(n=>!removed.includes(n)),removed,lostOpenings};
 }
 
 /**

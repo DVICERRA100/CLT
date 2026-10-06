@@ -748,13 +748,16 @@ function tilePatch(spec){
 // Size changes resize the whole house: rooms, open areas and columns follow the envelope.
 // Size, porch and roof changes reshape the whole house: rooms, open areas and doors follow, and
 // anything that no longer fits is trimmed to the new outline rather than blocking the change.
-let lastReshape={trimmed:[],removed:[]};
+let lastReshape={trimmed:[],removed:[],lostOpenings:null};
 function sizedProject(patch,base=project()){
- const r=applySliderPatch(base,patch);lastReshape={trimmed:r.trimmed,removed:r.removed};return r.project;
+ const r=applySliderPatch(base,patch);lastReshape={trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};return r.project;
 }
-function reshapeNote(){const {trimmed,removed}=lastReshape;const parts=[];if(trimmed.length)parts.push(trimmed.join(', ')+(trimmed.length===1?' got':' got')+' smaller to fit');if(removed.length)parts.push(removed.join(', ')+' no longer fit'+(removed.length===1?'s':'')+' and '+(removed.length===1?'was':'were')+' removed');return parts.join('; ');}
+// "2 windows and a door", for openings that were on a wall the change took away.
+function openingsWords(lost){if(!lost)return '';const n=(k,one,many)=>lost[k]?(lost[k]===1?'a '+one:lost[k]+' '+many):'';const list=[n('window','window','windows'),n('door','door','doors'),n('garage_door','garage door','garage doors')].filter(Boolean);return list.length>1?list.slice(0,-1).join(', ')+' and '+list.at(-1):list[0]??'';}
+function reshapeNote(){const {trimmed,removed,lostOpenings}=lastReshape;const parts=[];if(trimmed.length)parts.push(trimmed.join(', ')+(trimmed.length===1?' got':' got')+' smaller to fit');if(removed.length)parts.push(removed.join(', ')+' no longer fit'+(removed.length===1?'s':'')+' and '+(removed.length===1?'was':'were')+' removed');
+ const lost=openingsWords(lostOpenings),count=lostOpenings?Object.values(lostOpenings).reduce((a,b)=>a+b,0):0;if(lost)parts.push(lost.replace(/^a /,'A ').replace(/^./,c=>c.toUpperCase())+' on a wall that was taken away '+(count===1?'was':'were')+' removed');return parts.join('; ');}
 function applyShape(kind){
- const r=fitShape(project(),kind);lastReshape={trimmed:r.trimmed,removed:r.removed};
+ const r=fitShape(project(),kind);lastReshape={trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};
  changedKeys=['shape'];edited(()=>session.replace(r.project,{allowAutomatic:true}),{auto:true,label:'Outline → '+({rectangle:'Box',l:'L-shape',stepped:'Stepped'}[kind])});maybeFit();
  const note=reshapeNote();if(note)toast(({rectangle:'Box',l:'L-shape',stepped:'Stepped'}[kind])+' outline · '+note);
 }

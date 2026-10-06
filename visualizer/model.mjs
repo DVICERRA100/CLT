@@ -3,7 +3,7 @@ import {emptyRecess,cloneRecess,validateRecess} from './recess.mjs';
 import {emptySupportLayout,cloneSupportLayout,validateSupportLayout,createSupportGeometry} from './support-geometry.mjs';
 import {createSupportContext} from './support-context.mjs';
 import {validateProjectMetadata} from './project-state.mjs';
-import {cloneFootprint,validateFootprint,isCustomFootprint,footprintWallStrips,enclosureEdges,occupiedRectangles,resizeFootprint,rectangleDifference} from './footprint.mjs';
+import {cloneFootprint,validateFootprint,isCustomFootprint,footprintWallStrips,porchSideStrips,enclosureEdges,occupiedRectangles,resizeFootprint,rectangleDifference} from './footprint.mjs';
 import {measurePrismVolume} from './solid.mjs';
 const EPS = 1e-8;
 const LAYUPS = ['TL300S', 'TL500S', 'TL700S'];
@@ -319,7 +319,8 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
       }
       return Math.max(...points.map(p=>height(...p)));
     }
-    for(const st of storyRecords)for(const r of footprintWallStrips(s,{wallInsetIn:t})){
+    const wallStrips=[...footprintWallStrips(s,{wallInsetIn:t}),...porchSideStrips(s,{wallInsetIn:t})];
+    for(const st of storyRecords)for(const r of wallStrips){
       const e=r.edge,horizontal=e.axis==='length',n=e.inwardNormal,isTop=st.index===storyRecords.length-1;
       const pos=horizontal?(n[1]>0?r.y0:r.y1):(n[0]>0?r.x0:r.x1),lo=horizontal?r.x0:r.y0,hi=horizontal?r.x1:r.y1,depth=horizontal?r.y1-r.y0:r.x1-r.x0;
       const at=(v,z)=>horizontal?[v,pos,z]:[pos,v,z],stations=[lo,hi];

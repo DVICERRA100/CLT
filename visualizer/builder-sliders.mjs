@@ -49,9 +49,9 @@ export function designShell(patch,base){
 export function applySliderPatch(project,patch){
  const {length,width,...rest}=patch;let p=project;
  if(length!==undefined||width!==undefined)p=resizeHouse(project,{length:length??project.shell.length,width:width??project.shell.width});
- if(!Object.keys(rest).length)return {project:p,trimmed:[],removed:[]};
+ if(!Object.keys(rest).length)return {project:p,trimmed:[],removed:[],lostOpenings:null};
  const r=changeShell(p,designShell(rest,p.shell));
- return {project:r.project,trimmed:r.trimmed,removed:r.removed};
+ return {project:r.project,trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};
 }
 
 /**

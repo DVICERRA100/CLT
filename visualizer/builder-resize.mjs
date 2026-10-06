@@ -203,15 +203,19 @@ const enclosedArea=shell=>{try{return polyArea(effectiveEnclosure(shell));}catch
  */
 export function fitShape(project,kind){
  const base=clone(project.shell);base.supportLayout.assemblies=base.supportLayout.assemblies.filter(a=>!a.id.startsWith(AUTO_SUPPORT_PREFIX));
- const preset=footprintPreset(base,kind),candidates=kind==='rectangle'?[preset]:shapeVariants(kind,base.length,base.width).map(v=>({...clone(preset),footprint:{...preset.footprint,vertices:v}}));
+ // A box is the plain rectangular plan (no drawn outline), so going back to it after an L or step restores the house
+ // exactly as it was built before: porch side walls, gable ends and panel layout included.
+ const preset=footprintPreset(base,kind),candidates=kind==='rectangle'?[{...preset,footprint:null}]:shapeVariants(kind,base.length,base.width).map(v=>({...clone(preset),footprint:{...preset.footprint,vertices:v}}));
  const before=enclosedArea({...base,footprint:null});
  const slight=shell=>{if(kind==='rectangle'||before===null)return false;const after=enclosedArea(shell),cut=base.length*base.width-polyArea(shell.footprint.vertices);return after===null||before-after<.6*cut;};
  let best=null,lastError=null;
- // Costs in order: a removed room, a room left with under half its area, a cut-out that misses the house, a smaller
- // cut-out (shapeVariants lists four corners per size, biggest first), then trimmed room area in square inches.
+ // Costs in order: a removed room, a room left with under half its area, a cut-out that misses the house, a door or
+ // garage door with no wall left, a smaller cut-out (shapeVariants lists four corners per size, biggest first), a lost
+ // window, then trimmed room area in square inches.
  for(const [i,shell] of candidates.entries()){
   let r;try{r=changeShell(project,shell);}catch(e){lastError=e;continue;}
-  const cost=r.removed.length*1e12+crippled(project,r.project)*1e11+(slight(shell)?1e10:0)+Math.floor(i/4)*1e8+trimCost(project,r.project);
+  const lost=r.lostOpenings??{door:0,window:0,garage_door:0};
+  const cost=r.removed.length*1e12+crippled(project,r.project)*1e11+(slight(shell)?1e10:0)+(lost.door+lost.garage_door)*5e8+Math.floor(i/4)*1e8+lost.window*1e7+trimCost(project,r.project);
   if(!best||cost<best.cost)best={...r,cost};
   if(cost<1e-6)break;
  }
