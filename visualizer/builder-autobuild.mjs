@@ -21,6 +21,7 @@ import {applySliderPatch,withSupportsFrom,sliderSpec} from './builder-sliders.mj
 import {sweepSlider,roundSlider} from './builder-guidance.mjs';
 import {refitOwnerBeams,postsClearOfStairs,MAX_POSTS} from './builder-beams.mjs';
 import {polygonRectangles,resizeFootprint,effectiveEnclosure} from './footprint.mjs';
+import {wingRidgeBeams,wingPorchSupports,wingDecisions} from './roof-wing-supports.mjs';
 
 export const AUTO_SUPPORT_PREFIX='auto-';
 export const LAYUPS=['TL300S','TL500S','TL700S'];
@@ -110,6 +111,8 @@ function porchesNeedingSupport(s){
 export function withPorchSupports(project){
  const s=project.shell,uAxis=s.ridge==='width'?'width':'length',U=uAxis==='length'?s.length:s.width,V=uAxis==='length'?s.width:s.length,t=WALL_T[s.wallPly]??4.125;
  const kept=s.supportLayout.assemblies.filter(a=>!a.id.startsWith(PORCH_PREFIX)),porches=porchesNeedingSupport(s);
+ // Under a compound roof the porch beams follow the wing roof over each porch (roof-wing-supports.mjs).
+ const wings=wingPorchSupports(s,PORCH_PREFIX);if(wings){if(!wings.length&&kept.length===s.supportLayout.assemblies.length)return project;return applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:[...kept,...wings]}}});}
  if(!porches.length&&kept.length===s.supportLayout.assemblies.length)return project;
  const beam={material:'glulam',width:6,depth:12},post=6,added=[];
  const interior=kept.filter(a=>a.supportedFloor==='roof'&&a.kind==='beam_columns'&&a.axis===uAxis).map(a=>a.position);
@@ -139,6 +142,8 @@ const RIDGE_PREFIX=AUTO_SUPPORT_PREFIX+'ridge-';
  */
 export function withRidgeBeam(project){
  const s=project.shell,kept=s.supportLayout.assemblies.filter(a=>!a.id.startsWith(RIDGE_PREFIX));
+ // A compound roof gets a ridge beam under every gable wing's ridge (roof-wing-supports.mjs).
+ const wings=wingRidgeBeams(s,RIDGE_PREFIX);if(wings)return !wings.length&&kept.length===s.supportLayout.assemblies.length?project:applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:[...kept,...wings]}}});
  if(s.roof!=='gable'){return kept.length===s.supportLayout.assemblies.length?project:applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:kept}}});}
  const uAxis=s.ridge==='width'?'width':'length',u=uAxis==='length'?'x':'y',v=u==='x'?'y':'x',V=uAxis==='length'?s.width:s.length,at=V/2,top=s.storyHeights.length-1;
  const rects=createSupportContext(s).occupiedDomains.filter(d=>d.storyIndex===top&&d[v+'0']<at-3&&d[v+'1']>at+3).map(d=>[d[u+'0'],d[u+'1']]).sort((a,b)=>a[0]-b[0]),runs=[];
@@ -762,6 +767,7 @@ function describe(input,result,sizing=[]){
  const names=(f,w)=>w.roomIds.map(id=>f.rooms.find(r=>r.id===id)?.name).filter(Boolean).join(' / ')||'room';
  for(const {w,f} of bearingWalls)out.push({area:'support',title:{clt:'Load-bearing CLT wall',framed:'Load-bearing stud wall',beam_posts:'Beam with posts',beam_clt:'Beam with CLT ends'}[w.construction]??'Load-bearing wall',value:'Floor '+f.level+' · '+names(f,w)+' wall',note:'Carries the '+(f.level<stories?'floor':'roof')+' above so its panels can span.',objectId:w.id});
  for(const a of p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(RIDGE_PREFIX)))out.push({area:'support',title:'Ridge beam'+(sized.get(a.id)?' · '+sizeText(sized.get(a.id)):''),value:ft(a.end-a.start)+' between the gable walls · '+(a.columns.length>2?a.columns.length+' posts, '+(a.columns.length-2)+' along the way':'posts at both ends'),note:'The roof panels span from the eave walls to the ridge, so the ridge needs a beam to rest on (Sterling measures span between supports). Its size, and whether it needs posts along the way, needs design.',objectId:a.id});
+ out.push(...wingDecisions(p));
  if(s.roof==='hip')out.push({area:'roof',title:'Hip roof framing',value:'Hip and ridge beams not modelled',note:'Hip roof panels rest on hip and ridge beams that run diagonally; the app does not model them yet. Their layout, size and supports need design.'});
  const porch=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(PORCH_PREFIX));
  for(const end of ['front','back']){const list=porch.filter(a=>a.id.startsWith(PORCH_PREFIX+end+'-'));if(list.length)out.push({area:'support',title:'Porch posts and beams',value:list.length+' beam'+(list.length===1?'':'s')+' · '+list.reduce((n,a)=>n+a.columns.length,0)+' posts · '+end+' porch',note:'The porch roof reaches further than a panel may overhang from the house wall (about 3 ft, Sterling Design Manual p.35), so it rests on beams with posts at the porch edge.',objectId:list[0].id});}
