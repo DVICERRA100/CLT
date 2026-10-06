@@ -532,3 +532,10 @@ button.offer:hover{background:var(--green-soft)}
 .tiles.beam-posts button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44px;padding:6px 4px;font-size:var(--t-small)}
 .tiles.beam-posts button small{color:var(--muted);font-weight:500}
 .tiles.beam-posts button[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+
+/* Door and window style tiles in an opening's card. */
+.tiles.five{grid-template-columns:repeat(5,1fr)}
+.object-menu .opening-styles{margin-bottom:8px;gap:4px}
+.opening-styles .tile{min-height:54px;padding:6px 2px;gap:3px}
+.opening-styles .tile span{font-size:11px;line-height:1.1;text-align:center}
+.opening-styles .tile svg{width:34px;height:22px}

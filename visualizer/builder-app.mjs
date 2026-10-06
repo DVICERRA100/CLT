@@ -11,6 +11,8 @@ import {holdsFor,releaseAndRun,describeHold,holdVerb} from './builder-holds.mjs'
 import {designIssues,accessDoors,addAccessDoors,roomChanges} from './builder-notices.mjs';
 import {buildBuilderProject} from './builder-build.mjs';
 import {autoBuild,defaultLoads,loadsFor,longestPublishedSpanIn} from './builder-autobuild.mjs';
+import {openingStyleTiles} from './builder-opening-card.mjs';
+import {styleInfo,styleName,openingStyle} from './opening-styles.mjs';
 import {beamOptions,sizeForPosts,freshSupportId,beamWallPlan,sizedDrawnBeam,supportCarries,supportReach,postsClearOfStairs} from './builder-beams.mjs';
 import {sizeSupports,BEAM_HEADROOM_IN} from './builder-sizing.mjs';
 import {GLULAM,DEFLECTION} from './beam-sizing.mjs';
@@ -479,15 +481,15 @@ function objectMenuHTML(){
   return beamCardHTML(o,close)+foot;
  }
  if(kind==='opening'){
-  const names={door:'Door',double_door:'Double door',garage_door:'Garage door',window:'Window'},presets={door:[30,32,36,42],double_door:[48,60,72,96],garage_door:[96,108,192],window:[24,36,48,72]}[o.kind],heights=o.kind==='window'?[24,36,48,60]:o.kind==='garage_door'?[84,96]:[80,84,96];
+  const names={door:'Door',double_door:'Double door',garage_door:'Garage door',window:'Window'},info=styleInfo(o),presets=info.widths,heights=info.heights;
   const w=openingWallOf(o),len=w?Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]):o.width,along=o.axis==='x'?0:1,pos=w?o.center[along]-Math.min(w.a[along],w.b[along]):0;
   const chips=(key,values,fmt=dim)=>'<div class="chips">'+values.map(v=>'<button data-opening="'+key+':'+v+'" aria-pressed="'+(Math.abs(o[key]-v)<.01)+'">'+fmt(v)+'</button>').join('')+'</div>';
-  let h='<header><strong>'+names[o.kind]+'</strong><small>'+dim(o.width)+' × '+dim(o.height)+'</small>'+close+'</header><p class="menu-note">Drag it along the wall, or onto another wall.</p>';
-  // A double door is a kind of door, chosen here rather than as a separate tool.
+  let h='<header><strong>'+styleName(o)+'</strong><small>'+dim(o.width)+' × '+dim(o.height)+'</small>'+close+'</header><p class="menu-note">Drag it along the wall, or onto another wall.</p>';
+  // The look is the owner's pick, as picture tiles; the sizes that go with it are the chips below.
   const garageOk=(selection.level??level)===1&&w?.source==='exterior';
-  if(o.kind!=='window')h+='<div class="segmented card-switch" role="group" aria-label="Door type"><button data-opening-kind="door" aria-pressed="'+(o.kind==='door')+'">Single</button><button data-opening-kind="double_door" aria-pressed="'+(o.kind==='double_door')+'">Double</button>'+(garageOk?'<button data-opening-kind="garage_door" aria-pressed="'+(o.kind==='garage_door')+'">Garage</button>':'')+'</div>';
+  h+=openingStyleTiles(o,{garageOk,tile});
   h+='<p class="mini-label">Width</p>'+chips('width',presets);
-  if(o.kind==='garage_door')h+='<p class="mini-label">Height</p>'+chips('height',heights);
+  if(o.kind==='garage_door'||o.kind==='window'||['sliding','french'].includes(openingStyle(o)))h+='<p class="mini-label">Height</p>'+chips('height',heights);
   if(o.kind==='window')h+='<p class="mini-label">Sill height</p>'+chips('sill',[12,24,36,48]);
   if(o.kind==='door')h+='<p class="mini-label">Hinge · swing</p><div class="chips"><button data-opening="hinge:left" aria-pressed="'+(o.hinge==='left')+'">Left</button><button data-opening="hinge:right" aria-pressed="'+(o.hinge==='right')+'">Right</button><span class="chip-gap"></span><button data-opening="swing:in" aria-pressed="'+(o.swing==='in')+'">Opens in</button><button data-opening="swing:out" aria-pressed="'+(o.swing==='out')+'">Opens out</button></div>';
   if(o.kind==='double_door')h+='<p class="mini-label">Swing</p><div class="chips"><button data-opening="swing:in" aria-pressed="'+(o.swing==='in')+'">Opens in</button><button data-opening="swing:out" aria-pressed="'+(o.swing==='out')+'">Opens out</button></div>';
@@ -1494,6 +1496,7 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.noticeFix){fixNotice(b.dataset.noticeFix);return;}
  if(b.dataset.noticeShow){const n=notices().find(x=>x.id===b.dataset.noticeShow);if(n)showNotice(n);return;}
  if(b.dataset.pulse){canvas.setEmphasis([b.dataset.pulse]);setTimeout(()=>{if(!hold)canvas?.setEmphasis([]);else canvas?.setEmphasis(hold.holds.filter(h=>h.id!==hold.id).map(h=>h.id));},2400);return;}
+ if(b.dataset.openingStyle){const o=object();if(!o||openingStyle(o)===b.dataset.openingStyle)return;command({type:'setOpeningStyle',level:selection.level??level,id:selection.id,style:b.dataset.openingStyle});return;}
  if(b.dataset.openingKind){const o=object();if(!o||o.kind===b.dataset.openingKind)return;const k=b.dataset.openingKind,width=k==='garage_door'?Math.max(108,o.width):k==='double_door'?Math.max(60,Math.min(96,o.width)):Math.min(36,o.width);command({type:'setOpening',level:selection.level??level,id:selection.id,patch:{kind:k,width,...(k==='garage_door'?{height:84,sill:0}:o.kind==='garage_door'?{height:80}:{})}});return;}
  if(b.dataset.category){if(b.closest('#objectMenu'))selectObject(null);setCategory(b.dataset.category);return;}
  if(b.dataset.starter){startHouse(b.dataset.starter);return;}
