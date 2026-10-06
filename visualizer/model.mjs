@@ -6,6 +6,7 @@ import {validateProjectMetadata} from './project-state.mjs';
 import {cloneFootprint,validateFootprint,isCustomFootprint,footprintWallStrips,porchSideStrips,enclosureEdges,occupiedRectangles,resizeFootprint,rectangleDifference} from './footprint.mjs';
 import {measurePrismVolume} from './solid.mjs';
 import {cutoutsForPiece} from './openings-cut.mjs';
+import {validateRoofWings} from './roof-wings.mjs';
 const EPS = 1e-8;
 const LAYUPS = ['TL300S', 'TL500S', 'TL700S'];
 const FIXED_THICKNESS = { TL300S: 4.125, TL500S: 6.875, TL700S: 9.625 };
@@ -41,7 +42,7 @@ export const assumptions = Object.freeze([
   'CLT bearing walls use the sourced panel catalog and contribute to CLT purchases. Beam and post gross volumes remain separate glulam or generic timber quantities; procurement stock, machining, prices and structural capacity are unknown.',
   'Roof beam width is horizontal and chosen depth is vertical. Raked and segmented roof beams and roof-clipped posts follow actual underside planes as concept geometry; no standard rectangular glulam section or strength is inferred. Roof-face slope distances, projected plan distances and panel blank lengths are separate.',
 ]);
-export function cloneState(s) {return {...s,storyHeights:[...s.storyHeights],recess:cloneRecess(s.recess),supportLayout:cloneSupportLayout(s.supportLayout),footprint:cloneFootprint(s.footprint)};}
+export function cloneState(s) {return {...s,storyHeights:[...s.storyHeights],recess:cloneRecess(s.recess),supportLayout:cloneSupportLayout(s.supportLayout),footprint:cloneFootprint(s.footprint),...(s.roofWings?{roofWings:structuredClone(s.roofWings)}:{})};}
 function ownFields(s, fields, label) {
   if (!s || typeof s !== 'object' || Array.isArray(s) ||
       Object.keys(s).some(k => !fields.includes(k)) || fields.some(k => !Object.hasOwn(s, k)))
@@ -52,7 +53,8 @@ function finite(n, label, min, max) {
   if (n < min || n > max) throw Error(`${label}: use ${min}–${max} inches`);
 }
 export function validate(s) {
-  ownFields(s, Object.keys(defaults), 'Design state');
+  // roofWings (optional): the owner's settings for each wing of a drawn outline's roof (roof-wings.mjs).
+  ownFields(s, Object.hasOwn(s ?? {}, 'roofWings') ? [...Object.keys(defaults), 'roofWings'] : Object.keys(defaults), 'Design state');
   finite(s.length, 'Length', 48, 1200); finite(s.width, 'Width', 48, 1200);
   if (!Array.isArray(s.storyHeights) || s.storyHeights.length < 1 || s.storyHeights.length > 4 ||
       Object.keys(s.storyHeights).length !== s.storyHeights.length) throw Error('Stories: provide 1–4 clear wall heights');
@@ -77,6 +79,7 @@ export function validate(s) {
   const eaveZ = s.storyHeights.reduce((a, b) => a + b, 0) + (s.storyHeights.length - 1) * FIXED_THICKNESS[s.floorPly];
   const drop = s.roof === 'flat' ? 0 : (s.roof === 'hip' ? Math.max(s.eaveOverhang, s.rakeOverhang) : s.eaveOverhang) * s.pitch / 12;
   if (eaveZ - drop <= EPS) throw Error('Roof underside at an overhang must stay above the base datum; increase clear heights or reduce pitch/overhang');
+  validateRoofWings(s, eaveZ);
   return s;
 }
 const dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0);
@@ -326,7 +329,10 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
       return Math.max(...points.map(p=>height(...p)));
     }
     const wallStrips=[...footprintWallStrips(s,{wallInsetIn:t}),...porchSideStrips(s,{wallInsetIn:t})];
-    for(const st of storyRecords)for(const r of wallStrips){
+    // Under a compound roof each top-storey wall is split where the wing above it changes and seats under that wing.
+    const compound=context.compoundRoof,roofWingStrips=compound?compound.splitStrips(wallStrips):null,wholeRoof={planes,height,roofClips,maximumInRectangle};
+    for(const st of storyRecords)for(const r of (roofWingStrips&&st.index===storyRecords.length-1?roofWingStrips:wallStrips)){
+      const planes=r.roofPlanes?r.roofPlanes.map(p=>({a:-p.normal[0]/p.normal[2],b:-p.normal[1]/p.normal[2],c:p.constant/p.normal[2]})):wholeRoof.planes,height=r.roofHeight??wholeRoof.height,roofClips=r.roofClips??wholeRoof.roofClips,maximumInRectangle=r.roofMaximum!==undefined?()=>r.roofMaximum:wholeRoof.maximumInRectangle;
       const e=r.edge,horizontal=e.axis==='length',n=e.inwardNormal,isTop=st.index===storyRecords.length-1;
       const pos=horizontal?(n[1]>0?r.y0:r.y1):(n[0]>0?r.x0:r.x1),lo=horizontal?r.x0:r.y0,hi=horizontal?r.x1:r.y1,depth=horizontal?r.y1-r.y0:r.x1-r.x0;
       const at=(v,z)=>horizontal?[v,pos,z]:[pos,v,z],stations=[lo,hi];
@@ -456,6 +462,7 @@ export function buildWithWallDomains(state,catalog,jointRules,wallAdapter=null) 
   const offcuts=best.stocks.flatMap(st=>st.free.map(f=>({...f,stockId:st.id,area:f.w*f.l})));
   const reusable=offcuts.filter(f=>f.w>=12&&f.l>=12).reduce((n,f)=>n+f.area,0),remaining=offcuts.reduce((n,f)=>n+f.area,0),purchased=best.score[1];
   const incomplete=best.bad.length>0;
+  if(context.compoundRoof){best.roofWings=structuredClone(context.compoundRoof.summary);best.joint.excludedJoints.push('roof valleys and wing junctions');}
   const review=['Every panel seam and floor interface needs an engineered connection/support strategy.','Wall-top bevels/roof seats, ridge/hip miters and floor edges provide conceptual geometric contacts only.',
     ...(s.roof==='flat'?['Flat roof drainage, waterproofing and minimum service slope are unresolved.']:[]),
     ...(s.roof==='hip'?['Hip roof compound cuts use conservative blanks; hip connections and bearing are unresolved.']:[]),
@@ -463,7 +470,7 @@ export function buildWithWallDomains(state,catalog,jointRules,wallAdapter=null) 
     ...(s.joint==='half_lap'?['Half-lap source profiles are 4 in nominal with 0.25-in horizontal clearances; assembled overlap is 3.75 in. Vertical fabrication tolerances remain unresolved.']:[]),
     ...(best.pieces.some(p=>p.application==='floor')&&!rule.applications.includes('floor')?['Selected joint profile on floors is a conceptual extension outside the catalog rule application list.']:[]),
     ...(best.balconyArea>EPS?['Selected joint profile on balconies is a conceptual extension outside the catalog rule application list.']:[]),
-    ...(isCustomFootprint(s)?['Custom orthogonal enclosure and roof domains follow the actual outline. Roof planes use the overall bounding dimensions; reentrant corners, roof valleys/ridges, floor partitions and all connections remain conceptual and require engineering.']:[]),
+    ...(isCustomFootprint(s)?[context.compoundRoof?'Custom orthogonal enclosure follows the actual outline. Each wing has its own roof planes, run into the roof it joins until buried; reentrant corners, valleys, hips, ridges, the framing under them, floor partitions and all connections remain conceptual and require engineering. Walls under a valley at an inside corner are seated on one wing roof, leaving a small conceptual gap.':'Custom orthogonal enclosure and roof domains follow the actual outline. Roof planes use the overall bounding dimensions; reentrant corners, roof valleys/ridges, floor partitions and all connections remain conceptual and require engineering.']:[]),
     ...best.recess.review,
     ...best.supports.review,
     ...(incomplete?[`${best.bad.length} pieces exceed available stock; no cross-span split is made. Complete purchase, waste and utilization metrics are withheld.`]:[])];

@@ -22,6 +22,8 @@ import {starters,starterProject} from './builder-starters.mjs';
 import {ROOM_USES} from './builder-model.mjs';
 import {stairGeometry,autoPlaceStair,fitStairNear,reshapedStair,reversedStair,turnedStair,stairShapeProblem,straightCeilingIn,STAIR_SHAPES} from './builder-stairs.mjs';
 import {applySliderPatch,withSupportsFrom,sliderSpec,sliderSpecs,endLength,withoutAutoSupports} from './builder-sliders.mjs';
+import {roofWingLayout} from './roof-wings.mjs';
+import {roofWingsHTML,roofWingWords,roofWingNote} from './builder-roof-wings-ui.mjs';
 import {sliderGuidance} from './builder-guidance.mjs';
 import {priceTable,estimateBuilt} from './builder-pricing.mjs';
 import {priceLineHTML,priceNoteHTML,priceSectionHTML} from './builder-pricing-ui.mjs';
@@ -624,7 +626,7 @@ function guidance(key){
  if(!sw||!spec||sw.signature!==builderSignature(project()))return null;
  return {spec,...sliderGuidance(spec,sw)};
 }
-const sliderFmt=key=>key==='pitch'?pitchText:dim;
+const isPitchKey=key=>/(^|:)pitch$/.test(key),sliderFmt=key=>isPitchKey(key)?pitchText:dim;
 const fewerPanels=n=>n+' fewer panel'+(n===1?'':'s');
 function sweepNote(key){
  const g=guidance(key);if(!g?.current)return '';const fmt=sliderFmt(key),pts=sweeps[key].points.filter(p=>p.buildable!==null);
@@ -676,6 +678,8 @@ function categoryHTML(){
    s.storyHeights.map((h,i)=>slider('height'+i,'Floor '+(i+1),h,{min:84,max:168,step:1,limits:['7′','14′']})).join('')+stairsHTML();
  }
  if(category==='roof'){
+  // A house with roof wings shows the roof as parts: the main roof and each wing (builder-roof-wings-ui.mjs).
+  const wings=roofWingsHTML(s,roofWing,{tile,slider,esc,pitchText,roofTileIcons,ridgeIcon});if(wings)return wings;
   let h='<h2>Roof</h2><div class="tiles four">'+['gable','hip','shed','flat'].map(k=>tile('data-set="roof:'+k+'"',k[0].toUpperCase()+k.slice(1),s.roof===k,roofTileIcons[k])).join('')+'</div>';
   if(s.roof!=='flat')h+=slider('pitch','Steepness',s.pitch,{min:1,max:18,step:.5,fmt:pitchText,limits:['Low','Steep']});
   if(s.roof!=='flat')h+='<h3>'+(s.roof==='shed'?'Slope':'Ridge')+'</h3><div class="tiles two">'+[['length','Along the house'],['width','Across the house']].map(([a,t])=>tile('data-set="ridge:'+a+'"',t,s.ridge===a,ridgeIcon(a))).join('')+'</div>';
@@ -729,8 +733,13 @@ function expertHTML(part='all'){
  h+='<section class="builder-section"><h3>Limits for ideas</h3><div class="field-stack"><label>Footprint must stay at least (ft²)<input data-req="minAreaFt2" type="number" min="0" step="any" value="'+esc(r.minAreaFt2)+'"></label>'+['lockFootprint','lockLength','lockWidth'].map(k=>'<label class="check"><input type="checkbox" data-req="'+k+'"'+(r[k]?' checked':'')+'>'+({lockFootprint:'Never suggest a different footprint',lockLength:'Keep the length',lockWidth:'Keep the width'}[k])+'</label>').join('')+'</div></section>';
  return h;
 }
+// The part of a compound roof the Roof step is shaping; the canvas outlines it and picks parts by click.
+let roofWing='main';
+function pickRoofWing(id){roofWing=id;renderHouse();}
 function renderHouse(){
  if(!session)return;
+ const wings=roofWingLayout(project().shell);if(wings&&!wings.segments.some(s=>s.id===roofWing))roofWing='main';
+ canvas?.setRoofWing?.(category==='roof'&&wings?roofWing:null);
  patchHTML($('stepRail'),[...categories,...(builderView?[buildStep]:[])].map(([k,label,icon])=>'<button type="button" data-category="'+k+'" aria-pressed="'+(category===k)+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg><span>'+label+'</span></button>').join(''));
  patchHTML($('houseBody'),'<div class="category-body'+(category==='build'?' build-body':'')+'">'+categoryHTML()+'</div>');
  if(category==='build')renderBuilderPanel();
@@ -747,6 +756,7 @@ function setCategory(next){
 }
 // Turn a design patch into a full shell, keeping every other value.
 function tilePatch(spec){
+ if(spec.startsWith('wing:')){const i=spec.lastIndexOf(':'),v=spec.slice(i+1);return {[spec.slice(0,i)]:v==='true'?true:v==='false'?false:v};}
  const [key,value]=spec.split(':'),s=project().shell;
  if(key==='stories'){const n=Number(value);return {storyHeights:Array.from({length:n},(_,i)=>s.storyHeights[i]??s.storyHeights.at(-1))};}
  if(key==='roof')return value==='flat'?{roof:'flat',pitch:0}:{roof:value,pitch:s.pitch||6};
@@ -762,11 +772,11 @@ function tilePatch(spec){
 // anything that no longer fits is trimmed to the new outline rather than blocking the change.
 let lastReshape={trimmed:[],removed:[],lostOpenings:null};
 function sizedProject(patch,base=project()){
- const r=applySliderPatch(base,patch);lastReshape={trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};return r.project;
+ const r=applySliderPatch(base,patch);lastReshape={roofWingNotes:r.roofWingNotes??[],trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};return r.project;
 }
 // "2 windows and a door", for openings that were on a wall the change took away.
 function openingsWords(lost){if(!lost)return '';const n=(k,one,many)=>lost[k]?(lost[k]===1?'a '+one:lost[k]+' '+many):'';const list=[n('window','window','windows'),n('door','door','doors'),n('garage_door','garage door','garage doors')].filter(Boolean);return list.length>1?list.slice(0,-1).join(', ')+' and '+list.at(-1):list[0]??'';}
-function reshapeNote(){const {trimmed,removed,lostOpenings}=lastReshape;const parts=[];if(trimmed.length)parts.push(trimmed.join(', ')+(trimmed.length===1?' got':' got')+' smaller to fit');if(removed.length)parts.push(removed.join(', ')+' no longer fit'+(removed.length===1?'s':'')+' and '+(removed.length===1?'was':'were')+' removed');
+function reshapeNote(){const {trimmed,removed,lostOpenings}=lastReshape;const parts=[];if(lastReshape.roofWingNotes?.length)parts.push(roofWingNote(lastReshape.roofWingNotes,{pitchText,dim}));if(trimmed.length)parts.push(trimmed.join(', ')+(trimmed.length===1?' got':' got')+' smaller to fit');if(removed.length)parts.push(removed.join(', ')+' no longer fit'+(removed.length===1?'s':'')+' and '+(removed.length===1?'was':'were')+' removed');
  const lost=openingsWords(lostOpenings),count=lostOpenings?Object.values(lostOpenings).reduce((a,b)=>a+b,0):0;if(lost)parts.push(lost.replace(/^a /,'A ').replace(/^./,c=>c.toUpperCase())+' on a wall that was taken away '+(count===1?'was':'were')+' removed');return parts.join('; ');}
 function applyShape(kind){
  const r=fitShape(project(),kind);lastReshape={trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};
@@ -792,6 +802,7 @@ function maybeFit(){if(Date.now()-lastCameraMove>10000)requestAnimationFrame(()=
 function describePatch(patch){
  const k=Object.keys(patch),v=patch[k[0]];
  if(k.includes('length')&&k.includes('width'))return 'Size → '+dim(patch.length)+' × '+dim(patch.width);
+ const wing=roofWingWords(project().shell,k[0],v,{pitchText,dim});if(wing)return wing;
  const words={length:'Length',width:'Width',pitch:'Steepness',eaveOverhang:'Eaves',rakeOverhang:'Gable ends'};
  if(words[k[0]])return words[k[0]]+' → '+(k[0]==='pitch'?pitchText(v):dim(v));
  if(k[0]==='roof')return 'Roof → '+v[0].toUpperCase()+v.slice(1);
@@ -1130,7 +1141,7 @@ const canonical=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Arr
 let guidancePending=false;
 function renderGuidance(){if(document.activeElement?.matches?.('input,select,textarea')){guidancePending=true;return;}guidancePending=false;renderHouse();}
 document.addEventListener('focusout',()=>{if(guidancePending)setTimeout(()=>{if(guidancePending)renderGuidance();},0);});
-const categoryKeys={size:k=>k==='length'||k==='width',floors:k=>/^height\d+$/.test(k),roof:k=>['pitch','eaveOverhang','rakeOverhang'].includes(k),porch:k=>/^recess/.test(k)};
+const categoryKeys={size:k=>k==='length'||k==='width',floors:k=>/^height\d+$/.test(k),roof:k=>['pitch','eaveOverhang','rakeOverhang'].includes(k)||k.startsWith('wing:'),porch:k=>/^recess/.test(k)};
 function requestSweeps(){
  sweepWorker?.terminate();sweepWorker=null;const p=project(),signature=builderSignature(p),id=++sweepId;
  const rank=k=>changedKeys.includes(k)||movedKeys.includes(k)?0:categoryKeys[category]?.(k)?1:2;
@@ -1561,6 +1572,7 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.fit!==undefined){canvas.fit();return;}
  if(b.dataset.tool&&['orbit','pan'].includes(b.dataset.tool)&&tool===b.dataset.tool){setTool('select');return;}
  if(b.dataset.look){commitLook(b.dataset.look);return;}
+ if(b.dataset.roofWing){pickRoofWing(b.dataset.roofWing);return;}
  if(b.dataset.set){if(b.dataset.set.startsWith('stories:')){setStories(Number(b.dataset.set.slice(8)));return;}commitDesign(tilePatch(b.dataset.set));return;}
  if(b.dataset.commit){const [key,value]=b.dataset.commit.split(':');commitDesign({[key]:Number(value)});return;}
  if(b.dataset.fix){const f=currentSolve()?.fixes?.[Number(b.dataset.fix)];if(f)commitDesign(f.patch);return;}
@@ -1619,7 +1631,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
  const t=e.target;if(!t.dataset?.slider)return;
  const key=t.dataset.slider,value=Number(t.value),label=t.closest('.slider')?.querySelector('.slider-value');
- if(label)label.textContent=key==='pitch'?pitchText(value):dim(value);
+ if(label)label.textContent=isPitchKey(key)?pitchText(value):dim(value);
  previewDesign({[key]:value});
 });
 document.addEventListener('pointerup',()=>{if(preview&&!document.activeElement?.matches?.('input[type=range]'))endPreview();});
@@ -1649,9 +1661,9 @@ document.addEventListener('pointerover',e=>{const t=e.target.closest?.('.tile[da
 document.addEventListener('pointerout',e=>{const t=e.target.closest?.('.tile[data-set]');if(!t||t.contains(e.relatedTarget))return;clearTimeout(tilePreviewTimer);if(!document.activeElement?.matches?.('input[type=range]'))restoreFromPreview();});
 function editExact(button){
  const key=button.dataset.edit,current=Number(button.closest('.slider').querySelector('input[type=range]').value);
- const field=document.createElement('input');field.className='slider-input';field.value=key==='pitch'?String(current):inputDim(current);field.setAttribute('aria-label','Exact value');
+ const field=document.createElement('input');field.className='slider-input';field.value=isPitchKey(key)?String(current):inputDim(current);field.setAttribute('aria-label','Exact value');
  button.replaceWith(field);field.focus();field.select();
- let done=false;const finish=apply=>{if(done)return;done=true;if(!apply){renderHouse();return;}guard(()=>{const v=key==='pitch'?Number(field.value):readDim(field.value);if(!Number.isFinite(v))throw Error('Enter a number');commitDesign({[key]:v});});renderHouse();};
+ let done=false;const finish=apply=>{if(done)return;done=true;if(!apply){renderHouse();return;}guard(()=>{const v=isPitchKey(key)?Number(field.value):readDim(field.value);if(!Number.isFinite(v))throw Error('Enter a number');commitDesign({[key]:v});});renderHouse();};
  field.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();finish(true);}if(ev.key==='Escape'){ev.preventDefault();finish(false);}});
  field.addEventListener('blur',()=>finish(true));
 }
@@ -1698,6 +1710,7 @@ async function init(){
  // A fresh or restored house opens with its construction already worked out.
  session=createBuilderSession(solvedNow(recovery.project??createBuilderProject()),catalog,joints);
  canvas=await createBuilderCanvas($('builderCanvas'),{
+  onRoofWing:id=>pickRoofWing(id),
   onSelect:next=>{if(comparison)cancelComparison();if(next?.id!==hold?.id)clearHold();selection=next;menuOpen=Boolean(next);detailsOpen=false;const canvasLevel=canvas.getState().level;if(level!==canvasLevel){level=canvasLevel;renderLevelTabs();}renderInspector();updateViewLabel();focusedIds=next?[next.id]:[];refreshSpatial();renderRecommendation();ensureFocusedAnalysis();},
   onFinding:showConcern,
   onCommand:c=>guard(()=>addAndSelect(c)),

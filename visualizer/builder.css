@@ -565,3 +565,8 @@ button.offer:hover{background:var(--green-soft)}
 .opening-styles .tile{min-height:54px;padding:6px 2px;gap:3px}
 .opening-styles .tile span{font-size:11px;line-height:1.1;text-align:center}
 .opening-styles .tile svg{width:34px;height:22px}
+/* Roof wings (builder-roof-wings-ui.mjs): a small plan with the picked part shaded. */
+.roof-wings .tile svg .wing-outline{fill:#f0ede3}
+.roof-wings .tile svg .wing-part{fill:#e1743f;fill-opacity:.5;stroke:#b5541f}
+.roof-wing h3:first-child{margin-top:12px}
+.roof-match{margin:6px 0 10px}

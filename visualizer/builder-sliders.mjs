@@ -3,6 +3,9 @@
 // rakeOverhang, or recess(Depth|Start|Width)-(front|back) for a porch.
 import {resizeHouse,changeShell,resizeMaps,carrySupports} from './builder-resize.mjs';
 import {resizeFootprint} from './footprint.mjs';
+import {WING_KEY,withRoofWingSetting,roofWingLayout,roofWingSettings,roofWingValue} from './roof-wings.mjs';
+/** A slider's current value on a shell, including a roof wing's own ('wing:<id>:<field>'). */
+export const shellValue=(shell,key)=>WING_KEY.test(key)?roofWingValue(shell,key):shell[key];
 
 const copy=value=>structuredClone(value);
 export const endLength=s=>s.ridge==='length'?s.width:s.length;
@@ -22,6 +25,9 @@ export function sliderSpecs(shell){
  if(s.roof!=='flat')add('pitch',s.pitch,1,18,.5,{grow:false,reach:6,unit:'pitch'});
  add('eaveOverhang',s.eaveOverhang,0,60,1);
  if(s.roof!=='hip')add('rakeOverhang',s.rakeOverhang,0,36,1);
+ // Wings of a compound roof that have their own look get their own steepness and overhang sliders.
+ for(const seg of roofWingLayout(s)?.segments??[]){const st=roofWingSettings(s,seg);if(st.match)continue;const key=f=>'wing:'+seg.id+':'+f;
+  if(st.roof!=='flat')add(key('pitch'),st.pitch,1,18,.5,{grow:false,reach:6,unit:'pitch'});add(key('eaveOverhang'),st.eaveOverhang,0,60,1);if(st.roof!=='hip')add(key('rakeOverhang'),st.rakeOverhang,0,36,1);}
  for(const end of ['front','back']){
   const r=s.recess?.[end];if(!r)continue;const len=endLength(s);
   add('recessDepth-'+end,r.depth,12,Math.max(24,Math.min(144,(s.ridge==='length'?s.length:s.width)/2)),1);
@@ -32,13 +38,15 @@ export function sliderSpecs(shell){
 export const sliderSpec=(shell,key)=>sliderSpecs(shell).find(s=>s.key===key)??null;
 
 /** The shell with slider values applied. The app's own supports are dropped; the solver re-adds them. */
-export function designShell(patch,base){
+export function designShell(patch,base,notes=[]){
  let s=withoutAutoSupports(base);
  for(const [k,v] of Object.entries(patch)){
   if(k==='length'||k==='width')continue;
   if(/^height\d+$/.test(k)){s.storyHeights[Number(k.slice(6))]=v;continue;}
   const m=/^recess(Depth|Start|Width)-(front|back)$/.exec(k);
   if(m){const r=s.recess[m[2]];if(!r)continue;if(m[1]==='Depth')r.depth=v;else{r.segment??={start:0,width:endLength(s)/2};r.segment[m[1]==='Start'?'start':'width']=v;}continue;}
+  // A roof wing's own setting (roof-wings.mjs): 'wing:<id>:<field>', or every wing's at once as 'roofWings'.
+  if(k==='roofWings'||WING_KEY.test(k)){s=withRoofWingSetting(s,k,v,notes);continue;}
   s[k]=v;
  }
  if('length' in patch||'width' in patch)s=resizeFootprint(s,{length:patch.length??s.length,width:patch.width??s.width});
@@ -50,8 +58,8 @@ export function applySliderPatch(project,patch){
  const {length,width,...rest}=patch;let p=project;
  if(length!==undefined||width!==undefined)p=resizeHouse(project,{length:length??project.shell.length,width:width??project.shell.width});
  if(!Object.keys(rest).length)return {project:p,trimmed:[],removed:[],lostOpenings:null};
- const r=changeShell(p,designShell(rest,p.shell));
- return {project:r.project,trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};
+ const notes=[],r=changeShell(p,designShell(rest,p.shell,notes));
+ return {project:r.project,trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings,roofWingNotes:notes};
 }
 
 /**

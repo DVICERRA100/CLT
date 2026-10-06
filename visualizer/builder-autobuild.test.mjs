@@ -244,7 +244,7 @@ test('a stair header along a straight flight sits beside the stairwell and gets 
 
 test('a ground-floor beam no section can carry gets a post along the way; an upper-floor one is reported, not built',async()=>{
   const {starterProject}=await import('./builder-starters.mjs'),{resizeHouse}=await import('./builder-resize.mjs');
-  const long=autoBuild(resizeHouse(starterProject('ranch'),{length:720}),catalog,joints,spans),ridge=long.project.shell.supportLayout.assemblies.find(a=>a.id==='auto-ridge-1');
+  const wide=resizeHouse(starterProject('blank'),{length:720,width:336}),long=autoBuild(applyBuilderCommand(wide,{type:'setShell',shell:{...structuredClone(wide.shell),pitch:5}}),catalog,joints,spans),ridge=long.project.shell.supportLayout.assemblies.find(a=>a.id==='auto-ridge-1');
   assert.equal(long.buildable,true);assert.ok(ridge.columns.length>2,'a post along the ridge');assert.ok(long.sizing.every(x=>x.ok));
   let p=resizeHouse(starterProject('carriage'),{length:720});
   p=applyBuilderCommand(p,{type:'setShell',shell:{...structuredClone(p.shell),supportLayout:{...structuredClone(p.shell.supportLayout),loads:{...(p.shell.supportLayout.loads??{}),snowPsf:100}}}});

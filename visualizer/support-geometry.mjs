@@ -3,6 +3,7 @@
 import {createSupportContext} from './support-context.mjs';
 import {recessCutRectangles} from './footprint.mjs';
 import {measurePrismVolume} from './solid.mjs';
+import {compoundRoofs} from './roof-wings.mjs';
 const EPS = 1e-8;
 const LAYUP_THICKNESS = Object.freeze({TL300S:4.125,TL500S:6.875,TL700S:9.625});
 // A load-bearing stud wall (2×4 framing, as walls are drawn). It is a support line for the panels above, not CLT stock.
@@ -147,8 +148,11 @@ function sharedBoundaries(a,b) {
     if(hi-lo>EPS)result.push([p.map((v,k)=>v+axis[k]*lo),p.map((v,k)=>v+axis[k]*hi)]);
   }return result;
 }
-const height=(planes,x,y)=>Math.min(...planes.map(p=>(p.constant-p.normal[0]*x-p.normal[1]*y)/p.normal[2]));
+// A compound roof (roof-wings.mjs) is the highest of its wings' roofs, not the lowest of all their planes.
+const height=(planes,x,y)=>compoundRoofs.get(planes)?.heightAt(x,y)??Math.min(...planes.map(p=>(p.constant-p.normal[0]*x-p.normal[1]*y)/p.normal[2]));
+const planesOver=(planes,b)=>compoundRoofs.get(planes)?.planesIn(b).map(p=>({normal:[-p.a,-p.b,1],constant:p.c}))??planes;
 function roofExtrema(planes,b) {
+  const compound=compoundRoofs.get(planes);if(compound)return compound.rangeIn(b);
   const points=rectangle(b,0).map(p=>p.slice(0,2)),linear=planes.map(p=>({a:-p.normal[0]/p.normal[2],b:-p.normal[1]/p.normal[2],c:p.constant/p.normal[2]}));
   const inside=(x,y)=>x>=b.x0-EPS&&x<=b.x1+EPS&&y>=b.y0-EPS&&y<=b.y1+EPS;
   for(let i=0;i<linear.length;i++)for(let j=i+1;j<linear.length;j++) {
@@ -201,8 +205,9 @@ function beamSpans(a,planes=null) {
   const cols=[...a.columns].sort((a,b)=>a.at-b.at||compareText(a.id,b.id)),size=c=>a.axis==='length'?c.width:c.depth;
   const profileLength=(start,end)=>{
     if(!planes)return end-start;
-    const point=at=>a.axis==='length'?[at,a.position]:[a.position,at],p=point(start),q=point(end),ts=[start,end];
-    for(let i=0;i<planes.length;i++)for(let j=i+1;j<planes.length;j++) {
+    const point=at=>a.axis==='length'?[at,a.position]:[a.position,at],p=point(start),q=point(end),ts=[start,end],compound=compoundRoofs.get(planes);
+    if(compound)ts.push(...compound.stationsAlong(p,q).map(f=>start+(end-start)*f));
+    else for(let i=0;i<planes.length;i++)for(let j=i+1;j<planes.length;j++) {
       const u=planes[i],v=planes[j],n=u.normal.map((x,k)=>x/u.normal[2]-v.normal[k]/v.normal[2]),c=u.constant/u.normal[2]-v.constant/v.normal[2];
       const d=n[0]*(q[0]-p[0])+n[1]*(q[1]-p[1]);if(Math.abs(d)>EPS){const f=(c-n[0]*p[0]-n[1]*p[1])/d;if(f>EPS&&f<1-EPS)ts.push(start+(end-start)*f);}
     }
@@ -228,7 +233,7 @@ function bodiesFor(a,state,c) {
       [[b.x0,b.y0,st.baseZ],[b.x0,b.y1,st.baseZ],[b.x0,b.y1,top],[b.x0,b.y0,top]];
     bodies.push({...partMeta,id:`support-wall-${a.id}`,kind:'bearing_wall',application:'bearing_wall',layup:a.layup,thickness:w,
       polygon,widthAxis:alongX?[1,0,0]:[0,1,0],lengthAxis:[0,0,1],strongAxis:'vertical',
-      extrusion:alongX?[0,w,0]:[w,0,0],clipPlanes:roof?c.roofPlanes.map(p=>({normal:[...p.normal],constant:p.constant})):[],
+      extrusion:alongX?[0,w,0]:[w,0,0],clipPlanes:roof?planesOver(c.roofPlanes,b).map(p=>({normal:[...p.normal],constant:p.constant})):[],
       regionId:`support-wall-${a.id}`,floorNumber:roof?null:a.supportedFloor,bounds:{...b,z0:st.baseZ,z1:top},
       footprint:footprint(b),footprintPolygon:rectangle(b,0).map(p=>p.slice(0,2)),source:source(a.id),status:'conceptual'});
   } else {
@@ -260,7 +265,7 @@ function bodiesFor(a,state,c) {
         z1=roof?roofExtrema(c.roofPlanes,bb).max-a.beam.depth:top-a.beam.depth,lengthIn=(roof?height(c.roofPlanes,x,y)-a.beam.depth:z1)-st.baseZ;
       bodies.push({...partMeta,id:`support-column-${col.id}`,columnId:col.id,application:'column',kind:'column',material:col.material,
         polygon:rectangle(bb,z1),extrusion:[0,0,st.baseZ-z1],thickness:z1-st.baseZ,widthAxis:[1,0,0],lengthAxis:[0,0,1],strongAxis:'vertical',
-        operations:[],clipPlanes:roof?c.roofPlanes.map(p=>({normal:[...p.normal],constant:p.constant-a.beam.depth*p.normal[2]})):[],
+        operations:[],clipPlanes:roof?planesOver(c.roofPlanes,bb).map(p=>({normal:[...p.normal],constant:p.constant-a.beam.depth*p.normal[2]})):[],
         bounds:{...bb,z0:st.baseZ,z1},footprint:footprint(bb),footprintPolygon:rectangle(bb,0).map(p=>p.slice(0,2)),
         sectionWidthIn:col.width,sectionDepthIn:col.depth,lengthIn,projectedLengthIn:lengthIn,
         source:source(a.id),status:'conceptual'});

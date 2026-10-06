@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {defaults,cloneState,build} from './model.mjs';
 import {buildSolids} from './solid.mjs';
 import {materialQuantities} from './materials.mjs';
-import {footprintAreaIn2,resizeFootprint,occupiedRectangles,expandedFootprintRectangles} from './footprint.mjs';
+import {footprintAreaIn2,resizeFootprint,occupiedRectangles,expandedFootprintRectangles,rectangleUnion} from './footprint.mjs';
 import {createSupportContext} from './support-context.mjs';
 import {createSupportGeometry} from './support-geometry.mjs';
 import {recommendSupports} from './support-recommendations.mjs';
@@ -39,8 +39,11 @@ test('custom occupied floors and roof faces exclude missing wings across roof ty
 test('custom roof coverage fills a missing wing only inside the explicit anisotropic overhang margin',()=>{
   for(const ridge of ['length','width']) {
     const s=lShape({roof:'hip',ridge,eaveOverhang:12,rakeOverhang:6}),context=createSupportContext(s);
-    const xOutsetIn=ridge==='length'?6:12,yOutsetIn=ridge==='length'?12:6;
-    const expected=expandedFootprintRectangles(s,{xOutsetIn,yOutsetIn}).reduce((sum,r)=>sum+(r.x1-r.x0)*(r.y1-r.y0),0);
+    let xOutsetIn=ridge==='length'?6:12,yOutsetIn=ridge==='length'?12:6;
+    let expected=expandedFootprintRectangles(s,{xOutsetIn,yOutsetIn}).reduce((sum,r)=>sum+(r.x1-r.x0)*(r.y1-r.y0),0);
+    // A compound roof covers each wing's own roof rectangle (its eaves and ends overhang by their own amounts), so the
+    // missing wing is filled only inside the larger overhang.
+    if(context.compoundRoof){expected=rectangleUnion(context.compoundRoof.summary.wings.map(w=>w.roofRect)).reduce((sum,r)=>sum+(r.x1-r.x0)*(r.y1-r.y0),0);xOutsetIn=yOutsetIn=12;}
     near(context.roofDomains.reduce((sum,d)=>sum+area(d.polygon),0),expected);
     for(const d of context.roofDomains) {
       const x0=Math.min(...d.polygon.map(p=>p[0])),x1=Math.max(...d.polygon.map(p=>p[0]));
