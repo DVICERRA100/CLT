@@ -29,6 +29,17 @@ test('every gable wing gets a ridge beam under its ridge; a wing ridge rests on 
  assert.ok(r.built.solids.parts.every(p=>validateSolid(p).valid));
 });
 
+test('a wide stepped house gets roof lines around its main ridge, and each wing ridge rests on the nearest one',async()=>{
+ const {fitShape}=await import('./builder-resize.mjs'),stepped=fitShape(ranch,'stepped').project;
+ for(const storyHeights of [[108],[108,99]]){const r=solve(refitForShell(stepped,{...structuredClone(stepped.shell),storyHeights})),list=r.project.shell.supportLayout.assemblies;
+  assert.equal(r.buildable,true,String(storyHeights.length));
+  const lines=list.filter(a=>a.id.startsWith('auto-line-roof-')),wings=list.filter(a=>/^auto-ridge-wing-/.test(a.id));
+  assert.ok(lines.length>=2&&lines.every(a=>a.axis==='width'));assert.equal(wings.length,2);
+  // Each wing ridge stops against a roof line's side rather than crossing it.
+  for(const w of wings)assert.ok(lines.some(l=>Math.abs(w.start-(l.position+l.beam.width/2))<1e-6||Math.abs(w.start-(l.position+3))<1e-6));
+ }
+});
+
 test('hip and mixed wing roofs, porches and a second floor all build',()=>{
  const hip=solve(variant({roof:'hip'}));assert.equal(hip.buildable,true);assert.ok(!hip.project.shell.supportLayout.assemblies.some(a=>a.id.startsWith('auto-ridge-')));
  const mixed=solve(variant({roofWings:{[wingId]:{roof:'hip',pitch:5,eaveOverhang:12,rakeOverhang:12}}}));assert.equal(mixed.buildable,true);

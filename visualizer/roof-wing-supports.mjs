@@ -22,9 +22,11 @@ export function wingRidgeBeams(shell,prefix){
  for(const w of wings){const r=lines.get(w.id);if(!r)continue;
   let lo=r.start,hi=r.end,rest=null;
   // Where the ridge ends in another roof whose ridge beam crosses straight ahead, the beam runs on to that beam's side.
-  const host=w.parent&&lines.get(w.parent);
-  if(r.junctionEnd&&host&&host.axis!==r.axis&&r.position>host.start+3&&r.position<host.end-3){
-   const face=host.position+(r.junctionEnd==='start'?3:-3);if(r.junctionEnd==='start'&&face<lo){lo=face;rest='start';}if(r.junctionEnd==='end'&&face>hi){hi=face;rest='end';}}
+  // A roof beam the planner already put across the way (nearer than that ridge) takes the end instead.
+  const host=w.parent&&lines.get(w.parent),across=shell.supportLayout.assemblies.filter(a=>a.supportedFloor==='roof'&&a.kind==='beam_columns'&&!a.id.startsWith(prefix)&&a.axis!==r.axis&&a.start<r.position-3&&a.end>r.position+3).map(a=>({position:a.position,half:a.beam.width/2}));
+  if(r.junctionEnd&&host&&host.axis!==r.axis&&r.position>host.start+3&&r.position<host.end-3)across.push({position:host.position,half:3});
+  if(r.junctionEnd){const start=r.junctionEnd==='start',faces=across.map(a=>a.position+(start?a.half:-a.half)).filter(f=>start?f<lo:f>hi).sort((m,n)=>start?n-m:m-n);
+   if(faces.length){if(start)lo=faces[0];else hi=faces[0];rest=r.junctionEnd;}}
   runsAt(r.axis,r.position).map(([a,b])=>[Math.max(a,lo),Math.min(b,hi)]).filter(([a,b])=>b-a>2*POST).forEach(([a,b],i)=>{
    const id=prefix+(w.id==='main'?'':w.id+'-')+(i+1),columns=[];
    if(rest!=='start'||a>lo+1e-6)columns.push(column(id+'-a',a+POST/2));if(rest!=='end'||b<hi-1e-6)columns.push(column(id+'-b',b-POST/2));

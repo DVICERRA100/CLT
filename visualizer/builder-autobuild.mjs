@@ -478,12 +478,13 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
   for(const g of groups){
    const q=g[0].axis==='length'?0:1,c=1-q,max=g.map(l=>l.roof?roofMax:floorMax);if(max.some(m=>!(m>0))){failed=true;break;}
    const info=g.map(l=>{const floor=floorOf(l.level);return {...l,floor,runs:wallRuns(floor).filter(r=>r.q===q),stairs:[...(floor?.stairs??[]).flatMap(st=>stairGeometry(s,l.level,st).footprints),...(floorOf(l.level-1)?.stairs??[]).flatMap(st=>stairGeometry(s,l.level-1,st).openings)],zones:open.filter(z=>z.story===l.level)};});
-   const ridgeAt=g.at(-1).roof&&s.roof==='gable'?(c===0?s.length:s.width)/2:null;
+   // Ridge beams are free lines on the roof level: the middle of a plain gable, or each gable wing's own ridge (roof-wings.mjs).
+   const ridges=!g.at(-1).roof?[]:ctx.compoundRoof?ctx.compoundRoof.summary.wings.filter(w=>w.roof==='gable'&&w.ridgeLine&&(w.ridgeLine.axis==='width')===(c===0)).map(w=>w.ridgeLine.position):s.roof==='gable'?[(c===0?s.length:s.width)/2]:[];
    for(const d of ctx.occupiedDomains.filter(d=>d.storyIndex===g[0].level-1)){
     const u0=q===0?d.x0:d.y0,u1=q===0?d.x1:d.y1,v0=(c===0?d.x0:d.y0)-t/2,v1=(c===0?d.x1:d.y1)+t/2,full=r=>r.lo<=u0+1e-6&&r.hi>=u1-1e-6;
     const cost=(v,k)=>{const L=info[k];
      if(L.stairs.some(r=>v>(c===0?r.x0:r.y0)+1e-6&&v<(c===0?r.x1:r.y1)-1e-6&&(q===0?r.x1:r.y1)>u0&&(q===0?r.x0:r.y0)<u1))return Infinity;
-     if(ridgeAt!==null&&k===g.length-1&&Math.abs(v-ridgeAt)<MIN_GAP_IN)return Infinity;
+     if(k===g.length-1&&ridges.some(r=>Math.abs(v-r)<MIN_GAP_IN))return Infinity;
      if(L.zones.some(z=>{const a=c===0?z.x:z.y,b=a+(c===0?z.width:z.depth),ua=q===0?z.x:z.y,ub=ua+(q===0?z.width:z.depth);return v>a&&v<b&&ub-ua>=u1-u0-24;}))return Infinity;
      // On a wall of this floor almost free; along a partial wall the posts hide in it; otherwise a new beam.
      const run=L.runs.find(r=>Math.abs(r.at-v)<1e-6);if(!run)return 1;
@@ -492,9 +493,9 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
     const grid=g.length>2?12:6,positions=new Set();
     for(let v=Math.ceil((v0+POST)/grid)*grid;v<v1-POST;v+=grid)positions.add(v);
     for(const L of info)for(const r of L.runs)if(r.at>v0+POST&&r.at<v1-POST)positions.add(r.at);
-    if(ridgeAt!==null)positions.add(ridgeAt);
-    const picked=jointLines(v0,v1,max,[...positions].sort((a,b)=>a-b),cost,v=>ridgeAt!==null&&Math.abs(v-ridgeAt)<1e-6);if(!picked){failed=true;break;}
-    for(const {at,m} of picked)g.forEach((L,k)=>{if(m>>k&1&&!(ridgeAt!==null&&k===g.length-1&&Math.abs(at-ridgeAt)<1e-6)){if(!lines.has(L.level))lines.set(L.level,[]);lines.get(L.level).push({...L,v:at,domain:d,q,c});}});
+    for(const r of ridges)positions.add(r);
+    const picked=jointLines(v0,v1,max,[...positions].sort((a,b)=>a-b),cost,v=>ridges.some(r=>Math.abs(v-r)<1e-6));if(!picked){failed=true;break;}
+    for(const {at,m} of picked)g.forEach((L,k)=>{if(m>>k&1&&!(k===g.length-1&&ridges.some(r=>Math.abs(at-r)<1e-6))){if(!lines.has(L.level))lines.set(L.level,[]);lines.get(L.level).push({...L,v:at,domain:d,q,c});}});
    }
    if(failed)break;
   }
