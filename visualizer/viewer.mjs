@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {enclosureEdges,resizeFootprint,effectiveEnclosure} from './footprint.mjs';
+import {lookTexture,lookRoughness,lookGeometry} from './viewer-look.mjs';
 
 const COLORS = {wall:0xd9bf88, bearing_wall:0xe0cc9f, gable:0xd9bf88, roof:0x82918b, floor:0xbfa16b, balcony:0x73a69d, spline:0xd38853};
 const TIMBER_COLORS = {glulam:0x9b6a45, generic_timber:0x9aa76a};
@@ -31,6 +32,8 @@ export function viewerPieceVisible(piece, {floorMode = 'all', floorLevel = null,
   // Existing slab-only/through modes keep their original indexing and behavior.
   if (floorMode === 'builder') {
     if (['roof','gable'].includes(piece.application)) return false;
+    // The exterior look decorates the 3D house; a floor plan stays clean.
+    if (!planBeams && piece.lookLayer) return false;
     // A plan draws overhead beams as dashed lines over the floor, not as solids that read like walls.
     if (!planBeams && piece.application === 'beam') return false;
     const floor = piece.floorLevel ?? viewerOwnerFloorNumber(piece);
@@ -64,6 +67,8 @@ export function viewerViewportFit({width,height,usableViewport=null,halfWidth,ha
 export function viewerMaterialColor(part, {selectedId = null, selectedSupportAssemblyId = null, highlightedSupportAssemblyIds = [], selectedExteriorSegmentId = null, infeasible = false, cap = false} = {}) {
   if (viewerPartSelected(part, selectedId, selectedSupportAssemblyId, highlightedSupportAssemblyIds, selectedExteriorSegmentId)) return 0xe5a571;
   if (infeasible) return 0xd5806c;
+  // The owner's exterior look (builder-look-parts.mjs) names its own colour; a pattern tints it.
+  if (part.lookColor !== undefined) return part.lookColor;
   if (part.material === 'drywall' || part.finish === 'painted') return cap ? 0xd6d0c2 : 0xeeeae1;
   if (part.material === 'steel') return 0x4f555b;
   // Timber sections retain their material identity on a cut face too.
@@ -146,7 +151,7 @@ export function viewerSupportDisplayOffset(part, parts, bounds) {
 const vector = a => new THREE.Vector3(...a);
 // Identity of a part's displayed shape: the same piece with the same vertices and triangles keeps its mesh.
 export function viewerGeometryKey(part) {
-  let key = (part.pieceId || part.id) + '|' + part.application + '|' + (part.material ?? '') + '|';
+  let key = (part.pieceId || part.id) + '|' + part.application + '|' + (part.material ?? '') + '|' + (part.lookTexture ?? '') + '|';
   for (const v of part.vertices) key += v[0].toFixed(3) + ',' + v[1].toFixed(3) + ',' + v[2].toFixed(3) + ';';
   return key + '|' + part.triangles.map(t => t.join(',')).join(';');
 }
@@ -166,6 +171,7 @@ function disposeGroup(group) {
 }
 
 function indexedGeometry(part) {
+  if (part.lookTexture && part.lookTile) return lookGeometry(part, part.lookTile);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(part.vertices.flat(), 3));
   geometry.setIndex(part.triangles.flat());
@@ -405,9 +411,10 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
   function materialFor(part, cap = false) {
     return new THREE.MeshStandardMaterial({
       color:partColor(part, cap),
-      roughness:.86, metalness:0, flatShading:true, side:THREE.FrontSide,
+      roughness:part.lookTexture ? lookRoughness(part.lookTexture) : .86, metalness:0, flatShading:true, side:THREE.FrontSide,
       polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1,
-      clippingPlanes:clipPlanes(cap)
+      clippingPlanes:clipPlanes(cap),
+      ...(!cap && part.lookTexture ? {map:lookTexture(part.lookTexture)} : {})
     });
   }
   function applySelection() {
@@ -516,12 +523,13 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
   }
   function rebuildCaps() {
     disposeGroup(capsGroup);
-    selectable = partItems.filter(item => item.visible).map(item => item.mesh);
+    // Decoration from the exterior look (railings, trim) is never picked; cladding and roofing pick their panel.
+    selectable = partItems.filter(item => item.visible && !item.part.noPick).map(item => item.mesh);
     // Inside faces of plan-cut solids are what the user sees as the cut fill, so they pick the same part.
-    if (planCutActive()) selectable.push(...partItems.filter(item => item.visible && item.back).map(item => item.back));
+    if (planCutActive()) selectable.push(...partItems.filter(item => item.visible && item.back && !item.part.noPick).map(item => item.back));
     if (options.section === false) return;
     for (const item of partItems) {
-      if (!item.visible) continue;
+      if (!item.visible || item.part.lookLayer) continue;
       const localX = sectionPlane.constant - item.group.position.x;
       const geometry = sectionCap(item.part, localX);
       if (!geometry) continue;
