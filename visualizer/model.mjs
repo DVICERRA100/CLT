@@ -5,6 +5,7 @@ import {createSupportContext} from './support-context.mjs';
 import {validateProjectMetadata} from './project-state.mjs';
 import {cloneFootprint,validateFootprint,isCustomFootprint,footprintWallStrips,porchSideStrips,enclosureEdges,occupiedRectangles,resizeFootprint,rectangleDifference} from './footprint.mjs';
 import {measurePrismVolume} from './solid.mjs';
+import {cutoutsForPiece} from './openings-cut.mjs';
 const EPS = 1e-8;
 const LAYUPS = ['TL300S', 'TL500S', 'TL700S'];
 const FIXED_THICKNESS = { TL300S: 4.125, TL500S: 6.875, TL700S: 9.625 };
@@ -183,7 +184,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
     sourceHorizontalClearanceIn:s.joint==='half_lap'?horizontalClearance:null,
     panelGapAssumption:s.joint==='recessed_spline'?{kind:'chosen_assumption',valueIn:s.splinePanelGap,sourceMaximumIn:rule.panel_gap_max_in,manufacturerFixedValue:false}:null,
     sourcedLimits:s.joint==='recessed_spline'?{panelGapMaxIn:rule.panel_gap_max_in,edgeClearanceMinIn:rule.spline_edge_clearance_min_in,edgeClearanceMaxIn:rule.spline_edge_clearance_max_in}:s.joint==='half_lap'?{shoulderClearanceIn:rule.shoulder_clearance_in}:null};
-  let pieces=[],seams=[],regions=[],serial=0,seamSerial=0;
+  let pieces=[],seams=[],regions=[],serial=0,seamSerial=0;const cutoutRecords=[];
   // Stairwells are cut out of the floor they pass through; the floor around them is panelled as usual.
   function cutRect(poly,r){let out=poly;for(const [axis,v,keepAbove] of [[0,r.x0,true],[0,r.x1,false],[1,r.y0,true],[1,r.y1,false]]){const next=[];for(let i=0;i<out.length;i++){const a=out[i],b=out[(i+1)%out.length],da=keepAbove?a[axis]-v:v-a[axis],db=keepAbove?b[axis]-v:v-b[axis];if(da>=-EPS)next.push([...a]);if((da>EPS&&db< -EPS)||(da< -EPS&&db>EPS)){const t=da/(da-db);next.push(a.map((q,j)=>q+(b[j]-q)*t));}}out=next;if(out.length<3)return [];}return out;}
   function floorAroundOpenings(domain,d){
@@ -231,6 +232,11 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
       if(supports.active||customFootprint)for(const key of ['targetKind','ownerStoryIndex','surfaceId','baseDomainId','faceId','roofFaceId','roofSegmentIndex','segmentId','footprintPolygon','panelSurfaceLengthIn','panelProjectedClearSpanIn','projectedPanelClearSpanIn','projectedClearSpanIn','slopeClearSpanIn','roofProjectedClearSpanIn','roofSlopeClearSpanIn','panelProjectedLengthIn','projectedPanelLengthIn','projectedIntervalIn','slopeIntervalIn','supportCondition','fullySupported','missingBearing','unsupportedStrip','spanMetric','stockLengthMeaning'])if(d[key]!==undefined)p[key]=structuredClone(d[key]);
       if(d.bayId){p.panelCutLengthIn=p.cutLength;p.requiredPanelLengthIn=p.cutLength;}
       if(p.cutWidth<=EPS||p.cutLength<=EPS)continue;
+      // Doors, windows and garage doors are machined out of the whole panel: its blank is unchanged, its net area is not.
+      if(wallAdapter?.cutouts?.length&&['wall','bearing_wall'].includes(d.application)){
+        const cut=cutoutsForPiece(p,wallAdapter.cutouts);
+        if(cut.operations.length){p.operations.push(...cut.operations);p.cutoutAreaIn2=cut.areaIn2;p.area=Math.max(0,p.area-cut.areaIn2);cutoutRecords.push(...cut.offcuts.map(o=>({...o,pieceId:p.id})));if(p.area<=EPS&&cut.areaIn2>EPS){cutoutRecords.length-=cut.offcuts.length;continue;}}
+      }
       pieces.push(p);group.push({p,bi,a,b});
     }
     for(let i=1;i<group.length;i++) {
@@ -367,7 +373,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
     balconyAreaIn2:recessGeometry.balconyAreaIn2??0,review:[...recessGeometry.review,...(partitionConnections.length?[`${partitionConnections.length} touching recess floor-domain interfaces have no modeled matching/profile connection; no cross-grain rotation, span splice or approval is inferred.`]:[])],structuralApproval:false};
   const splineArea=seams.reduce((n,j)=>n+(j.splineSpec?area(j.splineSpec.polygon):0),0);
   const customSplineVolume=customFootprint&&s.splineThickness!==null?seams.reduce((n,j)=>n+(j.splineSpec?measurePrismVolume({...j.splineSpec,operations:[]}):0),0):null;
-  const seamLength=seams.reduce((n,j)=>n+j.length,0),operationCount=pieces.reduce((n,p)=>n+p.operations.length,0);
+  const seamLength=seams.reduce((n,j)=>n+j.length,0),operationCount=pieces.reduce((n,p)=>n+p.operations.filter(o=>o.kind!=='cutout').length,0);
   const joint={id:s.joint,label:rule.label,nominalOverlapIn:s.joint==='half_lap'?rule.nominal_overlap_in:0,effectiveOverlapIn:effectiveOverlap,
     panelGapIn:s.joint==='recessed_spline'?s.splinePanelGap:null,horizontalClearanceIn:horizontalClearance,
     recessWidthIn:s.joint==='recessed_spline'?rule.recess_width_in:null,splineWidthIn:s.joint==='recessed_spline'?rule.spline_width_in:null,preferredRecessDepthIn:s.joint==='recessed_spline'?rule.preferred_recess_depth_in:null,
@@ -392,7 +398,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
   supports.endSeams=supportEndSeams;
   supports.partitionConnections=(supports.partitionConnections||[]).map(connection=>({...connection,participantIds:pieces.filter(p=>connection.regionIds.includes(p.regionId)).map(p=>p.id),operationsModeled:false,status:'unmodeled',structuralStatus:'NOT_EVALUATED',structuralApproval:false}));
   if(supports.partitionConnections.length){joint.excludedJoints.push('roof support width-strip lateral domain interfaces');supports.review.push(`${supports.partitionConnections.length} roof width-strip interfaces have no modeled matching/profile connection; separate slope-face domains retain their grain, and lateral connections remain unresolved.`);}
-  return {pieces,seams:[...seams,...supportEndSeams],regions,joint,recess,supports,partitionConnections:[...partitionConnections,...supports.partitionConnections],guardOutlines,stories:storyRecords,t,rt,ft,floorSlabThickness:ft,U,V,rise,roofSlope:measuredRoofSlope,roofBlank:requiredRoofBlank,cos,eaveZ,roofPlanes:roofPlanes.map(p=>({...p,normal:[...p.normal]})),occupiedDomains:context.occupiedDomains,baseFloorDomains:context.floorDomains,baseRoofDomains:context.roofDomains,floorArea,balconyArea,splineArea,operationCount,...(customFootprint?{footprintGeometry:{...context.footprintGeometry,exteriorEdges:enclosureEdges(s),structuralApproval:false}}:{})};
+  return {pieces,cutouts:cutoutRecords,seams:[...seams,...supportEndSeams],regions,joint,recess,supports,partitionConnections:[...partitionConnections,...supports.partitionConnections],guardOutlines,stories:storyRecords,t,rt,ft,floorSlabThickness:ft,U,V,rise,roofSlope:measuredRoofSlope,roofBlank:requiredRoofBlank,cos,eaveZ,roofPlanes:roofPlanes.map(p=>({...p,normal:[...p.normal]})),occupiedDomains:context.occupiedDomains,baseFloorDomains:context.floorDomains,baseRoofDomains:context.roofDomains,floorArea,balconyArea,splineArea,operationCount,...(customFootprint?{footprintGeometry:{...context.footprintGeometry,exteriorEdges:enclosureEdges(s),structuralApproval:false}}:{})};
 }
 function pack(pieces,catalog,kerf,order,stockTarget) {
   const stocks=[],bad=[];
@@ -445,7 +451,7 @@ export function buildWithWallDomains(state,catalog,jointRules,wallAdapter=null) 
   for(const piece of best.pieces){piece.stockId=null;piece.sku=null;}
   const byId=new Map(best.pieces.map(piece=>[piece.id,piece]));
   for(const st of best.stocks)for(const a of st.assignments){const piece=byId.get(a.piece);piece.stockId=st.id;piece.sku=st.sku;}
-  const installed=best.pieces.reduce((n,p)=>n+p.area,0),assigned=best.pieces.filter(p=>p.stockId),feasible=assigned.reduce((n,p)=>n+p.area,0);
+  const installed=best.pieces.reduce((n,p)=>n+p.area,0),assigned=best.pieces.filter(p=>p.stockId),feasible=assigned.reduce((n,p)=>n+p.area+(p.cutoutAreaIn2??0),0);
   const allBlank=best.pieces.reduce((n,p)=>n+p.cutWidth*p.cutLength,0),blank=assigned.reduce((n,p)=>n+p.cutWidth*p.cutLength,0);
   const offcuts=best.stocks.flatMap(st=>st.free.map(f=>({...f,stockId:st.id,area:f.w*f.l})));
   const reusable=offcuts.filter(f=>f.w>=12&&f.l>=12).reduce((n,f)=>n+f.area,0),remaining=offcuts.reduce((n,f)=>n+f.area,0),purchased=best.score[1];
@@ -468,7 +474,7 @@ export function buildWithWallDomains(state,catalog,jointRules,wallAdapter=null) 
       partialPurchasedFt2:purchased/144,partialBlankFt2:blank/144,partialReusableFt2:reusable/144,partialScrapFt2:Math.max(0,purchased-feasible-reusable)/144,
       partialKerfFt2:Math.max(0,purchased-blank-remaining)/144,floorFt2:best.floorArea/144,balconyFt2:best.balconyArea/144,splineAreaFt2:s.joint==='recessed_spline'?best.splineArea/144:0,
       splineLengthFt:best.joint.plywoodSplineLengthFt,splineVolumeIn3:best.joint.plywoodSplineVolumeIn3,splineStockCount:best.joint.plywoodSplineStockCount,
-      edgeProfileOperations:best.operationCount,physicalCltVolumeIn3:null,removedVolumeIn3:null,stockCount:incomplete?null:best.stocks.length,partialStockCount:best.stocks.length},
+      edgeProfileOperations:best.operationCount,...(best.cutouts.length?{cutoutFt2:best.pieces.reduce((n,p)=>n+(p.cutoutAreaIn2??0),0)/144,cutoutCount:best.cutouts.length,cutoutOffcutFt2:best.cutouts.reduce((n,o)=>n+o.areaIn2,0)/144,cutoutReusableFt2:best.cutouts.filter(o=>o.reusablePotential).reduce((n,o)=>n+o.areaIn2,0)/144}:{}),physicalCltVolumeIn3:null,removedVolumeIn3:null,stockCount:incomplete?null:best.stocks.length,partialStockCount:best.stocks.length},
   };
 }
 export function saveState(s) {
