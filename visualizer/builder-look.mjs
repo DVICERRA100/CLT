@@ -84,3 +84,8 @@ export const STARTER_LOOKS={
 };
 export const starterLook=id=>STARTER_LOOKS[id]?structuredClone(STARTER_LOOKS[id]):null;
 export const lookKey=look=>JSON.stringify(look);
+/** The owner's choices in words, for the design package. */
+export function lookNames(look){
+ const n=(list,id)=>list.find(x=>x.id===id).name;
+ return {wall:n(CLADDING,look.wall.kind)+' · '+nameOfColour(look.wall.color),roof:n(ROOFING,look.roof.kind)+' · '+nameOfColour(look.roof.color),trim:nameOfColour(look.trim),door:nameOfColour(look.door),windowFrame:nameOfColour(look.windowFrame),post:n(POSTS,look.post),rail:n(RAILS,look.rail)};
+}

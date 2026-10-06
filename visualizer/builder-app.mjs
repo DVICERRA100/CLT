@@ -22,7 +22,7 @@ import {applySliderPatch,withSupportsFrom,sliderSpec,sliderSpecs,endLength,witho
 import {sliderGuidance} from './builder-guidance.mjs';
 import {lookOf,lookWith,describeLook} from './builder-look.mjs';
 import {lookFeatures,finishQuantities} from './builder-look-parts.mjs';
-import {lookStepHTML} from './builder-look-ui.mjs';
+import {lookStepHTML,finishesHTML} from './builder-look-ui.mjs';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1226,6 +1226,7 @@ function openPackage({keepReceipt=false}={}){
   ...supports.filter(a=>a.id.startsWith('auto-ridge-')).map(a=>'The ridge beam spans '+dim(a.end-a.start)+' between the gable walls. Its size, and whether it needs posts along the way, needs design.'),
   ...(s.roof==='hip'?['Hip roof: the hip and ridge beams that carry the roof panels are not modelled here. Their layout, sizes and supports need design.']:[]),
   'Panel availability, lead time and price: ask Sterling or your supplier for a quote. No prices are included here.'];
+ try{h+=finishesHTML(lookOf(p),finishQuantities(p,b));}catch{}
  h+='<section><h2>What still needs engineering</h2><ul class="checklist">'+checks.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>';
  h+='<section><h2>Connections and lateral design</h2><p class="note">Not sized yet. No connector sizes or quantities are given here.</p><ul class="checklist">'+[
   'Panel-to-panel seams in walls, floors and roof ('+({recessed_spline:'plywood splines',half_lap:'half-laps',butt:'butt joints'}[s.joint]??'panel joints')+') and their screws.',

@@ -1,5 +1,5 @@
 // The Look step: picture tiles and colour swatches, no paragraphs. Hovering one shows it on the 3D house before it is picked.
-import {CLADDING,ROOFING,POSTS,RAILS,PALETTES,wallPalette} from './builder-look.mjs';
+import {CLADDING,ROOFING,POSTS,RAILS,PALETTES,wallPalette,lookNames} from './builder-look.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // A small sample of the surface in the colour it has now, so the tile shows what you would get.
@@ -21,6 +21,19 @@ function swatches(label,spec,list,current){
  const now=list.find(c=>c.hex===current.toLowerCase());
  return '<p class="mini-label look-label">'+esc(label)+'<span>'+esc(now?.name??'Custom')+'</span></p><div class="swatches" role="group" aria-label="'+esc(label)+'">'+
   list.map(c=>'<button type="button" class="swatch" data-look="'+spec+':'+c.hex+'" aria-pressed="'+(c.hex===current.toLowerCase())+'" aria-label="'+esc(c.name)+'" title="'+esc(c.name)+'" style="--sw:'+c.hex+'"></button>').join('')+'</div>';
+}
+/**
+ * "Finishes" for the design package: what the owner picked and how much of each, measured from the 3D model before waste.
+ * Separate from the Sterling panels; no brands, no prices.
+ */
+export function finishesHTML(look,q){
+ const names=lookNames(look),n1=v=>v.toLocaleString(undefined,{maximumFractionDigits:0}),row=(what,choice,amount)=>'<tr><td>'+esc(what)+'</td><td>'+esc(choice)+'</td><td class="num">'+esc(amount)+'</td></tr>';
+ return '<section><h2>Finishes</h2><table><thead><tr><th>Part of the house</th><th>Your choice</th><th class="num">Amount</th></tr></thead><tbody>'+
+  row('Outside walls',names.wall,n1(q.cladding.areaFt2)+' ft²')+row('Roof',names.roof,n1(q.roof.areaFt2)+' ft²')+
+  row('Trim',names.trim,n1(q.trim.lengthFt)+' ft')+row('Doors',names.door,'')+row('Window frames',names.windowFrame,'')+
+  (q.porchPosts.count?row('Porch posts',names.post,q.porchPosts.count+(q.porchPosts.count===1?' post':' posts')):'')+
+  (q.railing.lengthFt?row('Porch and balcony railing',names.rail,n1(q.railing.lengthFt)+' ft'):'')+
+  '</tbody></table><p class="note">Measured from the 3D model, before any waste. Outside walls are net of doors and windows; trim is corner boards, roof edges and door and window casings. These are separate from the Sterling CLT panels above.</p></section>';
 }
 /**
  * @param look the owner's look (lookOf)
