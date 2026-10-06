@@ -5,6 +5,7 @@ import {validateIntent,validateDesignMetadata} from './project-state.mjs';
 import {createSupportGeometry,isPorchSupport} from './support-geometry.mjs';
 import {stairProblem,autoPlaceStair,STAIR_RULES,STAIR_SHAPES} from './builder-stairs.mjs';
 import {createSupportContext} from './support-context.mjs';
+import {validateLook} from './builder-look.mjs';
 
 const EPS=1e-7,FORMAT='sterling-house-builder-v3';
 const TYPES=['framed','clt','beam_posts','beam_clt','mixed'];
@@ -247,7 +248,9 @@ export function attachOpenings(project,{reach=60}={}){
 }
 export const CONSTRUCTION_LOCKS=['floorAxis','floorPly','roofPly','wallPly','ridge'];
 export function validateBuilderProject(project){
-  fields(project,['version','shell','architecture','requirements'],'Builder project',['legacyMetadata','migrationNotes','construction']);if(project.version!==3)throw Error('Unsupported builder project version');validateShell(project.shell);
+  fields(project,['version','shell','architecture','requirements'],'Builder project',['legacyMetadata','migrationNotes','construction','look']);if(project.version!==3)throw Error('Unsupported builder project version');validateShell(project.shell);
+  // The owner's exterior look (builder-look.mjs): display only, so it never enters builderSignature or the solver.
+  if(project.look!==undefined)validateLook(project.look);
   // Optional builder overrides: a locked choice is kept instead of being chosen automatically.
   if(project.construction!==undefined){fields(project.construction,['locks'],'Construction');fields(project.construction.locks,[],'Construction locks',CONSTRUCTION_LOCKS);for(const key of Object.keys(project.construction.locks))boolean(project.construction.locks[key],'Construction lock '+key);}
   if(project.legacyMetadata){fields(project.legacyMetadata,[],'Legacy metadata',['intent','design']);if(project.legacyMetadata.intent)validateIntent(project.legacyMetadata.intent);if(project.legacyMetadata.design)validateDesignMetadata(project.legacyMetadata.design);}
@@ -522,6 +525,8 @@ const dimensionWords=inches=>{const f=Math.floor(inches/12),i=Math.round(inches-
 export function applyBuilderCommand(project,command){
   validateBuilderProject(project);if(!command||typeof command!=='object'||typeof command.type!=='string')throw Error('Provide a builder command');
   if(command.type==='batch'){fields(command,['type','commands'],'Batch command');dense(command.commands,'Batch commands');if(command.commands.length>100)throw Error('Use at most 100 commands in one edit');return command.commands.reduce((p,c)=>applyBuilderCommand(p,c),copy(project));}
+  // A look is display only: it replaces the stored look and touches nothing else.
+  if(command.type==='setLook'){fields(command,['type','look'],'Look command');const next=copy(project);next.look=validateLook(command.look);return validateBuilderProject(next);}
   const next=copy(project),c=command;let floor;
   if(!['setShell','setRequirements','setConstructionLocks'].includes(c.type))floor=getFloor(next,c.level);
   switch(c.type){
@@ -635,7 +640,7 @@ export function addMissingStairs(project){
   return next;
 }
 
-export function builderSignature(project){validateBuilderProject(project);return JSON.stringify(canonical(project));}
+export function builderSignature(project){validateBuilderProject(project);const {look:_look,...rest}=project;return JSON.stringify(canonical(rest));}
 export function snapBuilderPoint(project,level,input,{grid=12,enabled=true,altKey=false,tolerance=6}={}){
   point(input);finite(grid,'Snap grid');nonnegative(tolerance,'Snap tolerance');if(grid<=0)throw Error('Snap grid must be positive');const floor=getFloor(project,level);if(!enabled||altKey)return {point:[...input],guides:[]};
   const points=floor.walls.flatMap(w=>[{point:w.a,id:w.id},{point:w.b,id:w.id}]).concat(floor.columns.map(c=>({point:c.point,id:c.id}))),result=[...input],guides=[];

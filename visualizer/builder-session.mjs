@@ -38,7 +38,11 @@ function getState(){return {beamNotes:[...beamNotes],project,built,canUndo:past.
   beamNotes=[];try{const r=refitOwnerBeams(project,next);next=r.project;beamNotes=r.notes;}catch{}
   validateBuilderProject(next);
   const beforeSignature=builderSignature(project),signature=builderSignature(next);
-  if(signature===beforeSignature){advance();return getState();}
+  if(signature===beforeSignature){
+   // A look is display only (builder-look.mjs): nothing to rebuild, but changing it is its own Undo step.
+   if(JSON.stringify(next.look??null)===JSON.stringify(project.look??null)){advance();return getState();}
+   past.push(project);if(past.length>80)past.shift();future.length=0;project=structuredClone(next);advance();return getState();
+  }
   const nextBuilt=buildBuilderProject(next,catalog,joints);
   const eligible=allowAutomatic&&geometryKey(next)!==geometryKey(project);
   past.push(project);if(past.length>80)past.shift();future.length=0;
