@@ -253,6 +253,11 @@ export function lookDisplayParts(solids,{project,built,look=lookOf(project)}){
  g.rails.forEach((r,i)=>layer('look-rail-'+i,trimMeta(r.level,'railing'),r.solid,{lookColor:trim,noPick:true,floorLevel:r.level}));
  return {...solids,parts};
 }
+/** What the Look step can show for this house: porch posts, and open porch or balcony edges to rail. */
+export function lookFeatures(project){
+ const shell=project.shell,porch=a=>{try{return isPorchSupport(a,shell);}catch{return false;}};
+ return {posts:shell.supportLayout.assemblies.filter(porch).reduce((n,a)=>n+(a.columns?.length??0),0),edges:recessCutRectangles(shell).length};
+}
 /**
  * What the finishes need, as plain geometry (no prices, no brands): cladding area net of openings, roof surface, trim
  * and railing lengths, porch posts. Independent of Sterling's panel counts and never changes them.

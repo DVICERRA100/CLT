@@ -94,6 +94,8 @@ test('every starter has a valid, distinct, tasteful look and the blank start use
   if(s.id==='blank'){assert.equal(p.look,undefined);continue;}
   assert.ok(p.look,s.id+' has a look');assert.deepEqual(validateLook(p.look),p.look,s.id+' stores a complete look');
   assert.ok(wallPalette(p.look.wall.kind).some(c=>c.hex===p.look.wall.color),s.id+' wall colour belongs to its cladding');
+  // Every colour is one the panel offers, so the step never has to say "Custom" for a starter.
+  for(const [list,hex] of [[PALETTES.roof,p.look.roof.color],[PALETTES.trim,p.look.trim],[PALETTES.door,p.look.door],[PALETTES.frame,p.look.windowFrame]])assert.ok(list.some(c=>c.hex===hex),s.id+' '+hex);
   seen.add(JSON.stringify([p.look.wall,p.look.roof]));
  }
  assert.equal(seen.size,starters.length-1,'each starter looks different');

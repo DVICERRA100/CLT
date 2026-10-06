@@ -20,6 +20,9 @@ import {ROOM_USES} from './builder-model.mjs';
 import {stairGeometry,autoPlaceStair,fitStairNear,reshapedStair,reversedStair,turnedStair,stairShapeProblem,straightCeilingIn,STAIR_SHAPES} from './builder-stairs.mjs';
 import {applySliderPatch,withSupportsFrom,sliderSpec,sliderSpecs,endLength,withoutAutoSupports} from './builder-sliders.mjs';
 import {sliderGuidance} from './builder-guidance.mjs';
+import {lookOf,lookWith,describeLook} from './builder-look.mjs';
+import {lookFeatures,finishQuantities} from './builder-look-parts.mjs';
+import {lookStepHTML} from './builder-look-ui.mjs';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -594,6 +597,7 @@ const categories=[
  ['floors','Floors','<path d="M4 20h16M4 14h16M4 8h16M6 20V8l6-5 6 5v12"/>'],
  ['roof','Roof','<path d="M2 12 12 4l10 8M5 10v10h14V10"/>'],
  ['porch','Porch','<path d="M3 20h18M5 20V9h14v11M5 9l7-5 7 5M9 20v-6h6v6"/>'],
+ ['look','Look','<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2.2-.9 2.2-2 0-.6-.3-1-.6-1.4-.3-.3-.5-.7-.5-1.2 0-1.1.9-2 2-2H18a3.5 3.5 0 0 0 3.5-3.5C21.5 6.6 17.3 3 12 3zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01"/>'],
  ['rooms','Rooms','<path d="M4 4h16v16H4zM4 12h8v8M12 4v8h8"/>'],
 ];
 // Builder view adds one step: how the app is building the house. Homeowners never see it.
@@ -687,6 +691,7 @@ function categoryHTML(){
   }
   return h;
  }
+ if(category==='look')return lookStepHTML({look:lookOf(p),features:lookFeatures(p),tile});
  // Rooms come from walls: the person draws walls, and every space they close in is a room. A room's name and type
  // are only its label, picked by clicking the room.
  const f=floor(),roomArea=f.rooms.reduce((n,r)=>n+polygonAreaFt2(r.polygon),0);
@@ -729,7 +734,7 @@ function setCategory(next){
  if(next==='rooms'){if(inspection!=='floor'){setInspection('floor');canvas.setPreset('top');}}
  else if(next!=='build'){if(!navTools.includes(tool))setTool('select');selection=null;canvas.setSelection(null);if(inspection!=='house'){setInspection('house');if(!homeView&&canvas.getState().preset==='top')canvas.setPreset('iso');}
   // The camera shows what this step changes: the porch from the front, the roof from a corner.
-  if(Date.now()-lastCameraMove>4000){if(next==='porch')canvas.frameSide('front');else if(next==='roof')canvas.frameSide('gable');}}
+  if(Date.now()-lastCameraMove>4000){if(next==='porch')canvas.frameSide('front');else if(next==='roof'||next==='look')canvas.frameSide('gable');}}
  document.body.classList.toggle('rooms-mode',next==='rooms');
  renderHouse();renderInspector();refreshSpatial();renderRecommendation();scheduleViewport();
 }
@@ -1072,7 +1077,8 @@ function revealNewSupports(p){
 }
 // Construction is solved off-thread after every design edit and folded into that edit's Undo step.
 function acceptSolve(r,{quiet=false,label=''}={}){
- keepSavedConstruction=false;pendingSolve=null;applyingSolve=true;try{edited(()=>session.replace(r.project),{label});}finally{applyingSolve=false;}solveResult=r;sync({save:true,analyze:true});
+ // The solver works from the house as it was when it started; a look picked while it ran is kept.
+ const own=project().look;keepSavedConstruction=false;pendingSolve=null;applyingSolve=true;try{edited(()=>session.replace(own?{...r.project,look:own}:r.project),{label});}finally{applyingSolve=false;}solveResult=r;sync({save:true,analyze:true});
  if(r.buildable)revealNewSupports(project());if(!quiet)announce('The app chose the construction.');requestSweeps();
 }
 function scheduleSolve(){
@@ -1536,6 +1542,7 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.zoom){canvas.zoom(Number(b.dataset.zoom));return;}
  if(b.dataset.fit!==undefined){canvas.fit();return;}
  if(b.dataset.tool&&['orbit','pan'].includes(b.dataset.tool)&&tool===b.dataset.tool){setTool('select');return;}
+ if(b.dataset.look){commitLook(b.dataset.look);return;}
  if(b.dataset.set){if(b.dataset.set.startsWith('stories:')){setStories(Number(b.dataset.set.slice(8)));return;}commitDesign(tilePatch(b.dataset.set));return;}
  if(b.dataset.commit){const [key,value]=b.dataset.commit.split(':');commitDesign({[key]:Number(value)});return;}
  if(b.dataset.fix){const f=currentSolve()?.fixes?.[Number(b.dataset.fix)];if(f)commitDesign(f.patch);return;}
@@ -1600,7 +1607,26 @@ document.addEventListener('input',e=>{
 document.addEventListener('pointerup',()=>{if(preview&&!document.activeElement?.matches?.('input[type=range]'))endPreview();});
 // Hovering a picture tile shows its result on the model before it is picked; moving away puts the house back.
 let tilePreviewTimer=0;
-function restoreFromPreview(){if(!preview)return;endPreview();const st=current();canvas.setProject(st.project,st.built);canvas.setFloor(level,{lowerContext:$('lowerContext').checked});canvas.setSelection(selection);renderResults();}
+// The exterior look is display only, so a hover on a look tile or swatch redraws the 3D house with that choice: nothing is
+// rebuilt or solved, and moving away puts the committed look back.
+let lookPreviewTimer=0,lookPreviewing=false;
+function previewLook(spec){
+ try{const next=lookWith(lookOf(project()),spec);lookPreviewing=true;canvas.setProject({...project(),look:next},current().built);}catch{}
+}
+function restoreLook(){clearTimeout(lookPreviewTimer);if(!lookPreviewing)return;lookPreviewing=false;const st=current();canvas.setProject(st.project,st.built);}
+// A look choice is one Undo step. It changes how the house looks and nothing else: the supports, and whether they are
+// waiting in Rooms, stay exactly as they were.
+function commitLook(spec){
+ restoreLook();const before=lookOf(project()),after=lookWith(before,spec);if(JSON.stringify(before)===JSON.stringify(after))return;
+ editLabel=describeLook(before,after);applyingSolve=true;
+ try{edited(()=>session.command({type:'setLook',look:after}));}finally{applyingSolve=false;}
+}
+document.addEventListener('pointerover',e=>{const t=e.target.closest?.('[data-look]');if(!t||!session||t.getAttribute('aria-pressed')==='true'||e.buttons)return;clearTimeout(lookPreviewTimer);lookPreviewTimer=setTimeout(()=>previewLook(t.dataset.look),90);});
+// Moving from one swatch to the next redraws once: the put-back waits a beat and the next hover cancels it.
+document.addEventListener('pointerout',e=>{const t=e.target.closest?.('[data-look]');if(!t||t.contains(e.relatedTarget))return;clearTimeout(lookPreviewTimer);lookPreviewTimer=setTimeout(restoreLook,70);});
+document.addEventListener('focusin',e=>{const t=e.target.closest?.('[data-look]');if(t&&session&&t.getAttribute('aria-pressed')!=='true'&&e.target.matches?.(':focus-visible'))previewLook(t.dataset.look);});
+document.addEventListener('focusout',e=>{if(e.target.closest?.('[data-look]')){clearTimeout(lookPreviewTimer);lookPreviewTimer=setTimeout(restoreLook,70);}});
+function restoreFromPreview(){restoreLook();if(!preview)return;endPreview();const st=current();canvas.setProject(st.project,st.built);canvas.setFloor(level,{lowerContext:$('lowerContext').checked});canvas.setSelection(selection);renderResults();}
 document.addEventListener('pointerover',e=>{const t=e.target.closest?.('.tile[data-set]');if(!t||!session||t.dataset.set.startsWith('stories:')||t.getAttribute('aria-pressed')==='true'||e.buttons)return;clearTimeout(tilePreviewTimer);tilePreviewTimer=setTimeout(()=>{try{previewDesign(tilePatch(t.dataset.set));}catch{}},160);});
 document.addEventListener('pointerout',e=>{const t=e.target.closest?.('.tile[data-set]');if(!t||t.contains(e.relatedTarget))return;clearTimeout(tilePreviewTimer);if(!document.activeElement?.matches?.('input[type=range]'))restoreFromPreview();});
 function editExact(button){

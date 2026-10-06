@@ -76,7 +76,7 @@ export function describeLook(before,after){
 // Tasteful starting looks for the starter houses. A house without one (a blank start, or a file from before looks) gets DEFAULT_LOOK.
 const L=(wall,roof,trim,door,windowFrame,post,rail)=>({wall:{kind:wall[0],color:wall[1]},roof:{kind:roof[0],color:roof[1]},trim,door,windowFrame,post,rail});
 export const STARTER_LOOKS={
- cabin:L(['wood','#c58f4f'],['metal','#3f464a'],'#5c4033','#9b3d33','#3a3f44','square','simple'),
+ cabin:L(['wood','#c58f4f'],['metal','#3f464a'],'#6b4a34','#9b3d33','#3a3f44','square','simple'),
  adu:L(['smooth','#a9b8a0'],['shingle','#6b7780'],'#f4f1ea','#2f5a44','#f4f1ea','tapered','simple'),
  family:L(['batten','#f2eee4'],['shingle','#3f464a'],'#3a3f44','#244a63','#3a3f44','tapered','picket'),
  ranch:L(['stucco','#d9c7a3'],['shingle','#6a5240'],'#f4f1ea','#7a4a2c','#6b4a34','round','simple'),
