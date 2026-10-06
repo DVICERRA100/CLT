@@ -16,9 +16,9 @@ const builderWords=/\b(ply|psf|sku|TL[357]00S\d*|layup|span table|stock panel|sa
 const cabin=starters.find(s=>s.id==='cabin').project(),family=starters.find(s=>s.id==='family').project();
 const est=p=>estimateBuilt(p,buildBuilderProject(p,catalog,joints),table);
 
-test('the card says "about" a rounded range and "approximate", in house words only',()=>{
+test('the card says "about" a rounded range, "approximate" and "materials only", in house words only',()=>{
   const e=est(cabin),line=priceLineHTML(e),note=priceNoteHTML(e,table);
-  assert.match(text(line),/^ ?about \$[\d,]+ to \$[\d,]+ approximate ?$/);
+  assert.match(text(line),/^ ?about \$[\d,]+ to \$[\d,]+ approximate, materials only ?$/);
   assert.match(text(line),/\$\d{2},000 to \$\d{2},000/,'thousands, rounded outward');
   assert.doesNotMatch(text(line+note),builderWords);
   assert.match(text(note),/Approximate, from public online prices read on October \d+, 2026/);assert.match(text(note),/Not a quote/);

@@ -25,7 +25,7 @@ export function notCountedWords(est){
 export function priceLineHTML(est,now=est){
   if(!est?.complete||!est.lines.length)return '';
   const r=priceRange(est),d=est===now?null:priceDelta(now,est);
-  return '<p class="price-line"><span class="price-about">about</span> <strong>'+esc(r.text)+'</strong>'+(d?'<span class="stat-delta '+(d.amount>0?'more':'less')+'">'+esc(d.text)+'</span>':'')+' <span class="price-tag">approximate</span></p>';
+  return '<p class="price-line"><span class="price-about">about</span> <strong>'+esc(r.text)+'</strong>'+(d?'<span class="stat-delta '+(d.amount>0?'more':'less')+'">'+esc(d.text)+'</span>':'')+' <span class="price-tag">approximate, materials only</span></p>';
 }
 /** The note under it: what is counted and not, the date, and the sources. */
 export function priceNoteHTML(est,table){
