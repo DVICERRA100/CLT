@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
-import {enclosureEdges,resizeFootprint} from './footprint.mjs';
+import {enclosureEdges,resizeFootprint,effectiveEnclosure} from './footprint.mjs';
 
 const COLORS = {wall:0xd9bf88, bearing_wall:0xe0cc9f, gable:0xd9bf88, roof:0x82918b, floor:0xbfa16b, balcony:0x73a69d, spline:0xd38853};
 const TIMBER_COLORS = {glulam:0x9b6a45, generic_timber:0x9aa76a};
@@ -26,11 +26,13 @@ export function viewerOwnerFloorNumber(piece) {
   if (['floor','balcony','guard'].includes(piece.application)) return piece.storyIndex + 2;
   return null;
 }
-export function viewerPieceVisible(piece, {floorMode = 'all', floorLevel = null, roofVisible = true, lowerContext = false} = {}) {
+export function viewerPieceVisible(piece, {floorMode = 'all', floorLevel = null, roofVisible = true, lowerContext = false, planBeams = true} = {}) {
   // Builder floor numbers are occupied floors (1-based), independent of camera.
   // Existing slab-only/through modes keep their original indexing and behavior.
   if (floorMode === 'builder') {
     if (['roof','gable'].includes(piece.application)) return false;
+    // A plan draws overhead beams as dashed lines over the floor, not as solids that read like walls.
+    if (!planBeams && piece.application === 'beam') return false;
     const floor = piece.floorLevel ?? viewerOwnerFloorNumber(piece);
     return floor !== null && (floor === floorLevel || lowerContext && floor < floorLevel);
   }
@@ -62,6 +64,8 @@ export function viewerViewportFit({width,height,usableViewport=null,halfWidth,ha
 export function viewerMaterialColor(part, {selectedId = null, selectedSupportAssemblyId = null, highlightedSupportAssemblyIds = [], selectedExteriorSegmentId = null, infeasible = false, cap = false} = {}) {
   if (viewerPartSelected(part, selectedId, selectedSupportAssemblyId, highlightedSupportAssemblyIds, selectedExteriorSegmentId)) return 0xe5a571;
   if (infeasible) return 0xd5806c;
+  if (part.material === 'drywall' || part.finish === 'painted') return cap ? 0xd6d0c2 : 0xeeeae1;
+  if (part.material === 'steel') return 0x4f555b;
   // Timber sections retain their material identity on a cut face too.
   return TIMBER_COLORS[part.material] ?? (cap ? 0xd9ae6f : COLORS[part.application] ?? COLORS.wall);
 }
@@ -140,6 +144,12 @@ export function viewerSupportDisplayOffset(part, parts, bounds) {
   return assemblyCenter.map((v,i) => (v-center[i]) * (i === 2 ? .03 : .2));
 }
 const vector = a => new THREE.Vector3(...a);
+// Identity of a part's displayed shape: the same piece with the same vertices and triangles keeps its mesh.
+export function viewerGeometryKey(part) {
+  let key = (part.pieceId || part.id) + '|' + part.application + '|' + (part.material ?? '') + '|';
+  for (const v of part.vertices) key += v[0].toFixed(3) + ',' + v[1].toFixed(3) + ',' + v[2].toFixed(3) + ';';
+  return key + '|' + part.triangles.map(t => t.join(',')).join(';');
+}
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
 function disposeGroup(group) {
@@ -147,6 +157,7 @@ function disposeGroup(group) {
     object.geometry?.dispose();
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
+      if (material?.userData?.shared) continue;
       material?.map?.dispose();
       material?.dispose();
     }
@@ -274,6 +285,16 @@ export function sectionCap(part, planeX) {
   return geometry;
 }
 
+let frontTextureCache = null;
+function frontTexture() {
+  if (frontTextureCache) return frontTextureCache;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2f5a44'; ctx.beginPath(); ctx.roundRect(8, 24, 240, 80, 40); ctx.fill();
+  ctx.fillStyle = '#f8f6df'; ctx.font = '700 46px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('FRONT', 128, 66);
+  const texture = new THREE.CanvasTexture(c); texture.colorSpace = THREE.SRGBColorSpace;
+  return frontTextureCache = texture;
+}
 function labelTexture(text) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64;
   const ctx = c.getContext('2d');
@@ -305,17 +326,23 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
   controls.enableDamping = false; controls.screenSpacePanning = true;
   controls.minZoom = .08; controls.maxZoom = 24;
   controls.minPolarAngle = .003; controls.maxPolarAngle = Math.PI - .003;
-  controls.zoomSpeed = .85; controls.rotateSpeed = .7; controls.panSpeed = .8;
+  controls.zoomSpeed = .85; controls.rotateSpeed = .7; controls.panSpeed = .8; controls.zoomToCursor = true;
   const hemi = new THREE.HemisphereLight(0xffffff, 0x988773, 2.1); scene.add(hemi);
   const key = new THREE.DirectionalLight(0xfff6e8, 2.8); key.position.set(-350, -500, 900); scene.add(key);
   const fill = new THREE.DirectionalLight(0xc6d7df, 1.3); fill.position.set(500, 250, 500); scene.add(fill);
   const partsGroup = new THREE.Group(), capsGroup = new THREE.Group(), seamsGroup = new THREE.Group();
   const handlesGroup = new THREE.Group(), groundGroup = new THREE.Group(), annotationGroup = new THREE.Group();
-  scene.add(partsGroup, capsGroup, seamsGroup, handlesGroup, groundGroup, annotationGroup);
+  const decorGroup = new THREE.Group();
+  scene.add(partsGroup, capsGroup, seamsGroup, handlesGroup, groundGroup, annotationGroup, decorGroup);
   const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const sectionPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+  // Horizontal plan cut: keeps geometry below options.planCut so interior rooms read like a floor plan.
+  const planPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+  const planCutActive = () => Number.isFinite(options.planCut);
+  const clipPlanes = (cap = false) => [...(!cap && options.section !== false ? [sectionPlane] : []), ...(planCutActive() ? [planPlane] : [])];
+  const belowPlanCut = hit => !planCutActive() || hit.point.z <= options.planCut + 1e-3;
   let model = null, solidResult = null, partItems = [], selectable = [], outlines = [], handles = [], annotationSelectable = [];
-  let options = {seams:true, splines:true, roofVisible:true, floorMode:'all', exploded:false, section:false, selectedId:null, selectedSupportAssemblyId:null,selectedKeepOpenZoneId:null,selectedExteriorSegmentId:null,highlightedSupportAssemblyIds:[], floorLevel:null};
+  let options = {decorations:true, showProblems:true, seams:true, splines:true, roofVisible:true, floorMode:'all', exploded:false, section:false, planCut:null, selectedId:null, selectedSupportAssemblyId:null,selectedKeepOpenZoneId:null,selectedExteriorSegmentId:null,highlightedSupportAssemblyIds:[], floorLevel:null};
   let mode = 'orbit', preset = 'iso', width = 1, height = 1, frustumHeight = 500, usableViewport = null;
   let fitBounds = new THREE.Box3(), physicalBounds = new THREE.Box3(), disposed = false;
   let visiblePhysicalBounds = new THREE.Box3(), visiblePieceIds = new Set(), visibleSeamIds = new Set(), visibleSplineIds = new Set();
@@ -327,7 +354,11 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
   if (!canvas.hasAttribute('tabindex')) canvas.tabIndex = 0;
   if (!canvas.hasAttribute('aria-label')) canvas.setAttribute('aria-label', '3D shell model. Drag to orbit, right drag to pan, wheel to zoom. Arrow keys move the camera; F fits the model.');
 
+  // Declared before render(): the viewer renders during start-up, before the functions that use these.
+  let batchDepth = 0, batchDisplay = false, batchFit = false, batchRender = false;
+  const sharedMaterials = new Map();
   function render() {
+    if (batchDepth) { batchRender = true; return; }
     if (disposed) return;
     camera.updateMatrixWorld();
     updateHandleDisplaySizes();
@@ -353,23 +384,41 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
   }
   const resizeObserver = new ResizeObserver(resize); resizeObserver.observe(canvas);
 
+  // Scenery, handle, line and cap materials are shared and kept for the viewer's life. Disposing the last material of a
+  // shader variant makes WebGL recompile it on the next frame, which was most of a live preview's redraw.
+  function shared(Type, params) {
+    const planes = params.clippingPlanes;
+    const key = Type.name + JSON.stringify(params, (k, v) => k === 'clippingPlanes' ? undefined : k === 'map' ? (v?.uuid ?? null) : v) + (planes?.length ?? 0);
+    let material = sharedMaterials.get(key);
+    if (!material) { material = new Type(params); material.userData.shared = true; sharedMaterials.set(key, material); }
+    if (planes) material.clippingPlanes = planes;
+    return material;
+  }
+  function partColor(part, cap = false) {
+    // Homeowner views never tint parts red: construction is solved in the background.
+    const infeasible = options.showProblems !== false && model?.bad?.includes(part.pieceId);
+    return viewerMaterialColor(part, {selectedId:options.selectedId,selectedSupportAssemblyId:options.selectedSupportAssemblyId,highlightedSupportAssemblyIds:options.highlightedSupportAssemblyIds,selectedExteriorSegmentId:options.selectedExteriorSegmentId, infeasible, cap});
+  }
+  function capMaterial(part) {
+    return shared(THREE.MeshStandardMaterial, {color:partColor(part, true), roughness:.86, metalness:0, flatShading:true, side:THREE.FrontSide, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, clippingPlanes:clipPlanes(true)});
+  }
   function materialFor(part, cap = false) {
-    const infeasible = model?.bad?.includes(part.pieceId);
     return new THREE.MeshStandardMaterial({
-      color:viewerMaterialColor(part, {selectedId:options.selectedId,selectedSupportAssemblyId:options.selectedSupportAssemblyId,highlightedSupportAssemblyIds:options.highlightedSupportAssemblyIds,selectedExteriorSegmentId:options.selectedExteriorSegmentId, infeasible, cap}),
+      color:partColor(part, cap),
       roughness:.86, metalness:0, flatShading:true, side:THREE.FrontSide,
       polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1,
-      clippingPlanes:cap ? [] : options.section === false ? [] : [sectionPlane]
+      clippingPlanes:clipPlanes(cap)
     });
   }
   function applySelection() {
+    // Colours change in place: a new material per part on every update made each redraw slow.
     for (const item of partItems) {
-      const material = materialFor(item.part); item.mesh.material.dispose(); item.mesh.material = material;
+      item.mesh.material.color.set(partColor(item.part));
       item.edge.material.color.set(viewerPartSelected(item.part, options.selectedId, options.selectedSupportAssemblyId, options.highlightedSupportAssemblyIds, options.selectedExteriorSegmentId) ? 0x914c25 : 0x546257);
     }
     for (const cap of capsGroup.children) {
       if (!cap.isMesh) continue;
-      cap.material.dispose(); cap.material = materialFor(cap.userData.part, true);
+      cap.material = capMaterial(cap.userData.part);
     }
   }
   function displayOffset(part) {
@@ -455,42 +504,45 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     for (const item of partItems) {
       item.visible = item.part.application === 'spline' ? options.splines && relatedVisible(item.part) : pieceVisible(item.piece || item.part);
       item.group.visible = item.visible;
-      if (item.visible) for (const p of item.part.vertices) visiblePhysicalBounds.expandByPoint(vector(p));
+      if (item.visible) visiblePhysicalBounds.union(item.mesh.geometry.boundingBox);
     }
     for (const outline of viewerOutlines()) if (outline.application !== 'keep_open' && outlineVisible(outline)) {
       for (const p of outline.points || outline.polygon || []) visiblePhysicalBounds.expandByPoint(vector(p));
     }
     groundGroup.visible = options.floorMode !== 'only';
+    decorGroup.visible = options.decorations !== false && options.floorMode === 'all';
     updateHandleVisibility();
     canvas.style.cursor = mode === 'edit' && options.floorMode !== 'only' ? 'crosshair' : 'grab';
   }
   function rebuildCaps() {
     disposeGroup(capsGroup);
     selectable = partItems.filter(item => item.visible).map(item => item.mesh);
+    // Inside faces of plan-cut solids are what the user sees as the cut fill, so they pick the same part.
+    if (planCutActive()) selectable.push(...partItems.filter(item => item.visible && item.back).map(item => item.back));
     if (options.section === false) return;
     for (const item of partItems) {
       if (!item.visible) continue;
       const localX = sectionPlane.constant - item.group.position.x;
       const geometry = sectionCap(item.part, localX);
       if (!geometry) continue;
-      const mesh = new THREE.Mesh(geometry, materialFor(item.part, true));
+      const mesh = new THREE.Mesh(geometry, capMaterial(item.part));
       mesh.position.copy(item.group.position); mesh.userData = {ownerId:item.part.pieceId || item.part.id, part:item.part, cap:true};
       capsGroup.add(mesh); selectable.push(mesh);
       if (options.seams) {
-        const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 15), new THREE.LineBasicMaterial({color:0x8e7047, depthTest:true}));
+        const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 15), shared(THREE.LineBasicMaterial, {color:0x8e7047, depthTest:true}));
         edge.position.copy(mesh.position); capsGroup.add(edge);
       }
     }
   }
   function rebuildSeams() {
     disposeGroup(seamsGroup); outlines = [];
-    const clippingPlanes = options.section === false ? [] : [sectionPlane];
+    const clippingPlanes = clipPlanes();
     if (options.seams) for (const seam of model?.seams || []) {
       if (!visibleSeamIds.has(seam.id)) continue;
       const points = seam.points || [];
       if (points.length < 2) continue;
       const geometry = new THREE.BufferGeometry().setFromPoints(points.map(vector));
-      const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({color:options.selectedId===seam.id?0xe1743f:0x687468, depthTest:true, depthWrite:false, clippingPlanes}));
+      const line = new THREE.Line(geometry, shared(THREE.LineBasicMaterial, {color:options.selectedId===seam.id?0xe1743f:0x687468, depthTest:true, depthWrite:false, clippingPlanes}));
       if (options.exploded) line.position.copy(outlineOffset({participantIds:seam.participants?.map(p => typeof p === 'string' ? p : p.pieceId || p.id)}));
       const owner=model.pieces.find(piece=>participantIds(seam).includes(piece.id));
       line.userData = {seamId:seam.id,ownerId:seam.id,part:{...seam,application:'joint',floorLevel:owner?.floorLevel??viewerOwnerFloorNumber(owner)??(owner?.application==='roof'?storyCount():null)}}; seamsGroup.add(line);
@@ -501,22 +553,45 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
       if (!points?.length) continue;
       const geometry = new THREE.BufferGeometry().setFromPoints(points.map(vector));
       const OutlineLine = outline.application === 'guard' || outline.closed === false || points.length < 3 ? THREE.Line : THREE.LineLoop;
-      const line = new OutlineLine(geometry, new THREE.LineDashedMaterial({color:outline.id === (outline.application === 'keep_open' ? options.selectedKeepOpenZoneId : options.selectedId) ? 0x914c25 : outline.application === 'keep_open' ? 0x438d9c : outline.application === 'guard' ? 0x6c4d75 : 0xb56535, dashSize:4, gapSize:2.5, depthTest:true, depthWrite:false, clippingPlanes}));
+      const line = new OutlineLine(geometry, shared(THREE.LineDashedMaterial, {color:outline.id === (outline.application === 'keep_open' ? options.selectedKeepOpenZoneId : options.selectedId) ? 0x914c25 : outline.application === 'keep_open' ? 0x438d9c : outline.application === 'guard' ? 0x6c4d75 : 0xb56535, dashSize:4, gapSize:2.5, depthTest:true, depthWrite:false, clippingPlanes}));
       line.computeLineDistances(); line.position.copy(outlineOffset(outline));
       line.userData = {ownerId:outline.id, outline, unresolved:outline.application !== 'keep_open', displayOnly:outline.application === 'keep_open'}; seamsGroup.add(line); outlines.push(line);
     }
   }
+  // batch(fn): the display update (and any fit) that fn triggers runs once, after fn, instead of after every step.
+  // A live preview sets the model, view options and selection in one go; each used to redraw the whole scene.
+  function batch(fn) {
+    if (!model) { fn(); return; }
+    batchDepth++;
+    try { fn(); }
+    finally {
+      batchDepth--;
+      if (!batchDepth) {
+        const display = batchDisplay, refit = batchFit, draw = batchRender; batchDisplay = batchFit = batchRender = false;
+        if (display) updateDisplay(); if (refit) fit(); if (draw && !display && !refit) render();
+      }
+    }
+  }
   function updateDisplay() {
+    if (batchDepth) { batchDisplay = true; return; }
     updateVisibility();
     fitBounds.makeEmpty();
     for (const item of partItems) {
       item.group.position.copy(displayOffset(item.part));
-      item.mesh.material.clippingPlanes = options.section === false ? [] : [sectionPlane];
-      item.mesh.material.needsUpdate = true;
+      // Re-checking a material's shader is only needed when its number of clipping planes changes.
+      const planes = clipPlanes();
+      for (const material of [item.mesh.material, item.edge.material]) {
+        if ((material.clippingPlanes?.length ?? 0) !== planes.length) material.needsUpdate = true;
+        material.clippingPlanes = planes;
+      }
       item.edge.visible = options.seams;
-      item.edge.material.clippingPlanes = options.section === false ? [] : [sectionPlane]; item.edge.material.needsUpdate = true;
-      if (item.visible) for (const p of item.part.vertices) fitBounds.expandByPoint(vector(p).add(item.group.position));
+      // Back faces exposed by the plan cut render as a flat solid fill, reading as cut wall material.
+      // Thin display-only layers (drywall faces) get no cut fill: their own back face would show through them.
+      if (planCutActive() && !item.back && !item.part.displayOnly) { item.back = new THREE.Mesh(item.mesh.geometry, new THREE.MeshBasicMaterial({color:0x8f7550, side:THREE.BackSide, clippingPlanes:[planPlane]})); item.back.userData = {...item.mesh.userData, planCutFill:true}; item.group.add(item.back); }
+      if (item.back) item.back.visible = planCutActive();
+      if (item.visible) fitBounds.union(item.mesh.geometry.boundingBox.clone().translate(item.group.position));
     }
+    planPlane.constant = planCutActive() ? options.planCut : 0;
     const sectionFraction = options.section === true ? .5 : clamp(Number(options.section), 0, 1);
     sectionPlane.constant = visiblePhysicalBounds.isEmpty() ? 0 : visiblePhysicalBounds.min.x + visiblePhysicalBounds.getSize(new THREE.Vector3()).x * sectionFraction;
     rebuildCaps(); rebuildSeams();
@@ -545,11 +620,52 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     if (physicalBounds.isEmpty()) return;
     const size = physicalBounds.getSize(new THREE.Vector3()), center = physicalBounds.getCenter(new THREE.Vector3());
     const span = Math.max(size.x, size.y, 96) * 1.6, groundZ = Math.min(0, physicalBounds.min.z) - .75;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.MeshStandardMaterial({color:0xdde4d7, roughness:1, side:THREE.DoubleSide}));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(span, span), shared(THREE.MeshStandardMaterial, {color:0xdde4d7, roughness:1, side:THREE.DoubleSide}));
     ground.position.set(center.x, center.y, groundZ); groundGroup.add(ground);
     const grid = new THREE.GridHelper(span, Math.max(8, Math.min(32, Math.round(span / 48))), 0xb7c3b3, 0xc9d3c4);
     grid.rotation.x = Math.PI / 2; grid.position.set(center.x, center.y, groundZ + .05);
     grid.material.transparent = true; grid.material.opacity = .48; groundGroup.add(grid);
+    rebuildDecorations(groundZ);
+  }
+  // House-reading cues for the whole-house view: a path and label at the front, and a band at each upper floor line.
+  function rebuildDecorations(groundZ) {
+    disposeGroup(decorGroup);
+    const s = model?.state; if (!s) return;
+    let outline; try { outline = effectiveEnclosure(s); } catch { return; }
+    const u = s.ridge === 'width' ? 1 : 0, v = 1 - u, vMax = v === 0 ? s.length : s.width;
+    const at = (uu, vv, z) => { const p = [0, 0, z]; p[u] = uu; p[v] = vv; return new THREE.Vector3(...p); };
+    const walkLength = Math.max(72, Math.min(144, vMax * .5)), walkWidth = 40, mid = vMax / 2;
+    const path = new THREE.BufferGeometry().setFromPoints([at(-walkLength, mid - walkWidth / 2, groundZ + .2), at(0, mid - walkWidth / 2, groundZ + .2), at(0, mid + walkWidth / 2, groundZ + .2), at(-walkLength, mid + walkWidth / 2, groundZ + .2)]);
+    path.setIndex([0, 1, 2, 0, 2, 3]); path.computeVertexNormals();
+    const walk = new THREE.Mesh(path, shared(THREE.MeshStandardMaterial, {color:0xd8cfbd, roughness:1, side:THREE.DoubleSide}));
+    walk.userData.decoration = 'front-path'; decorGroup.add(walk);
+    const label = new THREE.Sprite(shared(THREE.SpriteMaterial, {map:frontTexture(), depthTest:false, transparent:true}));
+    const scale = Math.max(36, Math.min(64, vMax * .16)); label.scale.set(scale, scale / 2, 1);
+    label.position.copy(at(-walkLength - scale * .45, mid, groundZ + 2)); label.userData.decoration = 'front-label'; label.renderOrder = 5; decorGroup.add(label);
+    const ring = outline.map(p => new THREE.Vector2(p[0], p[1]));
+    for (const story of (model.stories || []).filter(st => Number.isFinite(st.floorTopZ) && Number.isFinite(st.clearTopZ))) {
+      const level = story.index + 2, zs = [story.clearTopZ, story.floorTopZ];
+      const z0 = Math.min(...zs), z1 = Math.max(...zs) + .01, positions = [];
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length], d = b.clone().sub(a), n = new THREE.Vector2(d.y, -d.x).normalize().multiplyScalar(.6);
+        const a2 = a.clone().add(n), b2 = b.clone().add(n);
+        positions.push(a2.x, a2.y, z0, b2.x, b2.y, z0, b2.x, b2.y, z1, a2.x, a2.y, z0, b2.x, b2.y, z1, a2.x, a2.y, z1);
+      }
+      const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); geometry.computeVertexNormals();
+      const band = new THREE.Mesh(geometry, shared(THREE.MeshStandardMaterial, {color:0x7c6a52, roughness:.9, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1}));
+      band.userData.decoration = 'floor-band'; band.userData.level = level; decorGroup.add(band);
+    }
+    decorGroup.visible = options.decorations !== false && options.floorMode === 'all';
+  }
+  // A still image of the current view, for the design package.
+  function capture({width:w = 1200, height:h = 800, fit:refit = false, type = 'image/png', quality} = {}) {
+    const previous = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), oldViewport = usableViewport;
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false); const oldWidth = width, oldHeight = height; width = w; height = h;
+    // A refit frames the model for the picture's own size, ignoring the on-screen panels.
+    if (refit) { usableViewport = null; fit(); } else updateProjection();
+    renderer.render(scene, camera); const url = renderer.domElement.toDataURL(type, quality);
+    usableViewport = oldViewport; renderer.setPixelRatio(ratio); renderer.setSize(previous.x, previous.y, false); width = oldWidth; height = oldHeight; updateProjection(); render();
+    return url;
   }
   function rebuildHandles() {
     disposeGroup(handlesGroup); handles = [];
@@ -563,7 +679,7 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     ];
     specs.push(...viewerWallHandleSpecs(model,{exterior:Boolean(onExteriorWallChange),interior:Boolean(onInteriorWallChange)}));
     for (const spec of specs) {
-      const sphere = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10), new THREE.MeshBasicMaterial({color:spec.kind==='interior_wall'?0x81976a:spec.kind==='exterior_wall'?0x569b9a:0xc86b42, depthTest:false, depthWrite:false}));
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10), shared(THREE.MeshBasicMaterial, {color:spec.kind==='interior_wall'?0x81976a:spec.kind==='exterior_wall'?0x569b9a:0xc86b42, depthTest:false, depthWrite:false}));
       sphere.position.copy(vector(spec.p)); sphere.renderOrder = 30; sphere.userData = spec;
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map:labelTexture(spec.label), depthTest:false, depthWrite:false}));
       sprite.position.copy(sphere.position).add(new THREE.Vector3(0, 0, radius * 2.7)); sprite.scale.set(radius * 4.6, radius * 2.3, 1); sprite.renderOrder = 31;
@@ -595,6 +711,7 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     }
   }
   function fit() {
+    if (batchDepth) { batchFit = true; return; }
     if (fitBounds.isEmpty()) return;
     const center = fitBounds.getCenter(new THREE.Vector3()), radius = Math.max(fitBounds.getSize(new THREE.Vector3()).length() / 2, 24);
     let direction = camera.position.clone().sub(controls.target).normalize();
@@ -622,11 +739,15 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     camera.position.copy(target).add(vector(direction).normalize().multiplyScalar(1000)); controls.target.copy(target);
     camera.lookAt(target); controls.update(); fit(); preset = value; render();
   }
+  // Fusion 360 navigation: middle-drag pans, Shift + middle-drag orbits (OrbitControls swaps PAN to
+  // ROTATE while Shift is held), the wheel zooms toward the cursor and a double middle-click fits.
+  // Left-drag only moves the camera with the Orbit or Pan tool; in Select it is left for picking.
   function setMode(value) {
-    if (!['orbit', 'pan', 'edit'].includes(value)) return;
+    if (!['orbit', 'pan', 'edit', 'select'].includes(value)) return;
     mode = value;
-    controls.mouseButtons.LEFT = value === 'pan' ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-    controls.mouseButtons.RIGHT = value === 'pan' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
+    controls.mouseButtons.LEFT = value === 'pan' ? THREE.MOUSE.PAN : value === 'select' ? null : THREE.MOUSE.ROTATE;
+    controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
+    controls.mouseButtons.RIGHT = null;
     controls.touches.ONE = value === 'pan' ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
     controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
     updateHandleVisibility();canvas.style.cursor = value === 'pan' ? 'grab' : value === 'edit' && options.floorMode !== 'only' ? 'crosshair' : 'grab'; render();
@@ -640,19 +761,31 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
       camera.updateMatrixWorld();controls.update();
     }
     const first = !model, previousFloor = options.floorLevel, previousFloorMode = options.floorMode; model = nextModel; solidResult = nextSolids; normalizeFloorLevel({clampToModel:true});
-    disposeGroup(partsGroup); disposeGroup(capsGroup); partItems = []; selectable = []; physicalBounds.makeEmpty();
+    // Parts whose geometry is unchanged keep their mesh, outline and material; only new shapes are built.
+    // While a slider drags most of the house is unchanged, so this is what keeps a redraw cheap.
+    const previous = new Map();
+    for (const item of partItems) { const list = previous.get(item.geometryKey) ?? []; list.push(item); previous.set(item.geometryKey, list); }
+    partsGroup.clear(); disposeGroup(capsGroup); partItems = []; selectable = []; physicalBounds.makeEmpty();
     for (const rawPart of nextSolids.parts) {
       const parent=model.pieces.find(piece=>piece.id===(rawPart.pieceId||rawPart.id));
       const exteriorData=rawPart.application==='wall'?Object.fromEntries(Object.entries(parent??{}).filter(([key])=>key.startsWith('exteriorSegment')||['editableFootprintWallId','sourceWallId','recessEnd','recessPart','recessField'].includes(key))):{};
       const displayPart={...rawPart,...exteriorData};
       const part=rawPart.application==='wall'?{...displayPart,...viewerExteriorSegmentMetadata(displayPart,model.state)}:rawPart;
       if (!part.vertices?.length || !part.triangles?.length) continue;
+      const geometryKey = viewerGeometryKey(part), piece = parent || (model.supports?.members || []).find(p => p.id === (part.pieceId || part.id));
+      const kept = previous.get(geometryKey)?.pop();
+      if (kept) {
+        kept.part = part; kept.piece = piece; kept.mesh.userData = {ownerId:part.pieceId || part.id, part};
+        if (kept.back) kept.back.userData = {...kept.mesh.userData, planCutFill:true};
+        partsGroup.add(kept.group); partItems.push(kept); physicalBounds.union(kept.mesh.geometry.boundingBox); continue;
+      }
       const geometry = indexedGeometry(part), mesh = new THREE.Mesh(geometry, materialFor(part));
       mesh.userData = {ownerId:part.pieceId || part.id, part};
       const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 16), new THREE.LineBasicMaterial({color:0x546257, depthTest:true, depthWrite:false}));
-      const group = new THREE.Group(); group.add(mesh, edge); partsGroup.add(group); partItems.push({part, group, mesh, edge, piece:parent || (model.supports?.members || []).find(p => p.id === (part.pieceId || part.id))});
-      for (const p of part.vertices) physicalBounds.expandByPoint(vector(p));
+      const group = new THREE.Group(); group.add(mesh, edge); partsGroup.add(group); partItems.push({part, group, mesh, edge, piece, geometryKey});
+      physicalBounds.union(geometry.boundingBox);
     }
+    for (const list of previous.values()) for (const item of list) { item.mesh.geometry.dispose(); item.mesh.material.dispose(); item.edge.geometry.dispose(); item.edge.material.dispose(); item.back?.material.dispose(); }
     for (const outline of nextSolids.outlines || []) for (const p of outline.points || outline.polygon || []) physicalBounds.expandByPoint(vector(p));
     rebuildGround(); rebuildHandles(); updateDisplay();
     if (first) setPreset('iso');
@@ -668,6 +801,7 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     const floorChanged = previous.floorLevel !== options.floorLevel || previous.floorMode !== options.floorMode;
     if (floorChanged && handleDrag) cancelHandleDrag();
     if (options.section !== false && options.section !== true && !Number.isFinite(Number(options.section))) options.section = false;
+    if (!Number.isFinite(options.planCut)) options.planCut = null;
     if (model) {
       updateDisplay();
       if (fitView&&(floorChanged || previous.roofVisible !== options.roofVisible || previous.splines !== options.splines)) fit();
@@ -737,7 +871,7 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
     prepareRay(clientX, clientY);
     const hits = raycaster.intersectObjects([...selectable, ...outlines,...seamsGroup.children.filter(line=>line.userData.seamId)], false);
-    const nearest = hits.find(hit => options.section === false || hit.object.userData.cap || sectionPlane.distanceToPoint(hit.point) >= -1e-5);
+    const nearest = hits.find(hit => (options.section === false || hit.object.userData.cap || sectionPlane.distanceToPoint(hit.point) >= -1e-5) && belowPlanCut(hit));
     return viewerSelectionDetails(nearest?.object.userData);
   }
   function pickAt(clientX, clientY) { return pickDetailsAt(clientX,clientY)?.id ?? null; }
@@ -746,7 +880,7 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     const rect=canvas.getBoundingClientRect();if(clientX<rect.left||clientX>rect.right||clientY<rect.top||clientY>rect.bottom)return null;
     prepareRay(clientX,clientY);
     const nearest=raycaster.intersectObjects(annotationSelectable,false)[0];if(!nearest)return null;
-    const obstacle=raycaster.intersectObjects(selectable,false).find(hit=>options.section===false||hit.object.userData.cap||sectionPlane.distanceToPoint(hit.point)>=-1e-5);
+    const obstacle=raycaster.intersectObjects(selectable,false).find(hit=>(options.section===false||hit.object.userData.cap||sectionPlane.distanceToPoint(hit.point)>=-1e-5)&&belowPlanCut(hit));
     if(obstacle&&obstacle.distance<nearest.distance-1e-5)return null;
     return {...viewerSelectionDetails(nearest.object.userData),proposal:nearest.object.userData.proposal===true};
   }
@@ -767,18 +901,18 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     disposeGroup(annotationGroup);annotationSelectable=[];
     for(const item of items){
       if(item.vertices?.length&&item.triangles?.length){
-        const mesh=new THREE.Mesh(indexedGeometry(item),new THREE.MeshBasicMaterial({color:item.color??0xd58d46,transparent:true,opacity:item.opacity??.18,depthWrite:false,depthTest:item.depthTest!==false,side:THREE.DoubleSide}));
+        const mesh=new THREE.Mesh(indexedGeometry(item),shared(THREE.MeshBasicMaterial,{color:item.color??0xd58d46,transparent:true,opacity:item.opacity??.18,depthWrite:false,depthTest:item.depthTest!==false,side:THREE.DoubleSide}));
         mesh.renderOrder=20;mesh.userData={ownerId:item.pieceId??item.id,part:item,proposal:item.proposal===true};annotationGroup.add(mesh);
         if(item.pickable===true)annotationSelectable.push(mesh);
         if(item.edgeColor!==undefined){
-          const edge=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,15),new THREE.LineBasicMaterial({color:item.edgeColor,transparent:true,opacity:item.edgeOpacity??.8,depthTest:item.depthTest!==false,depthWrite:false}));
+          const edge=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,15),shared(THREE.LineBasicMaterial,{color:item.edgeColor,transparent:true,opacity:item.edgeOpacity??.8,depthTest:item.depthTest!==false,depthWrite:false}));
           edge.renderOrder=21;edge.userData={annotationEdge:true,proposal:item.proposal===true};annotationGroup.add(edge);
         }
       }
       if(item.points?.length>=2){
         const geometry=new THREE.BufferGeometry().setFromPoints(item.points.map(vector));
         const Line=item.closed?THREE.LineLoop:THREE.Line;
-        const line=new Line(geometry,new THREE.LineBasicMaterial({color:item.color??0x2e8779,transparent:true,opacity:item.opacity??.7,depthTest:item.depthTest!==false,depthWrite:false}));
+        const line=new Line(geometry,shared(THREE.LineBasicMaterial,{color:item.color??0x2e8779,transparent:true,opacity:item.opacity??.7,depthTest:item.depthTest!==false,depthWrite:false}));
         annotationGroup.add(line);
       }
     }
@@ -912,6 +1046,31 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
     else { pointerDown = null; controls.enabled = true; }
   }, {capture:true});
   listen(canvas, 'keydown', keydown);
+  // Double middle-click fits the model, as in Fusion 360; a middle press never starts browser autoscroll.
+  let lastMiddle = null;
+  listen(canvas, 'pointerdown', event => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    const now = performance.now(), near = lastMiddle && Math.hypot(event.clientX - lastMiddle.x, event.clientY - lastMiddle.y) < 8;
+    if (near && now - lastMiddle.t < 400) { lastMiddle = null; fit(); return; }
+    lastMiddle = {t:now, x:event.clientX, y:event.clientY};
+  }, {capture:true});
+  listen(canvas, 'mousedown', event => { if (event.button === 1) event.preventDefault(); });
+  // Trackpads have no middle button: two-finger drag pans and Shift + two-finger drag orbits (Fusion's
+  // Mac trackpad gestures). Pinch arrives as a ctrl-wheel and a mouse wheel scrolls whole lines, so both zoom.
+  listen(canvas, 'wheel', event => {
+    if (!controls.enabled || event.ctrlKey || event.metaKey) return;
+    const trackpad = event.deltaMode === 0 && (event.deltaX !== 0 || !Number.isInteger(event.deltaY) || Math.abs(event.deltaY) < 16);
+    if (!trackpad) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (event.shiftKey) {
+      // Shift turns vertical scrolling into horizontal on some systems; treat either axis as an orbit.
+      const dx = event.deltaX, dy = event.shiftKey && !event.deltaY ? 0 : event.deltaY, h = canvas.clientHeight || 1;
+      controls._rotateLeft(2 * Math.PI * dx / h * controls.rotateSpeed);
+      controls._rotateUp(2 * Math.PI * dy / h * controls.rotateSpeed);
+    } else controls._pan(-event.deltaX, -event.deltaY);
+    preset = 'custom'; controls.update();
+  }, {capture:true, passive:false});
   listen(canvas, 'webglcontextlost', event => { event.preventDefault(); onError?.(new Error('The 3D graphics context was interrupted. Reload the page to restore the viewer.')); });
   function getState() {
     camera.updateMatrixWorld();
@@ -946,9 +1105,10 @@ export async function createViewer(canvas, {onSelect, onDimensionChange, onExter
   function dispose() {
     disposed = true; if (updateFrame) cancelAnimationFrame(updateFrame);
     resizeObserver.disconnect(); cleanup.forEach(fn => fn()); controls.dispose();
-    for (const group of [partsGroup,capsGroup,seamsGroup,handlesGroup,groundGroup,annotationGroup]) disposeGroup(group);
+    for (const group of [partsGroup,capsGroup,seamsGroup,handlesGroup,groundGroup,annotationGroup,decorGroup]) disposeGroup(group);
+    for (const material of sharedMaterials.values()) material.dispose();
     renderer.dispose();
   }
   resize(); setMode('orbit');
-  return {setModel,setDisplayModel,captureDisplayState,restoreDisplayState,compensateCoordinateRebase, fit, setPreset, setMode, setOptions,setUsableViewport,focusPoint, zoom, getState, pickAt, pickDetailsAt,pickAnnotationDetailsAt,projectPoint,pointOnPlane,setNavigationEnabled,setAnnotations, dispose};
+  return {batch,capture,setModel,setDisplayModel,captureDisplayState,restoreDisplayState,compensateCoordinateRebase, fit, setPreset, setMode, setOptions,setUsableViewport,focusPoint, zoom, getState, pickAt, pickDetailsAt,pickAnnotationDetailsAt,projectPoint,pointOnPlane,setNavigationEnabled,setAnnotations, dispose};
 }

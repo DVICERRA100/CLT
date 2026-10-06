@@ -3,13 +3,16 @@ import {emptyRecess,cloneRecess,validateRecess} from './recess.mjs';
 import {emptySupportLayout,cloneSupportLayout,validateSupportLayout,createSupportGeometry} from './support-geometry.mjs';
 import {createSupportContext} from './support-context.mjs';
 import {validateProjectMetadata} from './project-state.mjs';
-import {cloneFootprint,validateFootprint,isCustomFootprint,footprintWallStrips,enclosureEdges,occupiedRectangles,resizeFootprint} from './footprint.mjs';
+import {cloneFootprint,validateFootprint,isCustomFootprint,footprintWallStrips,enclosureEdges,occupiedRectangles,resizeFootprint,rectangleDifference} from './footprint.mjs';
 import {measurePrismVolume} from './solid.mjs';
 const EPS = 1e-8;
 const LAYUPS = ['TL300S', 'TL500S', 'TL700S'];
 const FIXED_THICKNESS = { TL300S: 4.125, TL500S: 6.875, TL700S: 9.625 };
 // Dimension roles visually verified against Design Manual pp30 and32. These
 // source callouts are independent of the chosen assembly-gap state parameter.
+// Sterling panel length tolerance is ±1/4 in (Design Manual p8, Spec Guide p10; Spec p9 says 1/8 in). Cut pieces
+// keep that much of each panel's length in reserve, so a piece is never longer than the shortest panel delivered.
+export const PANEL_LENGTH_TOLERANCE_IN=.25;
 export const jointClearanceRules = Object.freeze({halfLapHorizontalIn:.25,splinePanelGapMaxIn:.25,splineEdgeMinIn:.125,splineEdgeMaxIn:.25});
 export const defaults = Object.freeze({
   length: 360, width: 216, storyHeights: Object.freeze([108]), floorPly: 'TL500S',
@@ -53,7 +56,8 @@ export function validate(s) {
   if (!Array.isArray(s.storyHeights) || s.storyHeights.length < 1 || s.storyHeights.length > 4 ||
       Object.keys(s.storyHeights).length !== s.storyHeights.length) throw Error('Stories: provide 1–4 clear wall heights');
   s.storyHeights.forEach((h, i) => finite(h, `Story ${i + 1} clear height`, 24, 300));
-  finite(s.eaveOverhang, 'Eave overhang', 0, 48); finite(s.rakeOverhang, 'Rake overhang', 0, 48);
+  // Sterling design manual p.35: about 5′ in a roof panel's strong (down-slope) direction.
+  finite(s.eaveOverhang, 'Eave overhang', 0, 60); finite(s.rakeOverhang, 'Rake overhang', 0, 48);
   finite(s.kerf, 'Kerf', 0, 1);
   finite(s.splinePanelGap, 'Chosen spline panel gap', 0, jointClearanceRules.splinePanelGapMaxIn);
   if (!['length', 'width'].includes(s.ridge) || !['length', 'width'].includes(s.floorAxis)) throw Error('Select a valid ridge and floor axis');
@@ -180,7 +184,16 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
     panelGapAssumption:s.joint==='recessed_spline'?{kind:'chosen_assumption',valueIn:s.splinePanelGap,sourceMaximumIn:rule.panel_gap_max_in,manufacturerFixedValue:false}:null,
     sourcedLimits:s.joint==='recessed_spline'?{panelGapMaxIn:rule.panel_gap_max_in,edgeClearanceMinIn:rule.spline_edge_clearance_min_in,edgeClearanceMaxIn:rule.spline_edge_clearance_max_in}:s.joint==='half_lap'?{shoulderClearanceIn:rule.shoulder_clearance_in}:null};
   let pieces=[],seams=[],regions=[],serial=0,seamSerial=0;
+  // Stairwells are cut out of the floor they pass through; the floor around them is panelled as usual.
+  function cutRect(poly,r){let out=poly;for(const [axis,v,keepAbove] of [[0,r.x0,true],[0,r.x1,false],[1,r.y0,true],[1,r.y1,false]]){const next=[];for(let i=0;i<out.length;i++){const a=out[i],b=out[(i+1)%out.length],da=keepAbove?a[axis]-v:v-a[axis],db=keepAbove?b[axis]-v:v-b[axis];if(da>=-EPS)next.push([...a]);if((da>EPS&&db< -EPS)||(da< -EPS&&db>EPS)){const t=da/(da-db);next.push(a.map((q,j)=>q+(b[j]-q)*t));}}out=next;if(out.length<3)return [];}return out;}
+  function floorAroundOpenings(domain,d){
+    const openings=(wallAdapter?.floorOpenings??[]).filter(o=>o.storyIndex===d.storyIndex);if(!openings.length)return [{domain,d}];
+    const xs=domain.map(p=>p[0]),ys=domain.map(p=>p[1]),box={x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};
+    if(!openings.some(o=>Math.min(o.x1,box.x1)-Math.max(o.x0,box.x0)>EPS&&Math.min(o.y1,box.y1)-Math.max(o.y0,box.y0)>EPS))return [{domain,d}];
+    return rectangleDifference([box],openings.map(o=>({x0:o.x0,x1:o.x1,y0:o.y0,y1:o.y1}))).map((r,i)=>({domain:cutRect(domain,r),d:{...d,regionId:`${d.regionId}-around-stair-${i+1}`,stairwellAdjacent:true}})).filter(x=>x.domain.length>=3);
+  }
   function panelize(domain, d) {
+    if(d.application==='floor'&&wallAdapter?.floorOpenings?.length){for(const part of floorAroundOpenings(domain,d))panelizeDomain(part.domain,part.d);return;}
     if(wallAdapter?.transform && ['wall','gable'].includes(d.application)) {
       const domains=wallAdapter.transform({...d,polygon:domain},context);
       if(!Array.isArray(domains))throw Error('Wall domain adapter must return an array');
@@ -323,7 +336,8 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
     }
     for(const d of [...floorDomains,...recessGeometry.balconyDomains])panelize(d.polygon,d);
   }else if(recessGeometry.active)for(const d of [...recessGeometry.wallDomains,...floorDomains,...recessGeometry.balconyDomains])panelize(d.polygon,d);
-  if(supports.active)for(const d of supports.wallDomains)panelize(d.polygon,d);
+  // A stud bearing wall carries the panels above but is framing, not CLT stock.
+  if(supports.active)for(const d of supports.wallDomains)if(d.layup!=='framed')panelize(d.polygon,d);
   for(const d of roofDomains)panelize(d.polygon,d);
   for(const d of wallAdapter?.additionalDomains??[])panelizeDomain(d.polygon,d);
   const floorArea=pieces.filter(p=>p.application==='floor').reduce((n,p)=>n+p.area,0);
@@ -387,10 +401,10 @@ function pack(pieces,catalog,kerf,order,stockTarget) {
     for(const st of stocks)if(st.layup===p.layup)for(let j=0;j<st.free.length;j++){const f=st.free[j];if(p.cutWidth<=f.w+EPS&&p.cutLength<=f.l+EPS)fits.push({st,j,f,waste:f.w*f.l-p.cutWidth*p.cutLength});}
     fits.sort((a,b)=>a.waste-b.waste||a.st.id.localeCompare(b.st.id)||a.j-b.j);let fit=fits[0];
     if(!fit) {
-      const choices=catalog.filter(c=>c.layup===p.layup&&c.width_in>=p.cutWidth-EPS&&c.length_in>=p.cutLength-EPS).sort((a,b)=>a.length_in-b.length_in||a.width_in-b.width_in||a.id.localeCompare(b.id));
+      const choices=catalog.filter(c=>c.layup===p.layup&&c.width_in>=p.cutWidth-EPS&&c.length_in-PANEL_LENGTH_TOLERANCE_IN>=p.cutLength-EPS).sort((a,b)=>a.length_in-b.length_in||a.width_in-b.width_in||a.id.localeCompare(b.id));
       if(!choices.length){bad.push(p.id);continue;}
       const c=choices.find(c=>c.length_in>=stockTarget)||choices[0];
-      const st={id:`S${String(stocks.length+1).padStart(3,'0')}`,sku:c.id,layup:c.layup,width:c.width_in,length:c.length_in,thickness:c.thickness_in,free:[{x:0,y:0,w:c.width_in,l:c.length_in}],assignments:[],cuts:0};
+      const st={id:`S${String(stocks.length+1).padStart(3,'0')}`,sku:c.id,layup:c.layup,width:c.width_in,length:c.length_in,thickness:c.thickness_in,free:[{x:0,y:0,w:c.width_in,l:c.length_in-PANEL_LENGTH_TOLERANCE_IN}],assignments:[],cuts:0};
       stocks.push(st);fit={st,j:0,f:st.free[0]};
     }
     const {st,j,f}=fit;st.free.splice(j,1);p.stockId=st.id;p.sku=st.sku;
@@ -414,12 +428,22 @@ export function buildWithWallDomains(state,catalog,jointRules,wallAdapter=null) 
   const context=createSupportContext(s,{layupThickness:Object.fromEntries(Object.entries(info).map(([layup,value])=>[layup,value.thickness]))});
   const supportGeometry=createSupportGeometry(s,context);
   let best;
-  for(const mode of ['full','even'])for(const order of ['area','length','width'])for(const stockTarget of [164,186,212]) {
-    const g=geometry(s,info,rule,jointRules,mode,context,supportGeometry,wallAdapter),p=pack(g.pieces,catalog,s.kerf,order,stockTarget);
-    const bought=p.stocks.reduce((n,st)=>n+st.width*st.length,0);
-    const score=[p.bad.length,bought,p.stocks.length,p.stocks.reduce((n,st)=>n+st.cuts,0),g.seams.length];
-    if(!best||lowerScore(score,best.score))best={...g,...p,score,mode,order,stockTarget};
+  // Panel geometry depends only on the seam layout; packing order and preferred stock length only change the packing.
+  // A caller may hold the layout (seamModes), e.g. while a slider drags, so seams do not jump between layouts.
+  const modes=wallAdapter?.seamModes?.length?wallAdapter.seamModes:['full','even'];
+  for(const mode of modes){
+    const g=geometry(s,info,rule,jointRules,mode,context,supportGeometry,wallAdapter);
+    for(const order of ['area','length','width'])for(const stockTarget of [164,186,212]) {
+      const p=pack(g.pieces,catalog,s.kerf,order,stockTarget);
+      const bought=p.stocks.reduce((n,st)=>n+st.width*st.length,0);
+      const score=[p.bad.length,bought,p.stocks.length,p.stocks.reduce((n,st)=>n+st.cuts,0),g.seams.length];
+      if(!best||lowerScore(score,best.score))best={...g,...p,score,mode,order,stockTarget};
+    }
   }
+  // Every packing pass labelled the shared pieces; restore the winning pass's labels.
+  for(const piece of best.pieces){piece.stockId=null;piece.sku=null;}
+  const byId=new Map(best.pieces.map(piece=>[piece.id,piece]));
+  for(const st of best.stocks)for(const a of st.assignments){const piece=byId.get(a.piece);piece.stockId=st.id;piece.sku=st.sku;}
   const installed=best.pieces.reduce((n,p)=>n+p.area,0),assigned=best.pieces.filter(p=>p.stockId),feasible=assigned.reduce((n,p)=>n+p.area,0);
   const allBlank=best.pieces.reduce((n,p)=>n+p.cutWidth*p.cutLength,0),blank=assigned.reduce((n,p)=>n+p.cutWidth*p.cutLength,0);
   const offcuts=best.stocks.flatMap(st=>st.free.map(f=>({...f,stockId:st.id,area:f.w*f.l})));

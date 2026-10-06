@@ -3,41 +3,56 @@ import {buildBuilderProject} from './builder-build.mjs';
 import {isBuilderProposalCurrent,validateBuilderAlternative,compareBuilderProjects} from './builder-assist.mjs';
 import * as assistance from './builder-assist.mjs';
 import {pushEnclosureWall} from './footprint.mjs';
+import {refitOwnerBeams} from './builder-beams.mjs';
 
 // Build before committing. A rejected command can never advance history or
 // replace the last valid physical model. Display state belongs to the canvas.
 const canonical=value=>JSON.stringify(value,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 let sessionSequence=0;
 function geometryKey(project){
- const {shell,architecture}=structuredClone(project);delete shell.floorAxis;delete shell.supportLayout.loads;delete shell.supportLayout.manualTargetBayIn;delete architecture.nextId;
+ const {shell,architecture}=structuredClone(project),construction=project.construction??null;delete shell.floorAxis;delete shell.supportLayout.manualTargetBayIn;delete architecture.nextId;
  for(const z of shell.supportLayout.keepOpenZones)delete z.minHeadroomIn;
  for(const f of architecture.floors){for(const r of f.rooms){delete r.name;delete r.minAreaFt2;delete r.locked;}for(const w of f.walls)delete w.locked;for(const c of f.columns)delete c.locked;for(const z of f.zones){delete z.name;delete z.minHeadroomIn;delete z.locked;}}
- return canonical({shell,architecture});
+ return canonical({shell,architecture,construction});
 }
+// Everything the person designed, with construction choices removed.
+function designKey(project){
+ const p=structuredClone(project),s=p.shell;
+ for(const key of ['floorAxis','floorPly','roofPly','wallPly','pitch','eaveOverhang','rakeOverhang'])delete s[key];
+ if(s.roof==='flat')delete s.ridge;
+ s.supportLayout.assemblies=s.supportLayout.assemblies.filter(a=>!a.id.startsWith('auto-'));
+ for(const f of p.architecture.floors)for(const w of f.walls){delete w.construction;delete w.bearing;delete w.segments;}
+ return p;
+}
+// Compared at a thousandth of an inch: rebuilding the same walls may differ in the last floating-point digit.
+const designFingerprint=project=>JSON.stringify(JSON.parse(canonical(designKey(project))),(_k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v);
 export function createBuilderSession(initial,catalog,joints){
  let project=structuredClone(initial),built=buildBuilderProject(project,catalog,joints);
  const past=[],future=[],sessionId=globalThis.crypto?.randomUUID?.()??`session-${++sessionSequence}`;
  let revision=0,transactionSequence=0,mergeTarget=null;
- function getState(){return {project,built,canUndo:past.length>0,canRedo:future.length>0,revision,autoCorrectionTransaction:mergeTarget?structuredClone(mergeTarget.token):null};}
+function getState(){return {beamNotes:[...beamNotes],project,built,canUndo:past.length>0,canRedo:future.length>0,historyDepth:past.length,futureDepth:future.length,revision,autoCorrectionTransaction:mergeTarget?structuredClone(mergeTarget.token):null};}
  function advance(){revision++;mergeTarget=null;}
+ // The owner's beams adapt to every design edit the way walls do (builder-beams.mjs); what changed is reported in words.
+ let beamNotes=[];
  function commit(next,{allowAutomatic=false}={}){
+  beamNotes=[];try{const r=refitOwnerBeams(project,next);next=r.project;beamNotes=r.notes;}catch{}
   validateBuilderProject(next);
   const beforeSignature=builderSignature(project),signature=builderSignature(next);
   if(signature===beforeSignature){advance();return getState();}
   const nextBuilt=buildBuilderProject(next,catalog,joints);
-  const eligible=allowAutomatic&&next.shell.floorAxis===project.shell.floorAxis&&geometryKey(next)!==geometryKey(project);
+  const eligible=allowAutomatic&&geometryKey(next)!==geometryKey(project);
   past.push(project);if(past.length>80)past.shift();future.length=0;
   project=structuredClone(next);built=nextBuilt;advance();
   if(eligible)mergeTarget={token:{id:`${sessionId}-edit-${++transactionSequence}`,revision,signature,beforeSignature},historyDepth:past.length};
   return getState();
  }
- function replace(next){return commit(next);}
+ function replace(next,{allowAutomatic=false}={}){return commit(next,{allowAutomatic});}
  function command(c){return commit(applyBuilderCommand(project,c.type==='moveExterior'?
   {type:'setShell',shell:pushEnclosureWall(project.shell,c.id,c.offsetIn)}:c),{allowAutomatic:true});}
  function travel(from,to){if(!from.length){advance();return getState();}const next=from.at(-1),nextBuilt=buildBuilderProject(next,catalog,joints);from.pop();to.push(project);project=next;built=nextBuilt;advance();return getState();}
  function applyProposal(proposal){
   if(!isBuilderProposalCurrent(project,proposal))throw Error('The house changed after this comparison. Review a fresh alternative.');
-  validateBuilderAlternative(project,proposal.project);return replace(proposal.project);
+  validateBuilderAlternative(project,proposal.project);return replace(proposal.project,{allowAutomatic:true});
  }
  function applyAutoCorrection(proposal,{expectedSignature,mergeWithPrevious}={}){
   const signature=builderSignature(project);
@@ -57,6 +72,20 @@ export function createBuilderSession(initial,catalog,joints){
   // Redo records the complete corrected state; navigation disarms the token.
   project=corrected;built=comparison.candidate;advance();return getState();
  }
+ // Automatic construction (builder-autobuild) may change only how the house is
+ // built — panel layups and directions, which walls carry load, solver-owned
+ // supports — plus the smallest pitch/overhang repair it reports. It folds into
+ // the initiating edit's history entry so one Undo reverses both.
+ function applyAutoBuild(solved,{expectedSignature,mergeWithPrevious}={}){
+  const signature=builderSignature(project);
+  if(expectedSignature!==signature)throw Error('The house changed after this automatic construction result. Use a fresh result.');
+  if(!mergeTarget||canonical(mergeWithPrevious)!==canonical(mergeTarget.token)||mergeTarget.token.revision!==revision||mergeTarget.token.signature!==signature||mergeTarget.historyDepth!==past.length||!past.length||future.length)throw Error('The initiating edit transaction is stale or its history changed.');
+  validateBuilderProject(solved);
+  if(builderSignature(solved)===signature){return getState();}
+  if(designFingerprint(solved)!==designFingerprint(project))throw Error('Automatic construction may not change rooms, walls, open areas or the house shape.');
+  const solvedBuilt=buildBuilderProject(solved,catalog,joints);
+  project=structuredClone(solved);built=solvedBuilt;advance();return getState();
+ }
  function configure(shell,patch){
   const before=project.requirements,target={...before,...patch},transition={...target};
   // A form can grow the house and raise its minimum, or set a dimension and
@@ -71,5 +100,5 @@ export function createBuilderSession(initial,catalog,joints){
   next=applyBuilderCommand(next,{type:'setRequirements',patch:target});
   return commit(next,{allowAutomatic:true});
  }
- return {getState,command,configure,replace,undo:()=>travel(past,future),redo:()=>travel(future,past),applyProposal,applyAutoCorrection};
+ return {getState,command,configure,replace,undo:()=>travel(past,future),redo:()=>travel(future,past),applyProposal,applyAutoCorrection,applyAutoBuild};
 }

@@ -127,15 +127,18 @@ function validateInput(piece){
 // opposite sides of a bucket boundary still receive one index.
 function welder(eps){
   const vertices=[],buckets=new Map();
-  const key=p=>p.map(x=>Math.floor(x/eps));
+  const near=(p,q)=>{const dx=p[0]-q[0],dy=p[1]-q[1],dz=p[2]-q[2];return Math.sqrt(dx*dx+dy*dy+dz*dz)<=eps;};
   function index(p){
-    const grid=key(p);
+    const gx=Math.floor(p[0]/eps),gy=Math.floor(p[1]/eps),gz=Math.floor(p[2]/eps),own=gx+','+gy+','+gz;
+    // The vertex's own cell holds almost every match; its 26 neighbours are checked only after a miss.
+    for(const i of buckets.get(own)??[])if(near(p,vertices[i]))return i;
     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){
-      const candidates=buckets.get([grid[0]+a,grid[1]+b,grid[2]+c].join(','))??[];
-      for(const i of candidates)if(distance(p,vertices[i])<=eps)return i;
+      if(!a&&!b&&!c)continue;
+      const candidates=buckets.get((gx+a)+','+(gy+b)+','+(gz+c));
+      if(candidates)for(const i of candidates)if(near(p,vertices[i]))return i;
     }
-    const i=vertices.length;vertices.push(p.map(x=>Object.is(x,-0)?0:x));const k=grid.join(',');
-    if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(i);return i;
+    const i=vertices.length;vertices.push(p.map(x=>Object.is(x,-0)?0:x));
+    let bucket=buckets.get(own);if(!bucket)buckets.set(own,bucket=[]);bucket.push(i);return i;
   }
   return {vertices,index};
 }
@@ -164,7 +167,11 @@ function meshCells(cells,eps){
     for(let i=0;i<face.length;i++){
       const a=face[i],b=face[(i+1)%face.length];out.push(a);
       const mids=[];
-      for(const id of boundaryIds){if(id===a||id===b)continue;const t=pointOnEdge(weld.vertices[id],weld.vertices[a],weld.vertices[b],eps);if(t!==null)mids.push({id,t});}
+      // Only vertices inside the edge's box (grown by eps) can lie on it.
+      const A=weld.vertices[a],B=weld.vertices[b],lo=[0,1,2].map(k=>Math.min(A[k],B[k])-eps),hi=[0,1,2].map(k=>Math.max(A[k],B[k])+eps);
+      for(const id of boundaryIds){if(id===a||id===b)continue;const P=weld.vertices[id];
+        if(P[0]<lo[0]||P[0]>hi[0]||P[1]<lo[1]||P[1]>hi[1]||P[2]<lo[2]||P[2]>hi[2])continue;
+        const t=pointOnEdge(P,A,B,eps);if(t!==null)mids.push({id,t});}
       mids.sort((a,b)=>a.t-b.t||a.id-b.id);out.push(...mids.map(m=>m.id));
     }
     if(norm(areaVector(out.map(i=>weld.vertices[i])))>eps*eps)faces.push(out);
@@ -190,10 +197,49 @@ function signedMeshVolume(vertices,triangles){
   return result;
 }
 
-function makePart(piece,material='clt'){
-  const {polygon,operations,planes,eps}=validateInput(piece),extrusion=piece.extrusion;
+// The kernel (clipping, machining cells, welded mesh, validation) is a pure function of a piece's geometry, so an
+// identical piece reuses its result exactly and a rebuild of an unchanged house stays byte-identical. Live previews may
+// also reuse a piece that only moved, shifting the cached mesh into place; that can differ from a fresh build in the
+// last bits, so it is never used for a build that is kept.
+const kernelCache=new Map(),KERNEL_CACHE_MAX=6000;
+function kernelKey(polygon,extrusion,widthAxis,operations,planes,anchor){
+  if(!anchor)return JSON.stringify([polygon,extrusion,widthAxis,operations.map(o=>[o.start,o.end,o.depthStart,o.depthEnd]),planes.map(p=>[p.normal,p.constant])]);
+  // Preview key: relative to the piece's first corner and rounded to a millionth of an inch, so a piece that only
+  // moved, or differs by floating-point noise, finds its earlier mesh.
+  const r=v=>Math.round(v*1e6)/1e6,w=dot(anchor,widthAxis),rv=v=>v.map(r);
+  return 'moved'+JSON.stringify([polygon.map(p=>p.map((x,i)=>r(x-anchor[i]))),rv(extrusion),rv(widthAxis),operations.map(o=>[r(o.start-w),r(o.end-w),r(o.depthStart),r(o.depthEnd)]),planes.map(p=>[rv(p.normal),r(p.constant-dot(p.normal,anchor))])]);
+}
+function remember(key,value){
+  if(kernelCache.size>=KERNEL_CACHE_MAX)kernelCache.delete(kernelCache.keys().next().value);
+  kernelCache.set(key,value);
+}
+function cachedKernel(key,shift){
+  const hit=kernelCache.get(key);if(!hit)return null;
+  kernelCache.delete(key);kernelCache.set(key,hit);if(hit.empty)return hit;
+  const at=shift??[0,0,0];
+  return {...hit,mesh:{vertices:hit.mesh.vertices.map(v=>[v[0]+at[0],v[1]+at[1],v[2]+at[2]]),faces:hit.mesh.faces.map(f=>[...f]),triangles:hit.mesh.triangles.map(t=>[...t])}};
+}
+
+function makePart(piece,material='clt',{reuseMoved=false}={}){
+  const {polygon,operations,planes,eps}=validateInput(piece),extrusion=piece.extrusion,anchor=polygon[0];
+  const exactKey=kernelKey(polygon,extrusion,piece.widthAxis,operations,planes,null);
+  const movedKey=reuseMoved?kernelKey(polygon,extrusion,piece.widthAxis,operations,planes,anchor):null;
+  const hit=cachedKernel(exactKey)??(movedKey?cachedKernel(movedKey,anchor):null);
+  // A cached kernel was validated when it was made.
+  if(hit)return hit.empty?null:assemblePart(piece,material,hit,operations,eps);
+  const kernel=partKernel(piece,polygon,extrusion,operations,planes,eps);
+  if(kernel.empty){remember(exactKey,kernel);return null;}
+  const part=assemblePart(piece,material,kernel,operations,eps),diagnostic=validateSolid(part);
+  if(!diagnostic.valid)throw Error(`${piece.id}: invalid generated solid: ${diagnostic.errors.join('; ')}`);
+  // The cache keeps its own copy, so nothing a caller does to the part can change a later build.
+  const own={...kernel,mesh:{vertices:kernel.mesh.vertices.map(v=>[...v]),faces:kernel.mesh.faces.map(f=>[...f]),triangles:kernel.mesh.triangles.map(t=>[...t])}};
+  remember(exactKey,own);
+  if(movedKey)remember(movedKey,{...own,mesh:{...own.mesh,vertices:own.mesh.vertices.map(v=>sub(v,anchor))}});
+  return part;
+}
+function partKernel(piece,polygon,extrusion,operations,planes,eps){
   const base=clipAll(prism(polygon,extrusion,0,1,eps),planes,eps),baseVolumeIn3=Math.max(0,polyhedronVolume(base));
-  if(baseVolumeIn3<=eps*eps*eps)return null;
+  if(baseVolumeIn3<=eps*eps*eps)return {empty:true};
   const widths=polygon.map(p=>dot(p,piece.widthAxis)),lo=Math.min(...widths),hi=Math.max(...widths);
   const wb=sortedBreaks([lo,hi,...operations.flatMap(o=>[Math.max(lo,Math.min(hi,o.start)),Math.max(lo,Math.min(hi,o.end))])],eps);
   const db=sortedBreaks([0,1,...operations.flatMap(o=>[o.depthStart,o.depthEnd])],eps/norm(extrusion));
@@ -206,11 +252,12 @@ function makePart(piece,material='clt'){
     if(faces.length&&polyhedronVolume(faces)>eps*eps*eps)cells.push(faces);
   }
   const mesh=meshCells(cells,eps),volumeIn3=signedMeshVolume(mesh.vertices,mesh.triangles);
-  const part={id:piece.id,pieceId:piece.pieceId??piece.id,application:piece.application,material,storyIndex:piece.storyIndex??null,floorNumber:piece.floorNumber??null,regionId:piece.regionId??null,strongAxis:piece.strongAxis??null,localBounds:piece.localBounds?{...piece.localBounds}:null,...mesh,volumeIn3,baseVolumeIn3,preMachiningVolumeIn3:baseVolumeIn3,rawExtrusionVolumeIn3:polyhedronVolume(prism(polygon,extrusion,0,1,eps)),removedVolumeIn3:Math.max(0,baseVolumeIn3-volumeIn3),source:piece.source??piece.provenance??[],status:piece.status??'conceptual',operations:operations.map(o=>({...o})),toleranceIn:eps};
+  return {mesh,volumeIn3,baseVolumeIn3,rawExtrusionVolumeIn3:polyhedronVolume(prism(polygon,extrusion,0,1,eps))};
+}
+function assemblePart(piece,material,{mesh,volumeIn3,baseVolumeIn3,rawExtrusionVolumeIn3},operations,eps){
+  const part={id:piece.id,pieceId:piece.pieceId??piece.id,application:piece.application,material,storyIndex:piece.storyIndex??null,floorNumber:piece.floorNumber??null,regionId:piece.regionId??null,strongAxis:piece.strongAxis??null,localBounds:piece.localBounds?{...piece.localBounds}:null,...mesh,volumeIn3,baseVolumeIn3,preMachiningVolumeIn3:baseVolumeIn3,rawExtrusionVolumeIn3,removedVolumeIn3:Math.max(0,baseVolumeIn3-volumeIn3),source:piece.source??piece.provenance??[],status:piece.status??'conceptual',operations:operations.map(o=>({...o})),toleranceIn:eps};
   for(const key of ['assemblyId','supportAssemblyId','supportedFloor','bayId','panelClearSpanIn','clearPanelSpanIn','panelCutLengthIn','requiredPanelLengthIn','panelStockLengthIn','bearingIds','endBearings','kind','sectionWidthIn','sectionDepthIn','lengthIn','grossVolumeIn3','beamClearSpansIn','footprint','bounds','structuralStatus'])if(piece[key]!==undefined)part[key]=structuredClone(piece[key]);
   for(const key of ['targetKind','ownerStoryIndex','surfaceId','baseDomainId','faceId','roofFaceId','roofSegmentIndex','segmentId','footprintPolygon','projectedLengthIn','profileLengthIn','segmentProjectedLengthIn','segmentProfileLengthIn','assemblyProjectedLengthIn','assemblyProfileLengthIn','beamSpansScope','beamProjectedClearSpansIn','projectedBeamClearSpansIn','profileBeamClearSpansIn','slopeBeamClearSpansIn','panelSurfaceLengthIn','projectedClearSpanIn','slopeClearSpanIn','roofProjectedClearSpanIn','roofSlopeClearSpanIn','projectedIntervalIn','slopeIntervalIn','supportCondition','fullySupported','missingBearing','unsupportedStrip','sectionDepthInterpretation','projectedVolumeIn3','shapeTrimVolumeIn3','columnId'])if(piece[key]!==undefined)part[key]=structuredClone(piece[key]);
-  const diagnostic=validateSolid(part);
-  if(!diagnostic.valid)throw Error(`${piece.id}: invalid generated solid: ${diagnostic.errors.join('; ')}`);
   return part;
 }
 
@@ -226,19 +273,20 @@ export function measurePrismVolume(piece){
   return Math.max(0,polyhedronVolume(clipAll(prism(polygon,piece.extrusion,0,1,eps),planes,eps)));
 }
 
-export function buildSolids(model){
+/** reuseMoved: live previews only; see kernelKey. */
+export function buildSolids(model,{reuseMoved=false}={}){
   if(!model||!Array.isArray(model.pieces))throw Error('Solid model requires pieces');
   const parts=[],outlines=[],warnings=[];let cltVolumeIn3=0,removedVolumeIn3=0,splineVolumeIn3=0,unknownSpline=false,glulamVolumeIn3=0,genericTimberVolumeIn3=0;
   const allIds=new Set();
   for(const piece of model.pieces){
     if(typeof piece.id!=='string'||!piece.id||allIds.has(piece.id))throw Error('Solid pieces require unique nonempty IDs');allIds.add(piece.id);
-    const part=makePart(piece);if(!part){warnings.push(`${piece.id}: clipping leaves no physical volume`);continue;}
+    const part=makePart(piece,'clt',{reuseMoved});if(!part){warnings.push(`${piece.id}: clipping leaves no physical volume`);continue;}
     parts.push(part);cltVolumeIn3+=part.volumeIn3;removedVolumeIn3+=part.removedVolumeIn3;
   }
   for(const member of model.supports?.members??[]){
     if(typeof member.id!=='string'||!member.id||allIds.has(member.id))throw Error('Support members require unique nonempty IDs');allIds.add(member.id);
     if(!['beam','column'].includes(member.application)||!['glulam','generic_timber'].includes(member.material))throw Error(`${member.id}: unsupported conceptual support member or material`);
-    const part=makePart(member,member.material);
+    const part=makePart(member,member.material,{reuseMoved});
     if(!part)throw Error(`${member.id}: conceptual support member has no physical volume`);
     if(Number.isFinite(member.volumeIn3)&&Math.abs(member.volumeIn3-part.volumeIn3)>Math.max(1e-6,part.volumeIn3*1e-8))throw Error(`${member.id}: conceptual member volume differs from its closed solid`);
     if(Number.isFinite(member.grossVolumeIn3)&&member.grossVolumeIn3<part.volumeIn3-Math.max(1e-6,part.volumeIn3*1e-8))throw Error(`${member.id}: conceptual member gross volume is below its closed-solid volume`);
@@ -258,7 +306,7 @@ export function buildSolids(model){
       warnings.push(`${spec.id}: plywood thickness unresolved; outline only, volume and sheet count unknown`);continue;
     }
     if(!Number.isFinite(spec.thickness)||spec.thickness<=0)throw Error(`${spec.id}: spline thickness must be a positive conceptual value`);
-    const part=makePart({...spec,application:'spline',pieceId:spec.id,operations:spec.operations??[],clipPlanes:spec.clipPlanes??[]},'plywood');
+    const part=makePart({...spec,application:'spline',pieceId:spec.id,operations:spec.operations??[],clipPlanes:spec.clipPlanes??[]},'plywood',{reuseMoved});
     if(!part){warnings.push(`${spec.id}: spline clipping leaves no physical volume`);continue;}
     Object.assign(part,common,{pieceId:spec.id,status:'conceptual'});parts.push(part);splineVolumeIn3+=part.volumeIn3;
     if(spec.residualDepthClearanceIn===0)warnings.push(`${spec.id}: zero nominal plywood/recess depth clearance; actual thickness, grade and fabrication fit remain unresolved`);

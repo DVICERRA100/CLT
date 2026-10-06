@@ -2,7 +2,44 @@
 
 The live desktop pass follows `LIVE-DESKTOP-INTENT.md` in the active October 2 project. QA owns only `qa/live-desktop-regressions/`; no production changes were made here.
 
-## Current verification status
+## Current verification status — homeowner interface v3.2 (2026-10-03)
+
+`homeowner-journeys.mjs` passed **8/8 journeys with 0 page errors** in desktop Chrome at 1440×900 against the live preview (`journeys/results.json`, screenshots in `journeys/`). Covered: every starter house opens buildable; front/back, full/part porches, L/stepped/box outlines and six typed resizes on a house with rooms, never refused; every slider at both ends applies and never sticks in Previewing; carriage house × gable/hip/shed/flat × 1–4 floors × back porch ends in a house or a house-terms question with Undo; a room added by type; no builder vocabulary on the design screen; all homeowner text ≥ 12 px and ≥ 4.5:1; the design package holds plans, rooms, parts and the engineer checklist; builder-view locks are listed, badged on the plan and cleared by Reset all. Unit tests: 385/385 when run one file at a time. Under heavy parallel load one solver test can flip because the construction search uses wall-clock budgets; see the audit.
+
+## Previous: customizer with automatic construction (v3.1)
+
+### Verification status — customizer with automatic construction (2026-10-03)
+
+Per the user's direction, the person designs the house and the app decides how it is built (`visualizer/builder-autobuild.mjs`). The runner was rewritten around that behavior and passed **33/33 checks with 0 uncaught errors**. Journeys that tested manual construction choices (Fixed panel direction, wall-type proposals, user-placed columns) were retired, because those choices no longer exist in the main flow. Builder overrides are covered in their own journey. The runner found two real bugs, both fixed: drawing an open area over the app's own posts was rejected, and resizing could leave the app's supports in invalid positions.
+
+## Previous: three-panel UI before automatic construction (historical)
+
+The builder moved to three fixed regions: the **Your house** panel on the left (settings that apply immediately), the model in the middle (Whole house / Floor N tabs, floors cut at 4 ft), and the always-visible **panel order** on the right (stock panels by SKU, suggestion card, concerns, downloads). The runner was ported to those controls without dropping assertions:
+
+- The floor dropdown and cutaway toggle became `[data-level]` tabs. The settings drawer became `#houseBody`: floors are radio buttons, settings apply without a submit button, and `select[name=floorRun]` replaces `#layoutMode` (auto, or a fixed length/width).
+- The Quantities and Review drawers became `#resultsSummary` and `#resultsDetail`. Stock-fit status is asserted in `#resultsSummary`, and the wall role is a checkbox.
+- The selection editor (`#selectionCard`) opens on selection, with no inspector toggle. "Save as a version" moved into the suggestion's Details panel, and opening a saved version closes the File menu.
+- First launch now asserts that the canvas holds at least half the width, with the panel order beside it, instead of 95% width with a slim strip. Startup may offer only a measured stock-panel saving, never a generic panel-turning fix.
+
+The port surfaced three real app bugs, all fixed before the final run:
+
+- A hidden suggestion card kept stale Apply and quiet buttons in the DOM.
+- Columns, posts and walls could not be clicked in floor views, because the plan cut clipped away the faces a ray from above would hit.
+- Automatic-correction notices could fall below the fold when something was selected.
+
+The final run passed **60/60 checks** with **0 uncaught JavaScript errors**, across fresh contexts at 1440×900, 1920×1080 and 1280×800, and captured 26 screenshots (not committed). All 60 tracked production/data/source-PDF files kept their hashes during the run, and all 16 fetched runtime assets matched.
+
+| Frozen file | SHA-256 |
+| --- | --- |
+| `visualizer/index.html` | `0ddca728caae949bac8b16a6a8810851ce28250bdd13c626ed784543d9898de3` |
+| `visualizer/builder.css` | `6a0fefde5153f2611208cfae08836bad3f4f3f8e17fd7e529dfc65743ac81a18` |
+| `visualizer/builder-app.mjs` | `e9f11b694db20a99ae3cfb4eb7ba2a35d8cf71cdd4b8d5e3e0fb9dcdfda3400b` |
+| `visualizer/builder-canvas.mjs` | `27a6b0b1c3c85d255f686397f1e0fb192df7c9d277cf1880ebccc05550cda6b8` |
+| `visualizer/viewer.mjs` | `249edff072fcf0e77d718215cf6a71a9c555360eca159d20a368cc1a342938cd` |
+
+## Previous UI verification (historical)
+
+This section describes the pre-redesign drawer UI. Its `final/` result files were replaced by the run above; the originals are in git history at commit `1c46396`.
 
 The authoritative frozen run passed **60/60 checks**, with **zero uncaught JavaScript errors or unhandled rejections**, across 16 fresh browser contexts at desktop sizes 1440×900, 1920×1080 and 1280×800. The completed runner exited 0. It captured 26 screenshots and actual portable-project/quantity downloads. No production files or user browser storage were edited by QA.
 

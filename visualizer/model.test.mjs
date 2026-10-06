@@ -19,7 +19,7 @@ test('canonical v2 schema, finite values, enum ranges and cross-field validation
   for(const patch of [{length:NaN},{width:Infinity},{length:47},{width:1201},{storyHeights:[]},{storyHeights:[108,108,108,108,108]},
     {storyHeights:[23]},{storyHeights:[301]},{storyHeights:['108']},{pitch:0},{pitch:19},{roof:'flat',pitch:6},{roof:'unknown'},
     {ridge:'diagonal'},{floorAxis:'vertical'},{wallPly:'other'},{roofPly:'other'},{floorPly:'other'},{joint:'other'},
-    {eaveOverhang:-1},{rakeOverhang:49},{kerf:-.1},{splineThickness:NaN},{splineThickness:0},{splineThickness:.8},
+    {eaveOverhang:-1},{eaveOverhang:61},{rakeOverhang:49},{kerf:-.1},{splineThickness:NaN},{splineThickness:0},{splineThickness:.8},
     {splinePanelGap:NaN},{splinePanelGap:-.01},{splinePanelGap:.251},{openings:true},{height:108},{overhang:12},
     {length:48,width:48,storyHeights:[24],pitch:18,eaveOverhang:48},
     {roof:'hip',storyHeights:[24],pitch:18,eaveOverhang:0,rakeOverhang:48}]) assert.throws(()=>validate(state(patch)),JSON.stringify(patch));

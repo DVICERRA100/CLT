@@ -1,38 +1,82 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f5f0"><title>Sterling · House builder</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/visualizer/builder.css"></head>
-<body class="no-inspector">
+<body>
 <header class="project-bar">
- <a class="brand" href="/" aria-label="Sterling house builder"><span class="brand-mark" aria-hidden="true">S</span><span><strong>STERLING</strong><small>House builder</small></span></a>
- <div class="project-identity"><span class="project-name">Untitled house</span><span id="saveStatus" class="save-status" role="status">Loading local draft…</span></div>
- <nav class="project-actions" aria-label="Project actions"><button id="undo" class="icon-button" title="Undo · ⌘/Ctrl Z" aria-label="Undo" disabled>↶</button><button id="redo" class="icon-button" title="Redo · ⌘/Ctrl Shift Z" aria-label="Redo" disabled>↷</button><span class="toolbar-divider"></span><button data-drawer="settings" aria-controls="drawer" aria-expanded="false">Building</button><button data-drawer="review" aria-controls="drawer" aria-expanded="false">Review <span id="reviewCount" class="count">0</span></button><button data-drawer="quantities" aria-controls="drawer" aria-expanded="false">Quantities</button><button data-drawer="files" class="primary subtle" aria-controls="drawer" aria-expanded="false">Save &amp; files</button></nav>
+ <a class="brand" href="/" aria-label="Sterling house builder"><span class="brand-mark" aria-hidden="true">S</span><strong>Sterling</strong></a>
+ <div class="project-identity"><input id="houseName" class="project-name" value="Untitled house" aria-label="House name" title="Click to rename" maxlength="80"><button id="historyButton" class="save-status" aria-haspopup="dialog" aria-expanded="false" title="Recent changes"><span id="saveStatus" role="status">Loading…</span><span class="history-hint">· History</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button><div id="historyMenu" class="history-menu" role="dialog" aria-label="Recent changes" hidden></div></div>
+ <nav class="project-actions" aria-label="Project actions">
+  <button id="undo" class="icon-button" title="Undo · ⌘Z" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button id="redo" class="icon-button" title="Redo · ⇧⌘Z" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <button type="button" id="builderBadge" class="builder-badge" title="Leave builder view" hidden>Builder view <span aria-hidden="true">×</span></button>
+  <button id="fileMenu" data-drawer="files" aria-controls="drawer" aria-expanded="false" aria-haspopup="dialog">File</button>
+  <button id="getDesign" class="primary" data-action="open-package">Get my design</button>
+ </nav>
 </header>
 <main class="builder-workspace">
+ <nav id="stepRail" class="step-rail" aria-label="Design steps"></nav>
+ <aside id="housePanel" class="side-panel house-panel" aria-label="House"><div id="houseBody" class="panel-scroll"></div></aside>
  <section class="model-workspace" aria-label="House model workspace">
-  <div class="workspace-toolbar"><div class="floor-controls"><label for="floorSelect">Editing <select id="floorSelect"><option value="1">Floor 1</option></select></label><label class="check lower-context"><input id="lowerContext" type="checkbox">Lower floors</label></div><div class="inspection-controls" role="group" aria-label="Model inspection"><button data-inspection="floor" aria-pressed="true" title="Edit one floor with the roof removed">Floor cutaway</button><button data-inspection="house" aria-pressed="false" title="Inspect the complete current house, including its roof and panels">Whole house</button></div><div class="view-buttons" role="group" aria-label="View controls"><button data-preset="iso" title="Angled overhead view">⌂ <span>Home</span></button><button data-preset="top">Top</button><button id="fitView">Fit</button></div></div>
   <div class="canvas-stage" id="canvasStage">
-   <canvas id="builderCanvas" tabindex="0" aria-label="Interactive house model. Select objects or use drawing tools. Exact keyboard editing is available in the inspector." aria-describedby="canvasHelp"></canvas>
-   <div id="loading" class="loading-state"><span class="loading-mark">S</span><strong>Opening your house</strong><span>Loading source catalog and model…</span></div>
-   <nav class="tool-palette" aria-label="Drawing tools">
-    <button data-tool="select" aria-pressed="true" title="Select and move · V"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 12 10-7 1-3 6z"/></svg><span>Select</span></button>
-    <button data-tool="room" aria-pressed="false" title="Draw an enclosed room · R"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16h-6m-5 0H4V4m5 16v-5h5"/></svg><span>Room</span></button>
-    <button data-tool="wall" aria-pressed="false" title="Draw a wall · W"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 18 4l3 3L7 21zm-1 3 2-2M19 5l2-2"/></svg><span>Wall</span></button>
-    <button data-tool="column" draggable="true" aria-pressed="false" title="Click or drag a column into the house · C"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v16H8zm-3 0h14M5 20h14"/></svg><span>Column</span></button>
-    <button data-tool="zone" aria-pressed="false" title="Draw a keep-open area · K"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m0 8v4h4m8 0h4v-4m0-8V4h-4M8 12h8m-4-4v8"/></svg><span>Keep open</span></button>
-    <span class="palette-rule"></span><button data-tool="orbit" aria-pressed="false" title="Freely rotate view · O"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9c-1-4-13-5-16 1s9 12 15 5m1-6-5 1m5-1-1-5M4 15l5-1m-5 1 1 5"/></svg><span>Orbit</span></button>
-   </nav>
-   <div class="view-cube-control" aria-label="View cube"><div class="view-cube"><button data-preset="top" class="cube-face cube-top" aria-label="Cube top face">TOP</button><button data-preset="front" class="cube-face cube-front" aria-label="Cube front face">FRONT</button><button data-preset="right" class="cube-face cube-right" aria-label="Cube right face">RIGHT</button><button data-preset="top-front-right" class="cube-corner" aria-label="Cube upper front right corner" title="Upper front right corner"></button><button data-preset="top-front" class="cube-edge cube-edge-front" aria-label="Cube top front edge" title="Top front edge"></button><button data-preset="top-right" class="cube-edge cube-edge-right" aria-label="Cube top right edge" title="Top right edge"></button></div><label class="sr-only" for="viewPreset">More camera directions</label><select id="viewPreset" title="More camera directions"><option value="">More views</option><option value="back">Back</option><option value="left">Left</option><option value="top-back-right">Top · back right</option><option value="top-back-left">Top · back left</option><option value="top-front-left">Top · front left</option><option value="front-right">Front · right edge</option><option value="front-left">Front · left edge</option><option value="back-right">Back · right edge</option><option value="back-left">Back · left edge</option></select></div>
-   <div class="view-label"><span class="live-dot"></span><span id="viewLabel">Floor 1 · angled view</span><span id="comparisonBadge" hidden></span></div>
-   <div id="previewStatus" class="preview-status" role="status" hidden></div><aside id="fixEvidence" class="fix-evidence" aria-label="Fix details" hidden></aside>
-   <div id="spatialLegend" class="spatial-legend" aria-label="Spatial review concerns and proposed geometry" hidden></div>
-   <div class="canvas-bottom"><div id="sizeLabel" class="size-label">—</div><div class="snap-controls"><label class="check"><input id="snapEnabled" type="checkbox" checked>Snap</label><select id="snapGrid" aria-label="Snap spacing"><option value="1">1 in</option><option value="6">6 in</option><option value="12" selected>1 ft</option><option value="24">2 ft</option></select><span class="alt-hint">Alt to override</span></div></div>
+   <canvas id="builderCanvas" tabindex="0" aria-label="Interactive house model. Select objects or use drawing tools." aria-describedby="canvasHelp"></canvas>
+   <div id="loading" class="loading-state"><span class="loading-mark">S</span><strong>Opening your house</strong><span>One moment…</span></div>
+   <!-- Top centre: what you are looking at. 3D or plan, and which floor. -->
+   <div id="viewBar" class="view-bar" role="toolbar" aria-label="View">
+    <div class="segmented view-switch"><button type="button" data-view="house" aria-pressed="true" title="The whole house in 3D">3D</button><button type="button" data-view="floor" aria-pressed="false" title="Floor plan · T">Plan</button></div>
+    <div class="view-menu-wrap"><button type="button" id="viewsButton" class="icon-chip" aria-haspopup="menu" aria-expanded="false" title="Look from a side" aria-label="Look from a side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>
+     <div id="viewsMenu" class="pop-menu" role="menu" hidden><button type="button" role="menuitem" data-preset="iso">3D corner</button><button type="button" role="menuitem" data-preset="front">Front</button><button type="button" role="menuitem" data-preset="right">Side</button><button type="button" role="menuitem" data-preset="top">From above</button></div></div>
+    <nav id="floorStack" class="floor-chips" aria-label="Floors" hidden></nav>
+    <label id="lowerContextLabel" class="check lower-context" hidden><input id="lowerContext" type="checkbox">Floor below</label>
+    <label id="panelsAboveLabel" class="check lower-context" hidden title="The panels just above this floor: each end must rest on a wall or beam"><input id="panelsAbove" type="checkbox" checked>Panels above</label>
+    <span id="viewLabel" class="sr-only">Whole house</span>
+   </div>
+   <!-- Says what mode you are in and how to leave it: drawing, previewing a change, builder view. -->
+   <div id="modeBar" class="mode-bar" role="status" hidden><span id="modeText"></span><span id="comparisonBadge" hidden></span><div class="snap-controls"><label class="check"><input id="snapEnabled" type="checkbox" checked>Snap</label><select id="snapGrid" aria-label="Snap spacing"><option value="1">1 in</option><option value="6">6 in</option><option value="12" selected>1 ft</option><option value="24">2 ft</option></select></div><button id="exactEntry" type="button" data-action="exact-entry" title="Type exact coordinates · Enter" hidden>Type exact…</button><button id="modeDone" type="button" class="primary" data-action="mode-done">Done</button></div>
+   <section id="summaryCard" class="summary-card" aria-label="Your house" aria-live="polite"></section>
+   <div id="objectMenu" class="object-menu" role="dialog" aria-label="Edit selection" hidden></div>
+   <div id="contextMenu" class="context-menu" role="menu" hidden></div>
+   <div id="previewStatus" class="preview-status" role="status" hidden></div>
+   <aside id="fixEvidence" class="fix-evidence" aria-label="Suggestion details" hidden></aside>
+   <div id="spatialLegend" class="spatial-legend" hidden></div>
+   <svg id="leaderLine" class="leader-line" aria-hidden="true" hidden><line/></svg>
+   <!-- Bottom centre: the tools, in every step. -->
+   <div class="dock-wrap">
+    <div id="noticePill" class="notice-pill" hidden><button type="button" id="noticeButton" aria-haspopup="dialog" aria-expanded="false"></button><div id="noticeList" class="notice-list" role="dialog" aria-label="Things to look at" hidden></div></div>
+    <nav id="toolDock" class="tool-dock" aria-label="Tools">
+     <button data-tool="select" aria-pressed="true" title="Select and move · V"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 12 10-7 1-3 6z"/></svg><span>Select</span><kbd>V</kbd></button>
+     <span class="dock-rule"></span>
+     <button data-tool="room" aria-pressed="false" title="Draw four walls at once · R"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16h-6m-5 0H4V4m5 16v-5h5"/></svg><span>Box</span><kbd>R</kbd></button>
+     <button data-tool="wall" aria-pressed="false" title="Draw a wall · W"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 18 4l3 3L7 21zm-1 3 2-2M19 5l2-2"/></svg><span>Wall</span><kbd>W</kbd></button>
+     <button data-tool="beam" aria-pressed="false" title="Draw a beam · B"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v4H3zM6 13v8M18 13v8"/></svg><span>Beam</span><kbd>B</kbd></button>
+     <button data-tool="stair" aria-pressed="false" title="Place a stair · S"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg><span>Stair</span><kbd>S</kbd></button>
+     <button data-tool="zone" class="builder-only" aria-pressed="false" title="Mark an area where no posts or walls may go · K"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m0 8v4h4m8 0h4v-4m0-8V4h-4M8 12h8m-4-4v8"/></svg><span>Keep open</span><kbd>K</kbd></button>
+     <button data-tool="door" aria-pressed="false" title="Door: click walls to add doors · D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h11v18M5 21h14M13 12h.5"/></svg><span>Door</span><kbd>D</kbd></button>
+     <button data-tool="garage_door" aria-pressed="false" title="Garage door: click an outside wall on the ground floor · G"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12M6 21v-9h12v9M6 15h12M6 18h12"/></svg><span>Garage</span><kbd>G</kbd></button>
+     <button data-tool="window" aria-pressed="false" title="Window: click walls to add windows · N"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg><span>Window</span><kbd>N</kbd></button>
+     <span class="dock-rule"></span>
+     <button data-zoom="0.8" class="dock-icon" title="Zoom out · −" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M8 11h6M16 16l4 4"/></svg></button>
+     <button data-zoom="1.25" class="dock-icon" title="Zoom in · +" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M8 11h6M11 8v6M16 16l4 4"/></svg></button>
+     <button data-fit class="dock-icon" title="Fit the house · F" aria-label="Fit the house"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+     <button data-action="gesture-help" class="dock-icon" title="How to move around · ?" aria-label="How to move around"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.6M12 17h.01"/></svg></button>
+    </nav>
+   </div>
+   <p id="canvasHelp" class="sr-only"></p><div id="sizeLabel" class="size-label builder-only" hidden>—</div>
+   <!-- Orbit and pan stay on O and H; they no longer take a place on screen. -->
+   <span hidden><button data-tool="orbit" aria-pressed="false" tabindex="-1">Orbit</button><button data-tool="pan" aria-pressed="false" tabindex="-1">Pan</button></span>
+   <div id="gestureHelp" class="gesture-help" role="dialog" aria-label="How to move around" hidden></div>
+   <div id="toast" class="toast" role="status" hidden></div>
+   <div id="errorBanner" class="error-banner" role="alert" hidden><div><strong id="errorTitle">That change didn’t work</strong><p id="errorText"></p><details id="errorDetails" class="builder-only"><summary>Details</summary><pre id="errorOriginal"></pre></details></div><button id="errorClose" class="icon-button" aria-label="Dismiss message">×</button></div>
   </div>
-  <div id="recommendation" class="recommendation" aria-label="Live design assistance"></div>
-  <div class="workspace-footer"><p id="canvasHelp">Select a wall to edit · drag empty space to orbit · scroll to zoom</p><button id="exactEntry" data-action="exact-entry" title="Exact coordinates · Enter" hidden>Exact…</button><button id="inspectorToggle" aria-controls="inspector" aria-expanded="false">Inspector</button><button class="study-status" data-action="open-limits" title="Concept model · stock fit only. Capacity, connections and prices require design.">Structure unverified</button></div>
  </section>
- <aside id="inspector" class="inspector" aria-label="Selected object inspector"><div class="panel-heading"><div><span class="eyebrow">SELECTED</span><h1 id="inspectorTitle">Your house</h1></div><button id="inspectorClose" class="icon-button" aria-label="Close inspector">×</button></div><div id="inspectorBody" class="inspector-body"></div></aside>
- <aside id="drawer" class="drawer" aria-labelledby="drawerTitle" hidden><div class="panel-heading"><div><span class="eyebrow" id="drawerEyebrow">HOUSE BUILDER</span><h2 id="drawerTitle"></h2></div><button id="drawerClose" class="icon-button" aria-label="Close panel">×</button></div><div id="drawerBody" class="drawer-body"></div></aside>
+ <aside id="inspector" class="side-panel results-panel" aria-label="Details" hidden>
+  <section id="selectionCard" class="selection-card" hidden>
+   <div class="panel-heading"><div><span class="eyebrow" id="inspectorEyebrow">Selected</span><h2 id="inspectorTitle">Selection</h2></div><button id="inspectorClose" class="icon-button" aria-label="Close" title="Done · Esc">×</button></div>
+   <div id="inspectorBody" class="inspector-body"></div>
+  </section>
+ </aside>
+ <aside id="drawer" class="drawer file-menu" aria-labelledby="drawerTitle" hidden><div class="panel-heading"><div><h2 id="drawerTitle">File</h2></div><button id="drawerClose" class="icon-button" aria-label="Close">×</button></div><div id="drawerBody" class="drawer-body"></div></aside>
 </main>
-<div id="errorBanner" class="error-banner" role="alert" hidden><div><strong id="errorTitle">That edit could not be applied</strong><p id="errorText"></p><details id="errorDetails"><summary>Details</summary><pre id="errorOriginal"></pre></details></div><button id="errorClose" class="icon-button" aria-label="Dismiss message">×</button></div>
+<section id="startScreen" class="start-screen" aria-label="Start a house" hidden></section>
+<section id="designPackage" class="design-package" aria-label="Your design" hidden></section>
 <div id="announcement" class="sr-only" role="status" aria-live="polite"></div><input id="importFile" type="file" accept=".json,application/json" hidden>
 <script>window.__consoleErrors=[];window.addEventListener('error',e=>window.__consoleErrors.push(e.message));window.addEventListener('unhandledrejection',e=>window.__consoleErrors.push(String(e.reason)));</script><script type="module" src="/visualizer/builder-app.mjs"></script>
 </body></html>

@@ -1,6 +1,6 @@
 # Sterling CLT deterministic foundation
 
-**Current application: Sterling House Builder v3.1, desktop only.** Run
+**Current application: Sterling House Builder v3.2 (homeowner interface), desktop only.** Run
 `node server.mjs` from `visualizer` and open http://127.0.0.1:4173. The canvas
 provides direct house editing, live spatial proposals and guarded automatic
 panel-layout corrections. See [the builder guide](visualizer/README.md),

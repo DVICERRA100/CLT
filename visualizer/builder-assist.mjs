@@ -1,4 +1,5 @@
 /** Bounded, review-only architectural/material comparisons. No engineering solver. */
+import {resizeHouse} from './builder-resize.mjs';
 import {validateBuilderProject,applyBuilderCommand,builderSignature,polygonAreaFt2} from './builder-model.mjs';
 import {buildBuilderProject} from './builder-build.mjs';
 import {effectiveEnclosure,occupiedRectangles,footprintAreaIn2,enclosureEdges} from './footprint.mjs';
@@ -473,7 +474,8 @@ export function analyzeBuilderProject(project,catalog,joints,{baselineBuild,cont
     try{dimensions=generateDimensionProposals(project.shell,catalog,joints,{maxDeltaIn:12,maxAreaChangePct:5},baseline.model).candidates.filter(dimension=>
       (!lockLength||Math.abs(dimension.state.length-project.shell.length)<EPS)&&
       (!lockWidth||Math.abs(dimension.state.width-project.shell.width)<EPS));}catch{/* No reliable stock threshold available. */}
-    for(const dimension of dimensions.slice(0,4))consider(()=>applyBuilderCommand(project,{type:'setShell',shell:dimension.state}),
+    // Size ideas resize the whole house so rooms follow, the same way the person resizes it.
+    for(const dimension of dimensions.slice(0,4))consider(()=>resizeHouse(project,{length:dimension.state.length,width:dimension.state.width}),
       {kind:'dimensions',targetShell:{length:dimension.state.length,width:dimension.state.width},basis:dimension.basis});
   }
   proposals.sort((a,b)=>{

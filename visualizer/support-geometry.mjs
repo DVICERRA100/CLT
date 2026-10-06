@@ -1,9 +1,12 @@
 // Deterministic conceptual interior supports. All coordinates and dimensions are inches.
 // Geometry describes contacts; it does not evaluate bearing, connections or capacity.
 import {createSupportContext} from './support-context.mjs';
+import {recessCutRectangles} from './footprint.mjs';
 import {measurePrismVolume} from './solid.mjs';
 const EPS = 1e-8;
 const LAYUP_THICKNESS = Object.freeze({TL300S:4.125,TL500S:6.875,TL700S:9.625});
+// A load-bearing stud wall (2×4 framing, as walls are drawn). It is a support line for the panels above, not CLT stock.
+export const FRAMED_BEARING_IN=3.5;
 const MATERIALS = ['glulam','generic_timber'];
 const AXES = ['length','width'];
 const compareText=(a,b)=>a<b?-1:a>b?1:0;
@@ -48,14 +51,19 @@ function shape(layout) {
   for(const a of layout.assemblies) {
     const label=`Support ${a?.id??''}`;
     if(a?.kind==='bearing_wall') fields(a,['id','supportedFloor','kind','axis','position','start','end','layup'],label);
-    else if(a?.kind==='beam_columns') fields(a,['id','supportedFloor','kind','axis','position','start','end','beam','columns'],label);
+    else if(a?.kind==='beam_columns'){
+      // Owner choices: fit to the wall below (flush or proud) and the end connection style (Sterling Design Manual p.23).
+      fields(a,['id','supportedFloor','kind','axis','position','start','end','beam','columns',...['fit','connector'].filter(k=>Object.hasOwn(a,k))],label);
+      if(a.fit!==undefined&&!['flush','proud'].includes(a.fit))throw Error(`${label}: fit is flush or proud`);
+      if(a.connector!==undefined&&!['hidden','hanger'].includes(a.connector))throw Error(`${label}: connector is hidden or a hanger`);
+    }
     else throw Error(`${label}: unsupported support kind`);
     id(a.id,label,ids);if(a.supportedFloor!=='roof')integer(a.supportedFloor,`${label} supported floor`,2);
     if(!AXES.includes(a.axis)) throw Error(`${label}: select length or width axis`);
     for(const key of ['position','start','end']) finite(a[key],`${label} ${key}`);
     if(a.end-a.start<=EPS) throw Error(`${label}: end must follow start with positive length`);
     if(a.kind==='bearing_wall') {
-      if(!Object.hasOwn(LAYUP_THICKNESS,a.layup)) throw Error(`${label}: select a sourced CLT layup`);
+      if(!Object.hasOwn(LAYUP_THICKNESS,a.layup)&&a.layup!=='framed') throw Error(`${label}: select a sourced CLT layup or a stud wall`);
     } else {
       section(a.beam,`${label} beam`);array(a.columns,`${label} columns`);
       for(const c of a.columns) {
@@ -92,7 +100,15 @@ const footprintOverlap=(a,b)=>overlap1(a.x0,a.x1,b.x0,b.x1)>EPS&&overlap1(a.y0,a
 const contains=(a,b)=>a.x0<=b.x0+EPS&&a.x1>=b.x1-EPS&&a.y0<=b.y0+EPS&&a.y1>=b.y1-EPS;
 const sameCenter=(a,b)=>Math.abs(a.x0+a.x1-b.x0-b.x1)<=2*EPS&&Math.abs(a.y0+a.y1-b.y0-b.y1)<=2*EPS;
 const targetKind=a=>a.supportedFloor==='roof'?'roof':'floor';
-const owner=(a,s)=>a.supportedFloor==='roof'?s.storyHeights.length-1:a.supportedFloor-2;
+// Open porches (no balcony above) are voids from the ground to the roof. A roof beam standing entirely in one,
+// up to the house wall it bears on, is a porch support: its posts rise from the ground, not from the top story.
+function porchVoids(s){
+  const t=LAYUP_THICKNESS[s.wallPly]??0,U=s.ridge==='width'?'y':'x';
+  return recessCutRectangles(s).filter(r=>!r.spec.balconyFloor).map(r=>{const k=r.end==='front'?U+'1':U+'0',q={x0:r.x0,x1:r.x1,y0:r.y0,y1:r.y1};q[k]+=r.end==='front'?t:-t;return q;});
+}
+function beamRect(a){const w=a.beam?.width??0;return a.axis==='length'?{x0:a.start,x1:a.end,y0:a.position-w/2,y1:a.position+w/2}:{x0:a.position-w/2,x1:a.position+w/2,y0:a.start,y1:a.end};}
+export function isPorchSupport(a,s){return a?.supportedFloor==='roof'&&a.kind==='beam_columns'&&occupiedCoverage(beamRect(a),porchVoids(s));}
+const owner=(a,s)=>a.supportedFloor==='roof'?(isPorchSupport(a,s)?0:s.storyHeights.length-1):a.supportedFloor-2;
 function source(assemblyId=null,interpretation=null) {
   return {kind:'conceptual_support_geometry',assemblyId,structuralStatus:'NOT_EVALUATED',structuralApproval:false,
     interpretation:interpretation??'Geometry and chosen member sections only; bearing, member capacities, connections, load transfer, foundation and source applicability remain unresolved'};
@@ -154,7 +170,7 @@ function resolveContext(state,context={}) {
   c.floorDomains=context.baseFloorDomains??context.floorDomains??base.floorDomains;
   c.roofDomains=context.baseRoofDomains??context.roofDomains??base.roofDomains;
   c.occupiedDomains=context.occupiedDomains??context.occupiedPlanDomains??base.occupiedDomains;
-  c.layupThickness={...LAYUP_THICKNESS,...base.layupThickness,...context.layupThickness};
+  c.layupThickness={...LAYUP_THICKNESS,framed:FRAMED_BEARING_IN,...base.layupThickness,...context.layupThickness};
   c.wallThickness??=LAYUP_THICKNESS[state.wallPly];c.floorThickness??=LAYUP_THICKNESS[state.floorPly];
   if(!Array.isArray(c.stories)||c.stories.length!==state.storyHeights.length)throw Error('Support geometry needs matching story records');
   let baseZ=0;c.stories.forEach((st,i)=>{
@@ -263,7 +279,7 @@ function validateWithContext(layout,state,c) {
         {x0:a.position-width/2,x1:a.position+width/2,y0:a.start,y1:a.end},top=roof?roofExtrema(c.roofPlanes,b).min:st.clearTopZ;
       if(top-a.beam.depth<=st.baseZ+EPS)throw Error(`Support ${a.id}: beam depth must leave positive occupied-story clearance and column height`);
     }
-    const own=bodiesFor(a,state,c),rects=c.occupiedDomains.filter(d=>d.storyIndex===st.index);
+    const porch=isPorchSupport(a,state),own=bodiesFor(a,state,c),rects=porch?porchVoids(state):c.occupiedDomains.filter(d=>d.storyIndex===st.index);
     for(const m of own) {
       if(!occupiedCoverage(m.bounds,rects))throw Error(`Support ${a.id}: ${m.kind} footprint lies outside the actual occupied interior or crosses a setback/return wall; voids and balconies cannot support it`);
       if(m.bounds.z1-st.baseZ<=EPS||m.volumeIn3<=EPS)throw Error(`Support ${a.id}: member must have positive height above its occupied-story base`);
@@ -324,14 +340,30 @@ function bearingLines(state,c,assemblies) {
     }
   }return lines;
 }
+// Sterling Design Manual p.35: roof panel overhangs are limited to about 3 ft in the weak axis and about 5 ft in the
+// strong axis, depending on layup, location and the engineer of record.
+export const WEAK_AXIS_OVERHANG_IN=36,STRONG_AXIS_OVERHANG_IN=60;
 function surfaceBays(state,c,lines) {
   const bays=[],floorDomains=[],roofDomains=[],endSeams=[],partitionConnections=[],review=[];
   function process(d,roof) {
     const pa=roof?unit([d.lengthAxis[0],d.lengthAxis[1],0]):d.lengthAxis,wa=d.widthAxis,
       sid=d.baseDomainId??d.regionId,ownerStoryIndex=roof?state.storyHeights.length-1:d.storyIndex,supportedFloor=roof?'roof':d.storyIndex+2;
-    const relevant=lines.filter(l=>l.supportedFloor===supportedFloor&&l.eligibleForPanelBays&&(!roof||l.faceId===(d.faceId??d.regionId)))
-      .map(l=>({...l,w:extents(l.points,wa),at:dot(l.points[0],pa)}));
-    const wb=extents(d.polygon,wa),lb=extents(d.polygon,pa),
+    const wb=extents(d.polygon,wa),lb=extents(d.polygon,pa);
+    // A panel may overhang a support sideways (its weak axis) by about 3 ft (Sterling Design Manual p.35, confirmed
+    // by the engineer of record). A beam therefore carries the panel strip beyond its end when that strip is no wider
+    // than the allowance, plus the wall the beam bears on. Wider leftovers keep their own span and need support.
+    const sideReach=WEAK_AXIS_OVERHANG_IN+(c.layupThickness?.[state.wallPly]??0)+EPS;
+    // The manual states this for roof panels only (support-policy roofOverhang: roof_only); floors keep full-width bearing.
+    const reach=w=>roof?[w[0]-wb[0]<=sideReach?wb[0]:w[0],wb[1]-w[1]<=sideReach?wb[1]:w[1]]:w;
+    // Collinear beams with a short gap between them (a porch beam meeting an interior beam across the house wall)
+    // act as one line: a panel in the gap overhangs sideways from both ends.
+    const raw=lines.filter(l=>l.supportedFloor===supportedFloor&&l.eligibleForPanelBays&&(!roof||l.faceId===(d.faceId??d.regionId)))
+      .map(l=>({...l,own:extents(l.points,wa),at:dot(l.points[0],pa)})).sort((a,b)=>a.at-b.at||a.own[0]-b.own[0]),merged=[];
+    for(const l of raw){const last=merged.at(-1);
+      if(last&&Math.abs(last.at-l.at)<=EPS&&l.own[0]-last.own[1]<=(roof?2*WEAK_AXIS_OVERHANG_IN:0)+EPS)last.own=[Math.min(last.own[0],l.own[0]),Math.max(last.own[1],l.own[1])];
+      else merged.push({...l,own:[...l.own]});}
+    const relevant=merged.map(l=>({...l,w:reach(l.own)}));
+    const
       eligible=roof?relevant.filter(l=>l.at>lb[0]+EPS&&l.at<lb[1]-EPS):relevant.filter(l=>l.w[0]<=wb[0]+EPS&&l.w[1]>=wb[1]-EPS&&l.at>lb[0]+EPS&&l.at<lb[1]-EPS);
     const breaks=roof?[...new Set([wb[0],wb[1],...eligible.flatMap(l=>l.w).filter(w=>w>wb[0]+EPS&&w<wb[1]-EPS)])].sort((a,b)=>a-b):[...wb];
     const children=[],seamRecords=[];
@@ -359,6 +391,8 @@ function surfaceBays(state,c,lines) {
           bearingIds:[left.id,right.id],endBearings:[left,right].map((b,j)=>({id:b.id,kind:b.kind,assemblyId:b.assemblyId??null,position:b.at,
             facePosition:j?clearEnd:clearStart,bearingWidthIn:b.bearingWidthIn,bearingStatus:b.bearingStatus,structuralStatus:'NOT_EVALUATED'})),
           missingBearing,fullySupported:!missingBearing,unsupportedStrip:roof&&!covered.length,
+          // How far this strip reaches sideways past the end of the beams it rests on (weak-axis overhang), if at all.
+          weakAxisOverhangIn:covered.length?Math.max(0,...covered.map(l=>Math.max(l.own[0]-w0,w1-l.own[1]))):0,
           supportCondition:!missingBearing?'between_modeled_bearings':left.assemblyId||right.assemblyId?'one_modeled_bearing_other_edge_unresolved':'no_modeled_bearing',
           structuralStatus:'NOT_EVALUATED',structuralApproval:false,source:source()};
         bays.push(bay);
@@ -472,7 +506,7 @@ export function createSupportGeometry(state,context={}) {
   const paths=loadPaths({...layout,assemblies},bodies,state),review=active?[
     'Supports use the actual occupied floor/recess interior and roof face geometry. Chosen sections and manual bay target carry no strength or procurement catalog.',
     'Only complete transverse coverage of an actual connected floor region shortens that region. Partial/parallel floor members and isolated posts do not shorten global panel spans.',
-    'Roof bearing splits only wholly covered width strips; unsupported rake/overhang/recess roof strips retain their connected grain spans and unresolved bearing/cantilever questions.',
+    'Roof bearing splits wholly covered width strips; a beam running wall to wall also splits the strips over the end walls and their rake overhangs. Recess roof strips retain their connected grain spans and unresolved bearing/cantilever questions.',
     'Roof beam depth is vertical. Raked/beveled profiles are conceptual shapes, without a standard rectangular member strength or transition-connection approval.',
     'Panel face spacing, slope/projected roof distances, required cut dimensions and actual catalog stock lengths are separate. Core cut dimensions include roof bevel allowances.',
     'Surface edges and balcony/partition interfaces do not establish bearing. Butt end seams and all exterior floor seats, roof edges, transfers and connections remain unresolved.',

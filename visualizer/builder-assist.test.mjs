@@ -213,7 +213,8 @@ test('stock footprint proposals explain actual dimensions, moving edges and meas
   assert.ok(proposal.reason.includes(String(d.after.widthIn)),proposal.reason);
   assert.match(proposal.reason,/exterior|edge/i);assert.match(proposal.reason,/X|Y/);
   assert.match(proposal.reason,/stock|purchas/i);assert.ok(proposal.affectedIds.length);
-  for(const id of proposal.affectedIds)assert.ok(project.architecture.floors.some(floor=>floor.walls.some(wall=>wall.id===id)));
+  // The outside walls move, and with them the rooms the walls enclose.
+  for(const id of proposal.affectedIds)assert.ok(project.architecture.floors.some(floor=>floor.walls.some(wall=>wall.id===id)||floor.rooms.some(room=>room.id===id)));
 });
 
 test('room boundary proposals locate the change, disclose added members and no cut benefit without repeated warnings or status enums',()=>{

@@ -80,7 +80,9 @@ export function createSupportContext(state,options={}){
   for(const plane of roofPlanes){
     const slope=Math.hypot(plane.a,plane.b),faceCos=1/Math.sqrt(1+slope*slope),separation=rt/faceCos;
     const z=(u,v)=>plane.a*u+plane.b*v+plane.c+separation;
-    const widthAxis=slope>EPS?vector(-plane.b/slope,plane.a/slope,0):vector(1,0,0);
+    // Panels run from the front (or near side) on every face, so both slopes keep their partial panel at the back
+    // and their seams line up across the ridge; growing the house only changes the panels at the back.
+    const along=slope>EPS?vector(-plane.b/slope,plane.a/slope,0):vector(1,0,0),widthAxis=along[0]+along[1]<-EPS?along.map(v=>v===0?0:-v):along;
     const lengthAxis=slope>EPS?unit(vector(plane.a/slope,plane.b/slope,slope)):vector(0,1,0);
     const planPolygons=custom?expandedFootprintRectangles(s,{xOutsetIn:s.ridge==='length'?s.rakeOverhang:s.eaveOverhang,
       yOutsetIn:s.ridge==='length'?s.eaveOverhang:s.rakeOverhang,axis:Math.abs(lengthAxis[0])>EPS?'length':'width'}).map(r=>
