@@ -268,11 +268,11 @@ try{
   const b=await page.locator('#canvasStage').boundingBox();
   await page.locator('#toolDock [data-tool="wall"]').click();await page.mouse.move(b.x+b.width*.42,b.y+b.height*.62);await page.mouse.down();await page.mouse.move(b.x+b.width*.5,b.y+b.height*.62,{steps:6});await page.mouse.up();await settle(page);
   assert.equal(await supports(),before,'a Rooms edit leaves the supports as they were');
-  assert.match(await page.locator('.supports-hold').innerText(),/On hold/,'the Rooms step says the supports are waiting');
+  assert.match(await page.locator('.supports-hold').innerText(),/Waiting for you/,'the Rooms step says the supports are waiting');
   await page.keyboard.press('Escape');
   // Draw a beam: it is the owner's, and its card opens.
   await page.locator('#toolDock [data-tool="beam"]').click();await page.mouse.move(b.x+b.width*.3,b.y+b.height*.2);await page.mouse.down();await page.mouse.move(b.x+b.width*.3,b.y+b.height*.5,{steps:6});await page.mouse.move(b.x+b.width*.3,b.y+b.height*.8,{steps:6});await page.mouse.up();await settle(page);await clean(page,'draw a beam');
-  assert.match(await page.locator('#toast').innerText(),/Added a beam/,'the beam is added and said in words');
+  assert.match(await page.locator('#toast').innerText(),/Added a beam[\s\S]*(holds up the floor above|turns the floor panels|stops at)/,'the beam is added, and what it does is said in words');
   assert.match(await page.locator('#objectMenu').innerText(),/Beam[\s\S]*Posts/,'its card opens');
   assert.match(await supports(),/support-\d+/,'it is the owner\'s');
   await page.keyboard.press('Escape');
@@ -280,6 +280,56 @@ try{
   assert.match(await page.locator('.supports-hold').innerText(),/Planned for this layout/,'Plan supports brings them up to date');
   assert.match(await supports(),/support-\d+/,'the owner\'s beam stays');
   await page.screenshot({path:new URL('rooms-supports.png',output).pathname});
+ });
+ await suite('a beam drawn across the panels holds up the floor at once; one that can’t says why, and nothing of the app’s is lost',async page=>{
+  await starter(page,'family');await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="1"]').click();await page.waitForTimeout(600);
+  const supports=()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('sterling-house-builder-v3'));const d=typeof raw.draft==='string'?JSON.parse(raw.draft):raw.draft;const doc=typeof d.document==='string'?JSON.parse(d.document):d.document;const f=o=>o?.shell?o:o&&typeof o==='object'?Object.values(o).map(f).find(Boolean):null;return f(doc).shell.supportLayout.assemblies.map(a=>a.id).sort().join(' ');});
+  // House inches to screen, from the outside walls drawn on the plan (x 72″–432″ behind the 6′ porch, y 0″–288″).
+  const h=await page.evaluate(()=>{const r=[...document.querySelectorAll('svg polyline[stroke="#826941"]')].map(e=>e.getBoundingClientRect());return {x0:Math.min(...r.map(b=>b.left)),x1:Math.max(...r.map(b=>b.right)),y0:Math.min(...r.map(b=>b.top)),y1:Math.max(...r.map(b=>b.bottom))};});
+  const at=(x,y)=>[h.x0+(x-72)*(h.x1-h.x0)/360,h.y0+y*(h.y1-h.y0)/288];
+  const drag=async(from,to)=>{await page.mouse.move(...at(...from));await page.mouse.down();await page.mouse.move(...at(...to),{steps:8});await page.mouse.up();await settle(page);};
+  await page.locator('#toolDock [data-tool="beam"]').click();
+  assert.ok(await page.locator('svg .panel-direction').count()>4,'arrows show which way the panels above run while drawing a beam');
+  // A short stroke across the arrows in the living room: the beam runs wall to wall and holds the floor up.
+  await drag([140,150],[140,190]);await clean(page,'beam across');
+  assert.match(await page.locator('#toast').innerText(),/Added a beam across the floor; it holds up the floor above/);
+  assert.match(await page.locator('#objectMenu').innerText(),/^Beam[\s\S]*Holds up the floor above/,'its card says so first');
+  assert.match(await supports(),/auto-stair-/,'the app’s stair beam is untouched');
+  await page.keyboard.press('Escape');
+  // A stroke along the panels into the stairwell: it stops short of the stair, and says why both in the receipt and the card.
+  await page.locator('#toolDock [data-tool="beam"]').click();await drag([160,150],[195,150]);await clean(page,'beam into the stairwell');
+  assert.match(await page.locator('#toast').innerText(),/stops at the stairwell, so the floor can’t rest on it/);
+  assert.match(await page.locator('#objectMenu').innerText(),/Not holding anything up yet\.[\s\S]*stairwell/);
+  assert.match(await supports(),/auto-stair-/,'the app’s stair beam is still untouched');
+  await page.keyboard.press('Escape');
+  await page.locator('[data-action="plan-supports"]').first().click();await settle(page);await page.waitForTimeout(400);
+  assert.match(await page.locator('.supports-hold').innerText(),/Planned for this layout/);
+  assert.equal(await page.locator('#summaryCard .question').count(),0,'the house still builds');
+  await page.screenshot({path:new URL('beam-across.png',output).pathname});
+ });
+ await suite('an L-shape and back to a box restores the house, porch walls and panels included, and lost windows are named',async page=>{
+  await starter(page,'family');await step(page,'size');
+  const panels=async()=>Number((await page.locator('.panels-stat').innerText()).match(/\d+/)[0]);
+  const footprint=()=>page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('sterling-house-builder-v3'));const d=typeof raw.draft==='string'?JSON.parse(raw.draft):raw.draft;const doc=typeof d.document==='string'?JSON.parse(d.document):d.document;const f=o=>o?.shell?o:o&&typeof o==='object'?Object.values(o).map(f).find(Boolean):null;return f(doc).shell.footprint;});
+  const before=await panels();
+  await page.locator('[data-shape="l"]').click();await settle(page);await clean(page,'L-shape');
+  assert.ok(await footprint(),'an L is a drawn outline');
+  assert.match(await page.locator('#toast').innerText(),/(window|door)s? on a wall that was taken away (was|were) removed|got smaller/,'the change is named');
+  await page.locator('[data-shape="rectangle"]').click();await settle(page);await clean(page,'back to a box');
+  assert.equal(await footprint(),null,'a box is the plain plan again');
+  assert.equal(await panels(),before,'the same panels as before the L, porch side walls included');
+ });
+ await suite('a porch can become rooms with a balcony above: the ground floor keeps its end, floor 2 steps back, and it builds',async page=>{
+  await starter(page,'family');await step(page,'porch');
+  await page.locator('[data-set="below-front:enclosed"]').click();await settle(page);await clean(page,'balcony over rooms');
+  const p=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('sterling-house-builder-v3'));const d=typeof raw.draft==='string'?JSON.parse(raw.draft):raw.draft;const doc=typeof d.document==='string'?JSON.parse(d.document):d.document;const f=o=>o?.shell&&o?.architecture?o:o&&typeof o==='object'?Object.values(o).map(f).find(Boolean):null;return f(doc);});
+  assert.equal(p.shell.recess.front.startFloor,2,'the setback starts on floor 2');
+  const minX=f=>Math.min(...p.architecture.floors[f].rooms.flatMap(r=>r.polygon.map(q=>q[0])));
+  assert.equal(minX(0),0,'the ground floor reaches the old porch');assert.ok(minX(1)>=72,'floor 2 stays stepped back');
+  assert.equal(await page.locator('text=That change needs a different approach').isVisible(),false,'it builds');
+  await page.locator('[data-view="house"]').click();await page.waitForTimeout(600);
+  await page.screenshot({path:new URL('balcony-over-rooms.png',output).pathname});
+  await page.locator('[data-set="below-front:open"]').click();await settle(page);await clean(page,'back to an open porch');
  });
  await suite('a held wall says what holds it, in its menu, and one click releases it and deletes the wall',async page=>{
   const house=()=>page.evaluate(()=>{const els=[...document.querySelectorAll('svg polyline[stroke="#826941"]')];const r=els.map(e=>e.getBoundingClientRect());return {x0:Math.min(...r.map(b=>b.left)),x1:Math.max(...r.map(b=>b.right)),y0:Math.min(...r.map(b=>b.top)),y1:Math.max(...r.map(b=>b.bottom))};});

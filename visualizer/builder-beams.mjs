@@ -9,6 +9,8 @@ import {createSupportContext} from './support-context.mjs';
 
 const EPS=1e-6,T={TL300S:4.125,TL500S:6.875,TL700S:9.625},FRAMED_IN=3.5;
 export const MAX_POSTS=4;
+// Room an owner's beam leaves beside a stairwell for the app's beam along the stairwell's edge.
+export const STAIRWELL_CLEAR_IN=12;
 const along=a=>a.axis==='length'?0:1;
 
 /** Walls on the beam's own floor that run under it, on its line. */
@@ -202,21 +204,60 @@ export function beamWallPlan(project,id){
 
 /**
  * A beam the owner draws on a floor plan, from a to b, holding up the floor above (or the roof from the top floor).
- * It runs along the main direction of the stroke, inside the room it is drawn in: an end drawn into an outside wall
- * stops at the wall's inside face. Returns {assembly} without sizing; sizedDrawnBeam picks its posts and section.
+ * The stroke says where the beam goes and which way it runs; the beam then runs the whole way across the floor along
+ * that line, wall to wall, because panels only rest on a line that reaches across (supportCarries). It stops at a
+ * stairwell rather than run through the opening above the stair. Returns {assembly, drawn:[start,end], reached}
+ * without sizing; sizedDrawnBeam picks its posts and section.
  */
 export function drawnBeam(project,level,a,b){
   const s=project.shell,q=Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1])?0:1,c=1-q,position=Math.round(a[c]*8)/8;
-  let start=Math.min(a[q],b[q]),end=Math.max(a[q],b[q]);
+  const drawn=[Math.min(a[q],b[q]),Math.max(a[q],b[q])];
   const domain=createSupportContext(s).occupiedDomains.filter(d=>d.storyIndex===level-1).map(d=>q===0?[d.x0,d.x1,d.y0,d.y1]:[d.y0,d.y1,d.x0,d.x1])
-    .filter(d=>position>d[2]+EPS&&position<d[3]-EPS&&Math.min(end,d[1])-Math.max(start,d[0])>-EPS).sort((m,n)=>(Math.min(end,n[1])-Math.max(start,n[0]))-(Math.min(end,m[1])-Math.max(start,m[0])))[0];
+    .filter(d=>position>d[2]+EPS&&position<d[3]-EPS&&Math.min(drawn[1],d[1])-Math.max(drawn[0],d[0])>-EPS).sort((m,n)=>(Math.min(drawn[1],n[1])-Math.max(drawn[0],n[0]))-(Math.min(drawn[1],m[1])-Math.max(drawn[0],m[0])))[0];
   if(!domain)return {reason:'Draw the beam inside the house.'};
-  // An end drawn within a foot of the outside wall reaches it.
-  start=start-domain[0]<12?domain[0]:start;end=domain[1]-end<12?domain[1]:end;
-  if(end-start<24)return {reason:'Draw a longer beam: at least 2′.'};
+  drawn[0]=Math.max(drawn[0],domain[0]);drawn[1]=Math.min(drawn[1],domain[1]);
+  if(drawn[1]-drawn[0]<12)return {reason:'Drag along the line the beam should take.'};
+  let start=domain[0],end=domain[1];
   const supportedFloor=level<s.storyHeights.length?level+1:'roof';
+  // The stairwell in the floor above: a beam on its line stops short of it, on the side the beam was drawn, leaving a
+  // foot for the beam that carries the stairwell's edge (withStairHeaders).
+  if(supportedFloor!=='roof'){const mid=(drawn[0]+drawn[1])/2,clear=STAIRWELL_CLEAR_IN;
+    for(const st of getFloor(project,level)?.stairs??[])for(const o of stairGeometry(s,level,st).openings){
+      const [o0,o1]=q===0?[o.x0,o.x1]:[o.y0,o.y1],[k0,k1]=q===0?[o.y0,o.y1]:[o.x0,o.x1];
+      if(position<=k0-clear+EPS||position>=k1+clear-EPS||o1+clear<=start+EPS||o0-clear>=end-EPS)continue;
+      if(mid>o0-clear&&mid<o1+clear)return {reason:'A beam can’t run through the stairwell. Draw it beside the stair.'};
+      if(mid<=o0-clear)end=Math.min(end,o0-clear);else start=Math.max(start,o1+clear);}}
+  const stairStop=start>domain[0]+EPS||end<domain[1]-EPS;
+  // Another of the owner's beams across the line: the run stops beside it (beams can't cross), leaving room for the post
+  // its free end gets, unless the stroke itself crosses it, which is refused when the beam is added.
+  let beamStop=false;
+  for(const o of project.shell.supportLayout.assemblies){
+    if(o.id.startsWith('auto-')||o.kind!=='beam_columns'||o.supportedFloor!==supportedFloor||(o.axis==='length'?0:1)===q||!(o.start<position-EPS&&o.end>position+EPS))continue;
+    const w=(o.beam?.width??6)/2+6,f0=o.position-w,f1=o.position+w;
+    if(f1<=drawn[0]+EPS&&f1>start+EPS){start=f1;beamStop=true;}else if(f0>=drawn[1]-EPS&&f0<end-EPS){end=f0;beamStop=true;}}
+  if(end-start<24)return {reason:'There isn’t room for a beam there: draw it where it has at least 2′ to run.'};
   return {assembly:{id:freshSupportId(project),supportedFloor,axis:q===0?'length':'width',position,start,end,kind:'beam_columns',
-    beam:{material:'glulam',width:5.125,depth:12},columns:[]}};
+    beam:{material:'glulam',width:5.125,depth:12},columns:[]},drawn,reached:start<drawn[0]-12||end>drawn[1]+12,stairStop,beamStop};
+}
+/** What a drawn beam will do, in words for the drag preview and the receipt (see beamDirection). */
+export function drawnBeamWords(project,drawn,{waiting=false}={}){
+  const d=beamDirection(project,drawn.assembly);
+  if(drawn.stairStop)return {ok:false,text:'stops at the stairwell, so the floor can’t rest on it'};
+  if(drawn.beamStop)return {ok:false,text:'stops at your other beam, so the floor can’t rest on it'};
+  if(d.what==='roof')return d.holds?{ok:true,text:'holds up the roof'}:{ok:false,text:'runs down the roof slope, so the roof can’t rest on it'};
+  if(d.holds)return {ok:true,text:'holds up the floor above'};
+  return {ok:true,turns:true,text:waiting?'Plan supports turns the floor panels to rest on it':'the app turns the floor panels to rest on it'};
+}
+/**
+ * Whether a beam drawn this way holds up what is above it, before anything is planned: across the floor panels (or
+ * along the ridge, for the roof) it does; along the floor panels it does once the app turns them, which planning does
+ * for the owner's beams (the planner ranks plans that leave an owner's beam idle below ones that use it). The roof's
+ * panels follow the roof the owner chose, so a beam across the ridge never holds the roof.
+ */
+export function beamDirection(project,assembly){
+  const s=project.shell;
+  if(assembly.supportedFloor==='roof')return {holds:assembly.axis===s.ridge,turns:false,what:'roof'};
+  return {holds:assembly.axis!==s.floorAxis,turns:assembly.axis===s.floorAxis,what:'floor'};
 }
 /**
  * The drawn beam ready to add: the fewest posts that let a beam within the headroom span it (posts only where its ends
@@ -236,9 +277,15 @@ export function sizedDrawnBeam(project,level,a,b){
   if(pick?.columns.length){const ats=postsClearOfStairs(trial,as,pick.columns.map(c=>c.at));if(ats.some((x,i)=>x!==pick.columns[i].at)){const moved=sizeForPosts(trial,as.id,loadsFor(trial),ats);if(moved?.ok)pick=moved;}}
   const assembly=pick?{...as,beam:{...pick.beam},columns:pick.columns.map((col,i)=>({id:as.id+'-'+(i+1),at:col.at,material:'glulam',width:col.width,depth:col.depth}))}:as;
   return {command:commands.length?{type:'batch',commands:[...commands,{type:'addSupport',level,assembly}]}:{type:'addSupport',level,assembly},
-    id:as.id,posts:assembly.columns.length,ok:Boolean(pick),reason:pick?null:opts?.options[0]?.reason??null,replaced:clear.map(x=>x.id)};
+    id:as.id,posts:assembly.columns.length,ok:Boolean(pick),reason:pick?null:opts?.options[0]?.reason??null,replaced:clear.map(x=>x.id),drawn};
 }
 
+/** Whether a stairwell in the floor above lies on this line between start and end (a beam can't pass through it). */
+export function stairwellOnLine(project,level,axis,position,start,end){
+  if(level>=project.shell.storyHeights.length)return false;const q=axis==='length'?0:1;
+  return (getFloor(project,level)?.stairs??[]).some(st=>stairGeometry(project.shell,level,st).openings.some(o=>{const [o0,o1]=q===0?[o.x0,o.x1]:[o.y0,o.y1],[k0,k1]=q===0?[o.y0,o.y1]:[o.x0,o.x1];
+    return position>k0-STAIRWELL_CLEAR_IN+EPS&&position<k1+STAIRWELL_CLEAR_IN-EPS&&o1+STAIRWELL_CLEAR_IN>start+EPS&&o0-STAIRWELL_CLEAR_IN<end-EPS;}));
+}
 /** The stretch a support line at `position` must cover on the floor below `level`'s ceiling to carry panel ends. */
 export function supportReach(project,level,axis,position){
   const q=axis==='length'?0:1;

@@ -1,6 +1,6 @@
 // Canonical architectural intent. Inches, occupied floor numbers, no capacity claims.
 import {defaults,cloneState,validate as validateShell,loadState} from './model.mjs';
-import {enclosureEdges,effectiveEnclosure,footprintAreaIn2,polygonRectangles,rectangleDifference,rectangleBoundaries} from './footprint.mjs';
+import {enclosureEdges,effectiveEnclosure,footprintAreaIn2,polygonRectangles,rectangleDifference,rectangleBoundaries,shellAtLevel} from './footprint.mjs';
 import {validateIntent,validateDesignMetadata} from './project-state.mjs';
 import {createSupportGeometry,isPorchSupport} from './support-geometry.mjs';
 import {stairProblem,autoPlaceStair,STAIR_RULES,STAIR_SHAPES} from './builder-stairs.mjs';
@@ -91,7 +91,7 @@ function topology(project,floor,{oldWalls=floor.walls,exteriorSeeds=null,dropRoo
 function planarize(project,floor,oldWalls,exteriorSeeds,cuts,autoPrior=[]){
   const seeds=[];
   if(exteriorSeeds)seeds.push(...exteriorSeeds);
-  else for(const e of enclosureEdges(project.shell))seeds.push({a:e.start,b:e.end,source:'exterior',exteriorId:e.id,roomIds:[]});
+  else for(const e of enclosureEdges(shellAtLevel(project.shell,floor.level)))seeds.push({a:e.start,b:e.end,source:'exterior',exteriorId:e.id,roomIds:[]});
   seeds.push(...oldWalls.filter(w=>w.source!=='exterior').map(w=>({...copy(w),source:'drawn',roomIds:[]})));
   seeds.push(...cuts.map(c=>({...wallDefaults('drawn'),a:c.a,b:c.b,open:'auto',roomIds:[]})));
   const raw=[];
@@ -128,7 +128,7 @@ function planarize(project,floor,oldWalls,exteriorSeeds,cuts,autoPrior=[]){
  */
 const MIN_ROOM_WIDTH_IN=24,ROOM_SNAP_IN=12;
 function detectRooms(project,floor,previous,{final=false,claim=null}={}){
-  const outline=effectiveEnclosure(project.shell),inside=polygonRectangles(outline),walls=floor.walls;
+  const outline=effectiveEnclosure(shellAtLevel(project.shell,floor.level)),inside=polygonRectangles(outline),walls=floor.walls;
   const grid=values=>[...new Set(values)].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>EPS);
   const xs=grid([...outline.map(p=>p[0]),...walls.flatMap(w=>[w.a[0],w.b[0]])]),ys=grid([...outline.map(p=>p[1]),...walls.flatMap(w=>[w.a[1],w.b[1]])]);
   const vertical=walls.filter(w=>near(w.a[0],w.b[0])),horizontal=walls.filter(w=>near(w.a[1],w.b[1]));
@@ -259,19 +259,19 @@ export function validateBuilderProject(project){
   const poly=effectiveEnclosure(project.shell),enclosure=polygonRectangles(poly);if(polygonAreaFt2(poly)+EPS<project.requirements.minAreaFt2)throw Error(`Occupied footprint is ${polygonAreaFt2(poly).toFixed(2)} ft², below the ${project.requirements.minAreaFt2} ft² minimum`);
   dense(project.architecture.floors,'Floors');if(project.architecture.floors.length!==project.shell.storyHeights.length)throw Error('Architecture must have one distinct floor for every occupied story');
   const ids=new Set();let maxId=0;const identity=(id,label)=>{text(id,label);if(ids.has(id))throw Error(`${label}: duplicate identity ${id}`);ids.add(id);const match=/^(?:wall|room|column|zone|opening|stair)-(\d+)$/.exec(id);if(match)maxId=Math.max(maxId,Number(match[1]));};
-  for(const [index,floor] of project.architecture.floors.entries()){
+  for(const [index,floor] of project.architecture.floors.entries()){const floorShell=shellAtLevel(project.shell,floor.level),floorPoly=floorShell===project.shell?poly:effectiveEnclosure(floorShell),floorEnclosure=floorShell===project.shell?enclosure:polygonRectangles(floorPoly);
     fields(floor,['id','level','rooms','walls','columns','zones'],'Floor',['openings','stairs']);if(floor.level!==index+1||floor.id!==`floor-${floor.level}`)throw Error('Floors must be ordered and use stable floor-N identities');identity(floor.id,'Floor');for(const k of ['rooms','walls','columns','zones'])dense(floor[k],`Floor ${floor.level} ${k}`);
     const roomRects=new Map();
-    for(const r of floor.rooms){fields(r,['id','name','polygon','minAreaFt2','locked'],'Room',['use']);if(r.use!==undefined&&!ROOM_USES.includes(r.use))throw Error('Room '+r.name+': choose a room type from the list');identity(r.id,'Room');text(r.name,'Room name');polygon(r.polygon,`Room ${r.name}`);nonnegative(r.minAreaFt2,'Room minimum area');boolean(r.locked,'Room lock');if(polygonAreaFt2(r.polygon)+EPS<r.minAreaFt2)throw Error(`Room ${r.name} would fall below its ${r.minAreaFt2} ft² minimum`);const rects=polygonRectangles(r.polygon);checkContained(rects,enclosure,`Room ${r.name}`);for(const [id,prior] of roomRects)if(rects.some(a=>prior.some(b=>positiveOverlap(a,b))))throw Error(`Room ${r.name} overlaps room ${id}; rooms may share a boundary, not floor area`);roomRects.set(r.id,rects);}
-    for(const w of floor.walls){fields(w,['id','a','b','construction','bearing','locked','roomIds','source','exteriorId','segments'],'Wall',['lineage','open','finish','support']);if(w.support!==undefined&&(w.support!==true||w.source==='exterior'))throw Error('Wall '+w.id+': only an inside wall can be set to hold up the floor above');if(w.finish!==undefined&&!WALL_FINISHES.includes(w.finish))throw Error('Wall '+w.id+': choose a painted or wood finish');if(w.open!==undefined&&(w.open!==true&&w.open!=='auto'||w.source==='exterior'))throw Error('Only inside boundaries can be open');identity(w.id,'Wall');line(w.a,w.b,'Wall');if(!TYPES.includes(w.construction)||!['nonbearing','candidate'].includes(w.bearing)||!['exterior','room','drawn'].includes(w.source))throw Error('Wall construction, bearing or source is unsupported');boolean(w.locked,'Wall lock');dense(w.roomIds,'Wall room identities');if(new Set(w.roomIds).size!==w.roomIds.length||w.roomIds.length>2||w.roomIds.some(id=>!roomRects.has(id)))throw Error('Wall room membership is invalid');checkMixed(w);if(w.lineage){fields(w.lineage,['parentId','t0','t1'],'Wall lineage');text(w.lineage.parentId,'Parent wall identity');nonnegative(w.lineage.t0,'Lineage start');finite(w.lineage.t1,'Lineage end');if(w.lineage.t1>w.lineage.t0+1||w.lineage.t1<=w.lineage.t0||w.lineage.t1>1)throw Error('Invalid split lineage interval');}if(w.source==='exterior'){const e=enclosureEdges(project.shell).find(e=>e.id===w.exteriorId);if(!e||!covers({a:e.start,b:e.end},w.a,w.b))throw Error('Exterior boundary is out of sync with the shell');}else if(w.exteriorId!==null)throw Error('Only exterior boundaries may reference a shell edge');if(w.source==='room'&&!w.roomIds.length)throw Error('A room boundary must retain its room membership');if(!lineContained(w,poly))throw Error(`Wall ${w.id} falls outside the occupied enclosure`);}
+    for(const r of floor.rooms){fields(r,['id','name','polygon','minAreaFt2','locked'],'Room',['use']);if(r.use!==undefined&&!ROOM_USES.includes(r.use))throw Error('Room '+r.name+': choose a room type from the list');identity(r.id,'Room');text(r.name,'Room name');polygon(r.polygon,`Room ${r.name}`);nonnegative(r.minAreaFt2,'Room minimum area');boolean(r.locked,'Room lock');if(polygonAreaFt2(r.polygon)+EPS<r.minAreaFt2)throw Error(`Room ${r.name} would fall below its ${r.minAreaFt2} ft² minimum`);const rects=polygonRectangles(r.polygon);checkContained(rects,floorEnclosure,`Room ${r.name}`);for(const [id,prior] of roomRects)if(rects.some(a=>prior.some(b=>positiveOverlap(a,b))))throw Error(`Room ${r.name} overlaps room ${id}; rooms may share a boundary, not floor area`);roomRects.set(r.id,rects);}
+    for(const w of floor.walls){fields(w,['id','a','b','construction','bearing','locked','roomIds','source','exteriorId','segments'],'Wall',['lineage','open','finish','support']);if(w.support!==undefined&&(w.support!==true||w.source==='exterior'))throw Error('Wall '+w.id+': only an inside wall can be set to hold up the floor above');if(w.finish!==undefined&&!WALL_FINISHES.includes(w.finish))throw Error('Wall '+w.id+': choose a painted or wood finish');if(w.open!==undefined&&(w.open!==true&&w.open!=='auto'||w.source==='exterior'))throw Error('Only inside boundaries can be open');identity(w.id,'Wall');line(w.a,w.b,'Wall');if(!TYPES.includes(w.construction)||!['nonbearing','candidate'].includes(w.bearing)||!['exterior','room','drawn'].includes(w.source))throw Error('Wall construction, bearing or source is unsupported');boolean(w.locked,'Wall lock');dense(w.roomIds,'Wall room identities');if(new Set(w.roomIds).size!==w.roomIds.length||w.roomIds.length>2||w.roomIds.some(id=>!roomRects.has(id)))throw Error('Wall room membership is invalid');checkMixed(w);if(w.lineage){fields(w.lineage,['parentId','t0','t1'],'Wall lineage');text(w.lineage.parentId,'Parent wall identity');nonnegative(w.lineage.t0,'Lineage start');finite(w.lineage.t1,'Lineage end');if(w.lineage.t1>w.lineage.t0+1||w.lineage.t1<=w.lineage.t0||w.lineage.t1>1)throw Error('Invalid split lineage interval');}if(w.source==='exterior'){const e=enclosureEdges(floorShell).find(e=>e.id===w.exteriorId);if(!e||!covers({a:e.start,b:e.end},w.a,w.b))throw Error('Exterior boundary is out of sync with the shell');}else if(w.exteriorId!==null)throw Error('Only exterior boundaries may reference a shell edge');if(w.source==='room'&&!w.roomIds.length)throw Error('A room boundary must retain its room membership');if(!lineContained(w,floorPoly))throw Error(`Wall ${w.id} falls outside the occupied enclosure`);}
     // Validate actual boundary coverage, membership, and duplicate purchases without repairing imports.
     for(let i=0;i<floor.walls.length;i++)for(let j=i+1;j<floor.walls.length;j++)if(overlap(floor.walls[i],floor.walls[j])>EPS)throw Error('Coincident wall boundaries must be shared once');
     const checkCoverage=(a,b,predicate,label)=>{const matches=floor.walls.filter(w=>predicate(w)&&covers({a,b},w.a,w.b));if(Math.abs(matches.reduce((n,w)=>n+length(w.a,w.b),0)-length(a,b))>EPS)throw Error(`${label}: boundary wall coverage is incomplete`);};
     for(const r of floor.rooms)r.polygon.forEach((a,i)=>checkCoverage(a,r.polygon[(i+1)%r.polygon.length],w=>w.roomIds.includes(r.id),`Room ${r.name}`));
     for(const w of floor.walls){const actual=floor.rooms.filter(r=>r.polygon.some((a,i)=>covers({a,b:r.polygon[(i+1)%r.polygon.length]},w.a,w.b))).map(r=>r.id).sort();if(!equal(actual,[...w.roomIds].sort()))throw Error(`Wall ${w.id}: room membership does not match geometry`);}
-    for(const e of enclosureEdges(project.shell))checkCoverage(e.start,e.end,w=>w.source==='exterior'&&w.exteriorId===e.id,'Exterior shell');
-    for(const c of floor.columns){fields(c,['id','point','width','depth','locked'],'Column');identity(c.id,'Column');point(c.point,'Column');for(const k of ['width','depth']){finite(c[k],`Column ${k}`);if(c[k]<=0||c[k]>120)throw Error(`Column ${k}: use a positive section up to 120 inches`);}boolean(c.locked,'Column lock');checkContained([columnRect(c)],enclosure,`Column ${c.id}`);}
-    for(const z of floor.zones){fields(z,['id','name','polygon','minHeadroomIn','locked'],'Keep-open zone');identity(z.id,'Zone');text(z.name,'Zone name');polygon(z.polygon,`Keep-open zone ${z.name}`);boolean(z.locked,'Zone lock');if(z.minHeadroomIn!==null){nonnegative(z.minHeadroomIn,'Zone headroom');if(z.minHeadroomIn>project.shell.storyHeights[floor.level-1])throw Error(`Keep-open zone ${z.name} needs more headroom than this story provides`);}const rects=polygonRectangles(z.polygon);checkContained(rects,enclosure,`Keep-open zone ${z.name}`);for(const w of floor.walls)if(wallStrips(project,w,{headroom:z.minHeadroomIn,level:floor.level}).some(a=>rects.some(b=>positiveOverlap(a,b))))throw Error(`Wall ${w.id} conflicts with keep-open zone ${z.name}; move the boundary or zone`);for(const c of floor.columns)if(rects.some(r=>positiveOverlap(r,columnRect(c))))throw Error(`Column ${c.id} conflicts with keep-open zone ${z.name}`);}
+    for(const e of enclosureEdges(floorShell))checkCoverage(e.start,e.end,w=>w.source==='exterior'&&w.exteriorId===e.id,'Exterior shell');
+    for(const c of floor.columns){fields(c,['id','point','width','depth','locked'],'Column');identity(c.id,'Column');point(c.point,'Column');for(const k of ['width','depth']){finite(c[k],`Column ${k}`);if(c[k]<=0||c[k]>120)throw Error(`Column ${k}: use a positive section up to 120 inches`);}boolean(c.locked,'Column lock');checkContained([columnRect(c)],floorEnclosure,`Column ${c.id}`);}
+    for(const z of floor.zones){fields(z,['id','name','polygon','minHeadroomIn','locked'],'Keep-open zone');identity(z.id,'Zone');text(z.name,'Zone name');polygon(z.polygon,`Keep-open zone ${z.name}`);boolean(z.locked,'Zone lock');if(z.minHeadroomIn!==null){nonnegative(z.minHeadroomIn,'Zone headroom');if(z.minHeadroomIn>project.shell.storyHeights[floor.level-1])throw Error(`Keep-open zone ${z.name} needs more headroom than this story provides`);}const rects=polygonRectangles(z.polygon);checkContained(rects,floorEnclosure,`Keep-open zone ${z.name}`);for(const w of floor.walls)if(wallStrips(project,w,{headroom:z.minHeadroomIn,level:floor.level}).some(a=>rects.some(b=>positiveOverlap(a,b))))throw Error(`Wall ${w.id} conflicts with keep-open zone ${z.name}; move the boundary or zone`);for(const c of floor.columns)if(rects.some(r=>positiveOverlap(r,columnRect(c))))throw Error(`Column ${c.id} conflicts with keep-open zone ${z.name}`);}
   }
   // A stair starts on its floor, climbs to the next, stays inside the house and clear of walls on both floors.
   for(const floor of project.architecture.floors)for(const st of floor.stairs??[]){
@@ -339,13 +339,15 @@ function changedLocks(before,after,command){
 function syncShell(project,shell,{followEdges=true}={}){
   validateShell(shell);if(project.requirements.lockFootprint&&!equal(effectiveEnclosure(project.shell),effectiveEnclosure(shell)))throw Error('The footprint is locked; unlock it before changing the enclosure');
   for(const [key,dimension] of [['lockLength','length'],['lockWidth','width']])if(project.requirements[key]&&!near(project.shell[dimension],shell[dimension]))throw Error(`The ${dimension} is locked by the retained requirement; unlock it before changing the shell`);
-  const oldShell=project.shell,oldEdges=enclosureEdges(oldShell),newEdges=enclosureEdges(shell);project.shell=cloneState(shell);
+  const oldShell=project.shell;project.shell=cloneState(shell);
+  // Each floor's own outline: an end set back from a higher floor up stays put below it.
+  const edgesAt=(sh,level)=>enclosureEdges(shellAtLevel(sh,level));
   // An unchanged outline (a support, panel, roof or height change) keeps each floor's walls and rooms exactly as they are
   // when they still agree with each other: working the room outlines out again could pick different open edges for the
   // same walls, which would read as the app changing the person's plan. A caller that moved walls gets the full rebuild.
-  const sameOutline=oldEdges.length===newEdges.length&&newEdges.every((e,i)=>e.id===oldEdges[i].id&&equal(e.start,oldEdges[i].start)&&equal(e.end,oldEdges[i].end));
+  const sameOutline=(oldEdges,newEdges)=>oldEdges.length===newEdges.length&&newEdges.every((e,i)=>e.id===oldEdges[i].id&&equal(e.start,oldEdges[i].start)&&equal(e.end,oldEdges[i].end));
   const settled=floor=>floor.walls.every(w=>equal(w.roomIds,floor.rooms.filter(r=>r.polygon.some((a,i)=>covers({a,b:r.polygon[(i+1)%r.polygon.length]},w.a,w.b))).map(r=>r.id).sort()));
-  for(const floor of project.architecture.floors){if(sameOutline&&floor.level<=shell.storyHeights.length&&settled(floor))continue;if(floor.level>shell.storyHeights.length){if(floor.columns.length||floor.zones.length||floor.walls.some(w=>w.source!=='exterior'&&w.open!=='auto'||w.source==='exterior'&&(w.locked||w.construction!=='clt'||w.bearing!=='candidate')))throw Error(`Floor ${floor.level} contains architecture; explicitly remove it before deleting this story`);continue;}
+  for(const floor of project.architecture.floors){const oldEdges=edgesAt(oldShell,floor.level),newEdges=edgesAt(shell,floor.level);if(sameOutline(oldEdges,newEdges)&&floor.level<=shell.storyHeights.length&&settled(floor))continue;if(floor.level>shell.storyHeights.length){if(floor.columns.length||floor.zones.length||floor.walls.some(w=>w.source!=='exterior'&&w.open!=='auto'||w.source==='exterior'&&(w.locked||w.construction!=='clt'||w.bearing!=='candidate')))throw Error(`Floor ${floor.level} contains architecture; explicitly remove it before deleting this story`);continue;}
     const oldWalls=copy(floor.walls),mapped=[];
     for(const e of newEdges){const priorEdge=oldEdges.find(x=>x.id===e.id),priors=priorEdge?oldWalls.filter(w=>w.source==='exterior'&&w.exteriorId===e.id):[];
       // An edge that did not move keeps its wall ends exactly (re-interpolating adds floating-point noise).
@@ -418,12 +420,15 @@ function keepOldOutline(next,floor,oldOutline,inside){
  * occupied outline is trimmed to it. Rooms marked "keep this size" are never trimmed. Returns the
  * new project and the names of rooms that were trimmed or no longer fit at all.
  */
-export function reshapeBuilderProject(project,shell,{mapPoint=p=>p}={}){
+export function reshapeBuilderProject(project,shell,{mapPoint=p=>p,mapPointAt=null}={}){
   validateBuilderProject(project);validateShell(shell);
-  const next=copy(project),move=p=>mapPoint(p),inside=polygonRectangles(effectiveEnclosure(shell)),trimmed=[],removed=[];
-  const oldOutline=effectiveEnclosure(project.shell).map(p=>move(p));
+  // Each floor may move its own way (a setback that starts higher up leaves the floors below it in place).
+  const moveAt=level=>mapPointAt?mapPointAt(level):mapPoint;
+  const next=copy(project),insideAt=level=>polygonRectangles(effectiveEnclosure(shellAtLevel(shell,level))),trimmed=[],removed=[];
+  const oldOutlineAt=level=>effectiveEnclosure(shellAtLevel(project.shell,level)).map(p=>moveAt(level)(p));
   for(const f of next.architecture.floors){
     if(f.level>shell.storyHeights.length)continue;
+    const inside=insideAt(f.level),move=moveAt(f.level);
     for(const r of f.rooms)r.polygon=r.polygon.map(move);
     for(const z of f.zones)z.polygon=z.polygon.map(move);
     for(const c of f.columns)c.point=move(c.point);
@@ -439,7 +444,7 @@ export function reshapeBuilderProject(project,shell,{mapPoint=p=>p}={}){
     // is, however short (a short stub can be what closes a room).
     f.walls=f.walls.flatMap(w=>{if(w.source==='exterior')return [w];const seg=clipSegment(w.a,w.b,inside);if(!seg)return [];
       const whole=Math.hypot(seg[1][0]-seg[0][0],seg[1][1]-seg[0][1])>=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])-1e-6;return whole?[w]:Math.hypot(seg[1][0]-seg[0][0],seg[1][1]-seg[0][1])>=12?[{...w,a:seg[0],b:seg[1]}]:[];});
-    keepOldOutline(next,f,oldOutline,inside);
+    keepOldOutline(next,f,oldOutlineAt(f.level),inside);
     // Room walls are rebuilt from the room outlines; stale membership must not survive the move.
     for(const w of f.walls)if(w.source!=='exterior')w.roomIds=[];
   }
@@ -530,7 +535,7 @@ export function applyBuilderCommand(project,command){
       // Edges drawn close to an existing parallel wall join it rather than leaving a sliver.
       const snapTo=(v,q,lo,hi)=>{let best=null;for(const w of floor.walls){if(!near(w.a[q],w.b[q]))continue;const o=1-q,wlo=Math.min(w.a[o],w.b[o]),whi=Math.max(w.a[o],w.b[o]);if(whi<=lo+EPS||wlo>=hi-EPS)continue;const d=Math.abs(w.a[q]-v);if(d<=ROOM_SNAP_IN&&(!best||d<best.d))best={d,v:w.a[q]};}return best?best.v:v;};
       {const x0=Math.min(c.a[0],c.b[0]),x1=Math.max(c.a[0],c.b[0]),y0=Math.min(c.a[1],c.b[1]),y1=Math.max(c.a[1],c.b[1]);c.a=[snapTo(x0,0,y0,y1),snapTo(y0,1,x0,x1)];c.b=[snapTo(x1,0,y0,y1),snapTo(y1,1,x0,x1)];}
-      const box=rect(c.a,c.b),boxRects=polygonRectangles(box);if(rectangleDifference(boxRects,polygonRectangles(effectiveEnclosure(next.shell))).length)throw Error('Part of that room falls outside the house; draw it inside');
+      const box=rect(c.a,c.b),boxRects=polygonRectangles(box);if(rectangleDifference(boxRects,polygonRectangles(effectiveEnclosure(shellAtLevel(next.shell,c.level)))).length)throw Error('Part of that room falls outside the house; draw it inside');
       for(let i=0;i<4;i++)floor.walls.push({...wallDefaults('drawn'),id:nextId(next,'wall'),a:[...box[i]],b:[...box[(i+1)%4]]});
       topology(next,floor,{claim:boxRects});
       const inBox=room=>polygonRectangles(room.polygon).reduce((n,q)=>n+boxRects.reduce((m,p)=>m+Math.max(0,Math.min(p.x1,q.x1)-Math.max(p.x0,q.x0))*Math.max(0,Math.min(p.y1,q.y1)-Math.max(p.y0,q.y0)),0),0);

@@ -1,7 +1,7 @@
 // Stairs: sized from residential stair rules, placed automatically, cut into the floor above.
 // A stair belongs to the floor it starts on and climbs to the next floor. Its geometry is derived
 // from the house (floor-to-floor height), so it is always rebuilt rather than stored.
-import {effectiveEnclosure,polygonRectangles} from './footprint.mjs';
+import {effectiveEnclosure,polygonRectangles,shellAtLevel} from './footprint.mjs';
 
 // Residential stair rules (IRC R311.7), used here as design rules, not compliance claims.
 export const STAIR_RULES=Object.freeze({maxRiserIn:7.75,minTreadIn:10,treadIn:10.5,minWidthIn:36,widthIn:36,headroomIn:80,
@@ -86,10 +86,11 @@ export function stairProblem(project,level,stair,{ignoreId=stair.id}={}){
   const s=project.shell;
   if(level>=s.storyHeights.length)return 'A stair needs a floor above it.';
   if(!(stair.width>=STAIR_RULES.minWidthIn-EPS))return 'Stairs need to be at least 3′ wide.';
-  const g=stairGeometry(s,level,stair),rects=polygonRectangles(effectiveEnclosure(s));
+  // The stair stands inside its own floor's outline, and its stairwell is cut inside the outline of the floor above.
+  const g=stairGeometry(s,level,stair),rects=polygonRectangles(effectiveEnclosure(shellAtLevel(s,level))),above=polygonRectangles(effectiveEnclosure(shellAtLevel(s,level+1)));
   const shapeProblem=stairShapeProblem(s,level,stair);if(shapeProblem)return shapeProblem;
   if(!g.footprints.every(r=>inside(r,rects)))return 'The stair would run outside the house.';
-  if(!g.openings.every(r=>inside(r,rects)))return 'The stair opening would fall outside the house.';
+  if(!g.openings.every(r=>inside(r,above)))return 'The stair opening would fall outside the floor above.';
   const lower=project.architecture.floors.find(f=>f.level===level),upper=project.architecture.floors.find(f=>f.level===level+1);
   if(lower?.walls.some(w=>w.source!=='exterior'&&!w.open&&g.footprints.some(r=>crosses(w,r))))return 'The stair would run through a wall.';
   if(upper?.walls.some(w=>w.source!=='exterior'&&!w.open&&g.openings.some(r=>crosses(w,r))))return 'A wall upstairs crosses the stair opening.';
@@ -114,7 +115,7 @@ function roomOf(floor,r){
  * floor, in a hall or living space, clear of walls on both floors. Returns a stair without an id, or null.
  */
 export function autoPlaceStair(project,level,{width=STAIR_RULES.widthIn,keep={}}={}){
-  const s=project.shell,enclosure=effectiveEnclosure(s),xs=enclosure.map(p=>p[0]),ys=enclosure.map(p=>p[1]),t=SLAB[s.wallPly]??4.125;
+  const s=project.shell,enclosure=effectiveEnclosure(shellAtLevel(s,level)),xs=enclosure.map(p=>p[0]),ys=enclosure.map(p=>p[1]),t=SLAB[s.wallPly]??4.125;
   const box={x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};
   const lower=project.architecture.floors.find(f=>f.level===level),upper=project.architecture.floors.find(f=>f.level===level+1);
   const wallLines={x:new Set(),y:new Set()};

@@ -8,7 +8,7 @@
 // and nothing is left outside the shell. The app's own supports are dropped
 // and re-solved by builder-autobuild. Only explicit locks can refuse a resize.
 import {validateBuilderProject,attachOpenings,reshapeBuilderProject,refitStairs} from './builder-model.mjs';
-import {footprintPreset,effectiveEnclosure} from './footprint.mjs';
+import {footprintPreset,effectiveEnclosure,shellAtLevel} from './footprint.mjs';
 
 const EPS=1e-6;
 const clone=value=>structuredClone(value);
@@ -152,26 +152,32 @@ import {enclosureEdges as enclosureEdgesOf} from './footprint.mjs';
 export function changeShell(project,shell){
  const s=project.shell,next=clone(shell);
  next.supportLayout.assemblies=next.supportLayout.assemblies.filter(a=>!a.id.startsWith(AUTO_SUPPORT_PREFIX));
- let mapPoint=p=>p;
- if(s.ridge===next.ridge&&Math.abs(s.length-next.length)<EPS&&Math.abs(s.width-next.width)<EPS){
+ // Per floor: each floor's own porch ends (a setback that starts on a higher floor leaves the floors below it whole).
+ const mapFor=level=>{
+  if(!(s.ridge===next.ridge&&Math.abs(s.length-next.length)<EPS&&Math.abs(s.width-next.width)<EPS))return p=>p;
+  const was=shellAtLevel(s,level),now=shellAtLevel(next,level);
   // The occupied interior along the ridge runs between the full-width porch facades.
   const u=next.ridge==='length'?0:1,U=u===0?next.length:next.width;
   const range=st=>[st.recess.front&&!st.recess.front.segment?st.recess.front.depth:0,U-(st.recess.back&&!st.recess.back.segment?st.recess.back.depth:0)];
-  const [a0,b0]=range(s);let [a1,b1]=range(next);
+  const [a0,b0]=range(was);let [a1,b1]=range(now);
   // A full-width porch made part-width keeps the rooms where they are: the half the house gets back is new space beside
   // them (reshapeBuilderProject gives it to one room), rather than every room stretching out and being cut around the
   // porch that is left.
-  if(s.recess.front&&!s.recess.front.segment&&next.recess.front?.segment)a1=a0;
-  if(s.recess.back&&!s.recess.back.segment&&next.recess.back?.segment)b1=b0;
-  if(Math.abs(a0-a1)>EPS||Math.abs(b0-b1)>EPS){
-   if(b1-a1<24)throw Error('The porches leave no room inside the house. Make them shallower.');
-   const locked=project.architecture.floors.flatMap(f=>f.rooms.filter(r=>r.locked));
-   const inner=axisMap(b0-a0,b1-a1,locked.map(r=>extent(r.polygon,u).map(x=>x-a0)),{label:'house'});
-   const m=x=>x<=a0?a1+(x-a0):x>=b0?b1+(x-b0):a1+inner(x-a0);
-   mapPoint=p=>{const q=[...p];q[u]=m(p[u]);return q;};
-  }
- }
- return reshapeBuilderProject(project,next,{mapPoint});
+  if(was.recess.front&&!was.recess.front.segment&&now.recess.front?.segment)a1=a0;
+  if(was.recess.back&&!was.recess.back.segment&&now.recess.back?.segment)b1=b0;
+  // A floor that gets its porch back (the setback now starts above it) keeps its rooms too; the room at that end grows
+  // into the new space.
+  if(was.recess.front&&!now.recess.front&&next.recess.front)a1=a0;
+  if(was.recess.back&&!now.recess.back&&next.recess.back)b1=b0;
+  if(Math.abs(a0-a1)<=EPS&&Math.abs(b0-b1)<=EPS)return p=>p;
+  if(b1-a1<24)throw Error('The porches leave no room inside the house. Make them shallower.');
+  const locked=project.architecture.floors.filter(f=>f.level===level).flatMap(f=>f.rooms.filter(r=>r.locked));
+  const inner=axisMap(b0-a0,b1-a1,locked.map(r=>extent(r.polygon,u).map(x=>x-a0)),{label:'house'});
+  const m=x=>x<=a0?a1+(x-a0):x>=b0?b1+(x-b0):a1+inner(x-a0);
+  return p=>{const q=[...p];q[u]=m(p[u]);return q;};
+ };
+ const maps=new Map(project.architecture.floors.map(f=>[f.level,mapFor(f.level)]));
+ return reshapeBuilderProject(project,next,{mapPointAt:level=>maps.get(level)??(p=>p)});
 }
 /** The project after a porch or other shell change, rooms refitted. */
 export function refitForShell(project,shell){return changeShell(project,shell).project;}

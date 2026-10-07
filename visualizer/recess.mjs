@@ -36,7 +36,15 @@ export function validateRecess(state, wallThickness) {
     const spec = state.recess[end];
     if (spec === null) continue;
     const label = `${end === 'front' ? 'Front' : 'Back'} recess`;
-    fields(spec, ['depth', 'segment', 'balconyFloor', 'accessRequired'], label);
+    fields(spec, ['depth', 'segment', 'balconyFloor', 'accessRequired', ...(Object.hasOwn(spec, 'startFloor') ? ['startFloor'] : [])], label);
+    // A setback that starts on an upper floor: the floors below keep this end, and the setback floor's slab over the
+    // strip is a balcony deck on top of the enclosed floor below.
+    if (Object.hasOwn(spec, 'startFloor')) {
+      if (!Number.isInteger(spec.startFloor) || spec.startFloor < 2 || spec.startFloor > state.storyHeights.length)
+        throw Error(`${label}: start the setback on an existing upper floor (2–${state.storyHeights.length})`);
+      if (spec.balconyFloor !== spec.startFloor) throw Error(`${label}: a setback over an enclosed floor is a balcony on the floor where it starts`);
+      if (isCustomFootprint(state)) throw Error(`${label}: a balcony over an enclosed floor needs a box-shaped house for now`);
+    }
     number(spec.depth, `${label} depth`);
     if (spec.depth <= EPS || spec.depth + 2 * t >= U - EPS)
       throw Error(`${label} depth must be positive and leave interior clearance before the opposite end wall`);
@@ -120,15 +128,16 @@ export function partitionFloor(U, V, t, removals, strongAlongU) {
 
 // The same occupied interior union is used for floors and support footprints,
 // including a one-story building without an interstory slab. Balconies are excluded.
-export function createOccupiedPlanDomains(state, {wallThickness:t} = {}) {
+export function createOccupiedPlanDomains(state, {wallThickness:t, storyIndex=null} = {}) {
   validateRecess(state,t);
+  const setBack=spec=>storyIndex===null||(spec.startFloor??1)<=storyIndex+1;
   if(isCustomFootprint(state))return occupiedRectangles(state,{wallInsetIn:t,axis:state.floorAxis}).map((r,index)=>({
     ...r,id:`occupied-plan-${index+1}`,polygon:[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]],
     localBounds:state.ridge==='length'?{u0:r.x0,u1:r.x1,v0:r.y0,v1:r.y1}:{u0:r.y0,u1:r.y1,v0:r.x0,v1:r.x1},
   }));
   const U=state.ridge==='length'?state.length:state.width,V=state.ridge==='length'?state.width:state.length,removals=[];
   for(const end of ENDS) {
-    const spec=state.recess[end];if(spec===null)continue;
+    const spec=state.recess[end];if(spec===null||!setBack(spec))continue;
     const a=spec.segment===null?0:spec.segment.start,b=spec.segment===null?V:a+spec.segment.width;
     const interiorU=end==='front'?spec.depth+t:U-spec.depth-t;
     removals.push({u0:end==='front'?t:interiorU,u1:end==='front'?interiorU:U-t,v0:Math.max(t,a),v1:Math.min(V-t,b)});
@@ -260,6 +269,8 @@ export function createRecessDomains(state, context) {
     const rawDomain = [world(u0, v, st.baseZ), world(u1, v, st.baseZ), world(u1, v, blankTop), world(u0, v, blankTop)];
     wallDomains.push({polygon, rawDomain, ...wallData(end, 'return_wall', `story-${st.index + 1}-return-${end}-${tag}`, st, vector(0, inwardV, 0), vector(1, 0, 0))});
   }
+  // Per slab (by the story below it): the ends whose setback strip is outside at that slab.
+  const slabRemovals = stories.map(() => []);
   for (const end of ENDS) {
     const spec = state.recess[end], originalU = end === 'front' ? 0 : U;
     if (spec === null) {
@@ -274,15 +285,22 @@ export function createRecessDomains(state, context) {
     const facadeU = end === 'front' ? spec.depth : U - spec.depth;
     const interiorU = facadeU + (end === 'front' ? t : -t);
     const u0 = end === 'front' ? 0 : interiorU, u1 = end === 'front' ? interiorU : U;
+    const start = spec.startFloor ?? 1;
     for (const st of stories) {
+      // Below the setback this end stays where it was.
+      if (st.index + 1 < start) { facade(end, originalU, t, V - t, st, 'original_end', 'original'); continue; }
       if (lowerReturn) facade(end, originalU, t, a, st, 'original_end_wing', 'wing-low');
       if (upperReturn) facade(end, originalU, b, V - t, st, 'original_end_wing', 'wing-high');
       facade(end, facadeU, clearStart, clearEnd, st, 'setback_facade', 'recess');
       if (lowerReturn) returned(end, clearStart, -t, u0, u1, st, 'low');
       if (upperReturn) returned(end, clearEnd, t, u0, u1, st, 'high');
     }
-    removals.push({u0: end === 'front' ? t : interiorU, u1: end === 'front' ? interiorU : U - t,
-      v0: Math.max(t, a), v1: Math.min(V - t, b)});
+    const removal = {u0: end === 'front' ? t : interiorU, u1: end === 'front' ? interiorU : U - t,
+      v0: Math.max(t, a), v1: Math.min(V - t, b)};
+    removals.push(removal);
+    // A slab is cut where the story below it is set back too, and at the floor where the setback starts (that strip is
+    // the deck instead).
+    stories.forEach((st, i) => { if (st.index + 2 >= start) slabRemovals[i].push(removal); });
     ends.push({end, depth: spec.depth, segment: spec.segment === null ? null : {...spec.segment},
       exteriorSegment: [a, b], clearRecess: [clearStart, clearEnd], clearWidthIn: clearEnd - clearStart,
       originalPlaneU: originalU, facadePlaneU: facadeU, interiorPlaneU: interiorU,
@@ -291,17 +309,21 @@ export function createRecessDomains(state, context) {
     if (spec.balconyFloor !== null) {
       const st = stories[spec.balconyFloor - 2], z = st.floorTopZ;
       if (!Number.isFinite(z)) throw Error('Selected balcony floor needs an interstory slab datum');
-      const deckU0 = end === 'front' ? 0 : facadeU, deckU1 = end === 'front' ? facadeU : U;
-      const polygon = [world(deckU0, clearStart, z), world(deckU1, clearStart, z), world(deckU1, clearEnd, z), world(deckU0, clearEnd, z)];
+      // Over an enclosed floor the deck is that floor's roof: inside the end walls below, across the whole strip, and
+      // on under the new facade so it stands on the deck.
+      const enclosedBelow = start > 1;
+      const deckU0 = end === 'front' ? (enclosedBelow ? t : 0) : (enclosedBelow ? interiorU : facadeU), deckU1 = end === 'front' ? (enclosedBelow ? interiorU : facadeU) : (enclosedBelow ? U - t : U);
+      const deckV0 = enclosedBelow ? removal.v0 : clearStart, deckV1 = enclosedBelow ? removal.v1 : clearEnd;
+      const polygon = [world(deckU0, deckV0, z), world(deckU1, deckV0, z), world(deckU1, deckV1, z), world(deckU0, deckV1, z)];
       const sourceInfo = {...source(end, 'weather_exposed_balcony'), interpretation: 'Exposed CLT balcony geometry only; material exposure suitability, support/fastening, guards, waterproofing, drainage and access require engineering'};
       balconyDomains.push({polygon, application: 'balcony', layup: state.floorPly, thickness: ft,
         widthAxis: state.floorAxis === 'length' ? [0, 1, 0] : [1, 0, 0],
         lengthAxis: state.floorAxis === 'length' ? [1, 0, 0] : [0, 1, 0], strongAxis: state.floorAxis,
         extrusion: [0, 0, -ft], clipPlanes: [], regionId: `balcony-${end}-floor-${spec.balconyFloor}`,
-        storyIndex: st.index, floorNumber: spec.balconyFloor, localBounds: {u0: deckU0, u1: deckU1, v0: clearStart, v1: clearEnd},
+        storyIndex: st.index, floorNumber: spec.balconyFloor, localBounds: {u0: deckU0, u1: deckU1, v0: deckV0, v1: deckV1},
         source: sourceInfo, status: 'conceptual'});
       guardOutlines.push({id: `guard-${end}-floor-${spec.balconyFloor}`, application: 'guard',
-        points: [world(originalU, clearStart, z), world(originalU, clearEnd, z)],
+        points: [world(originalU, deckV0, z), world(originalU, deckV1, z)],
         storyIndex: st.index, floorNumber: spec.balconyFloor, outlineOnly: true, heightIn: null,
         volumeIn3: null, hardwareCount: null, source: sourceInfo, status: 'unresolved',
         interpretation: 'Open balcony edge at slab datum; required guard height, sections, attachment and hardware are unresolved'});
@@ -309,7 +331,8 @@ export function createRecessDomains(state, context) {
   }
   const rectangles = partitionFloor(U, V, t, removals, state.floorAxis === state.ridge);
   for (const st of stories) if (st.floorTopZ !== null) {
-    rectangles.forEach((r, i) => floorDomains.push({
+    const own = slabRemovals[st.index].length === removals.length ? rectangles : partitionFloor(U, V, t, slabRemovals[st.index], state.floorAxis === state.ridge);
+    own.forEach((r, i) => floorDomains.push({
       polygon: [world(r.u0, r.v0, st.floorTopZ), world(r.u1, r.v0, st.floorTopZ), world(r.u1, r.v1, st.floorTopZ), world(r.u0, r.v1, st.floorTopZ)],
       application: 'floor', layup: state.floorPly, thickness: ft,
       widthAxis: state.floorAxis === 'length' ? [0, 1, 0] : [1, 0, 0],

@@ -4,7 +4,7 @@ import {buildWithWallDomains,cloneState} from './model.mjs';
 import {buildSolids,measurePrismVolume} from './solid.mjs';
 import {createSupportContext} from './support-context.mjs';
 import {validateSupportLayout} from './support-geometry.mjs';
-import {enclosureEdges,occupiedRectangles} from './footprint.mjs';
+import {enclosureEdges,occupiedRectangles,shellAtLevel} from './footprint.mjs';
 import {validateBuilderProject,builderSupportLevel} from './builder-model.mjs';
 import {stairGeometry} from './builder-stairs.mjs';
 const EPS=1e-7,copy=v=>structuredClone(v),sum=(xs,f)=>xs.reduce((n,x)=>n+f(x),0);
@@ -47,13 +47,13 @@ function addAssembly(w,level,context,segment,members,domains,frameAreas,{positio
 
 // Full transverse candidate boundaries are translated into the existing bay
 // engine. Its geometric/section validation is retained; no capacity is added.
-function deriveSupports(project,context,findings){const state=cloneState(project.shell),mapped=new Map(),bindings=new Map(),interior=occupiedRectangles(state,{wallInsetIn:context.t});
+function deriveSupports(project,context,findings){const state=cloneState(project.shell),mapped=new Map(),bindings=new Map(),interiorAt=level=>occupiedRectangles(shellAtLevel(state,level),{wallInsetIn:context.t});
   for(const floor of project.architecture.floors){
     const eligible=floor.walls.filter(w=>w.source!=='exterior'&&!w.open&&w.bearing==='candidate'&&['clt','framed','beam_posts','beam_clt'].includes(w.construction)),groups=[];
     for(const w of eligible){const axis=axisOf(w),lo=Math.min(w.a[axis],w.b[axis]),hi=Math.max(w.a[axis],w.b[axis]);let g=groups.find(g=>g.axis===axis&&Math.abs(g.position-w.a[1-axis])<EPS&&g.construction===w.construction&&lo<=g.hi+EPS&&hi>=g.lo-EPS);if(!g){g={axis,position:w.a[1-axis],construction:w.construction,lo,hi,walls:[]};groups.push(g);}g.lo=Math.min(g.lo,lo);g.hi=Math.max(g.hi,hi);g.walls.push(w);}
     // Coalesce a bridge inserted after two existing subgroups.
     for(let i=0;i<groups.length;i++)for(let j=groups.length-1;j>i;j--){const a=groups[i],b=groups[j];if(a.axis===b.axis&&Math.abs(a.position-b.position)<EPS&&a.construction===b.construction&&a.lo<=b.hi+EPS&&a.hi>=b.lo-EPS){a.lo=Math.min(a.lo,b.lo);a.hi=Math.max(a.hi,b.hi);a.walls.push(...b.walls);groups.splice(j,1);}}
-    for(const g of groups){const roof=floor.level===state.storyHeights.length,axisName=g.axis===0?'length':'width',domain=interior.find(r=>{const lo=g.axis===0?r.x0:r.y0,hi=g.axis===0?r.x1:r.y1,perpLo=g.axis===0?r.y0:r.x0,perpHi=g.axis===0?r.y1:r.x1;return g.lo<=lo+EPS&&g.hi>=hi-EPS&&g.position>perpLo+3+EPS&&g.position<perpHi-3-EPS;});if(!domain||roof&&g.construction==='beam_clt')continue;
+    for(const g of groups){const roof=floor.level===state.storyHeights.length,axisName=g.axis===0?'length':'width',domain=interiorAt(floor.level).find(r=>{const lo=g.axis===0?r.x0:r.y0,hi=g.axis===0?r.x1:r.y1,perpLo=g.axis===0?r.y0:r.x0,perpHi=g.axis===0?r.y1:r.x1;return g.lo<=lo+EPS&&g.hi>=hi-EPS&&g.position>perpLo+3+EPS&&g.position<perpHi-3-EPS;});if(!domain||roof&&g.construction==='beam_clt')continue;
       if(!roof&&axisName===state.floorAxis)continue;
       if(roof&&!context.roofDomains.some(d=>Math.abs(d.lengthAxis[g.axis])<EPS))continue;
       const start=Math.max(g.lo,g.axis===0?domain.x0:domain.y0),end=Math.min(g.hi,g.axis===0?domain.x1:domain.y1),id=`architecture-${floor.level}-${g.walls.map(w=>w.id).sort().join('-')}`,supportedFloor=roof?'roof':floor.level+1;
@@ -78,7 +78,7 @@ export function buildBuilderProject(input,catalog,joints,{seamModes=null,preview
   // stops at the continuing wall face. This is a conceptual butt interface,
   // without positive-volume purchases at ordinary perpendicular room corners.
   function wallDepth(w,at){const s=physicalIntervals(w).find(s=>at>=s.lo-EPS&&at<=s.hi+EPS);return s?.construction==='framed'?3.5:s?.construction==='clt'?context.t:6;}
-  function trimInterior(w,segment,floor){let {lo,hi,axis}=segment;const pos=w.a[1-axis],rects=occupiedRectangles(project.shell,{wallInsetIn:context.t}),domain=rects.find(r=>pos>=(axis===0?r.y0:r.x0)-EPS&&pos<=(axis===0?r.y1:r.x1)+EPS&&lo<(axis===0?r.x1:r.y1)-EPS&&hi>(axis===0?r.x0:r.y0)+EPS);if(domain){lo=Math.max(lo,axis===0?domain.x0:domain.y0);hi=Math.min(hi,axis===0?domain.x1:domain.y1);}
+  function trimInterior(w,segment,floor){let {lo,hi,axis}=segment;const pos=w.a[1-axis],rects=occupiedRectangles(shellAtLevel(project.shell,floor.level),{wallInsetIn:context.t}),domain=rects.find(r=>pos>=(axis===0?r.y0:r.x0)-EPS&&pos<=(axis===0?r.y1:r.x1)+EPS&&lo<(axis===0?r.x1:r.y1)-EPS&&hi>(axis===0?r.x0:r.y0)+EPS);if(domain){lo=Math.max(lo,axis===0?domain.x0:domain.y0);hi=Math.min(hi,axis===0?domain.x1:domain.y1);}
     for(const other of floor.walls){if(other.id===w.id||other.source==='exterior'||other.open||axisOf(other)===axis)continue;const cross=other.a[axis],q0=Math.min(other.a[1-axis],other.b[1-axis]),q1=Math.max(other.a[1-axis],other.b[1-axis]);if(pos<q0-EPS||pos>q1+EPS)continue;const continuing=pos>q0+EPS&&pos<q1-EPS,owns=continuing||axis===1;if(!owns)continue;const half=wallDepth(other,pos)/2;if(Math.abs(lo-cross)<EPS)lo+=half;if(Math.abs(hi-cross)<EPS)hi-=half;}
     return {...segment,lo,hi};}
   for(const floor of project.architecture.floors){for(const w of floor.walls){if(w.source==='exterior'||w.open)continue;const mapped=derived.mapped.has(w.id);if(mapped&&!['beam_clt','framed'].includes(w.construction))continue;for(const raw of physicalIntervals(w)){const segment=trimInterior(w,raw,floor),oldKeys=new Set(members.keys());addAssembly(w,floor.level,context,segment,members,additionalDomains,frameAreas);if(mapped&&w.construction!=='framed')for(const key of members.keys())if(!oldKeys.has(key))members.delete(key);
