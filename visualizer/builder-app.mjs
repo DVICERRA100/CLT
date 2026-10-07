@@ -1004,7 +1004,7 @@ function renderSummary(){
  el.classList.toggle('compact',false);
  if(asking){patchHTML(el,questionHTML(r));return;}
  // In the plan the summary shrinks to one line so the floor gets the room; it opens on click.
- if(inspection==='floor'&&!summaryOpen){el.classList.add('compact');patchHTML(el,'<button type="button" class="summary-compact" data-action="summary-toggle" title="Show the house summary"><strong>'+num(f.total,0)+'</strong> ft²'+(f.bedrooms?' · '+f.bedrooms+' bd':'')+(f.baths?' · '+f.baths+' ba':'')+priceCompact()+'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>');scheduleViewport();return;}
+ if(inspection==='floor'&&!summaryOpen){el.classList.add('compact');patchHTML(el,'<button type="button" class="summary-compact" data-action="summary-toggle" title="Show the house summary"><strong>'+num(f.total,0)+'</strong> ft²'+(()=>{const pc=priceCompact();return (pc?'':(f.bedrooms?' · '+f.bedrooms+' bd':'')+(f.baths?' · '+f.baths+' ba':''))+pc;})()+'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>');scheduleViewport();return;}
  patchHTML(el,'<div class="area"><strong>'+num(f.total,0)+'</strong><span>ft²'+(f.floors>1?' on '+f.floors+' floors':'')+'</span></div><dl>'+
   (f.bedrooms?'<dt>Bedrooms</dt><dd>'+f.bedrooms+'</dd>':'')+(f.baths?'<dt>Bathrooms</dt><dd>'+f.baths+'</dd>':'')+
   '<dt>Rooms</dt><dd>'+f.rooms+'</dd><dt>Doors · windows</dt><dd>'+f.doors+' · '+f.windows+'</dd>'+panelsStat()+'</dl><p class="footprint">'+dim(p.shell.length)+' × '+dim(p.shell.width)+(f.floors>1?' · '+num(f.perFloor,0)+' ft² a floor':'')+'</p>'+priceStat()+(inspection==='floor'?'<button type="button" class="text-button summary-less" data-action="summary-toggle">Show less</button>':''));
