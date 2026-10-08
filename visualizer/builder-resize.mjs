@@ -110,6 +110,8 @@ export function resizeHouse(project,{length=project.shell.length,width=project.s
  const next=clone(project),ns=next.shell;
  ns.length=length;ns.width=width;
  if(ns.footprint)ns.footprint.vertices=s.footprint.vertices.map(map);
+ // Floors with their own outline follow the house the same way.
+ for(const [i,f] of (ns.floorOutlines??[]).entries())f.vertices=s.floorOutlines[i].vertices.map(map);
  const v=1-u,mv=v===0?mx:my;
  for(const end of ['front','back'])if(ns.recess[end]?.segment){const seg=s.recess[end].segment,a=mv(seg.start),b=mv(seg.start+seg.width);ns.recess[end].segment={start:a,width:b-a};}
  const retained=s.supportLayout.assemblies.filter(a=>!a.id.startsWith(AUTO_SUPPORT_PREFIX));

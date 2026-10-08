@@ -1,7 +1,8 @@
 // One deterministic envelope/surface producer for model, supports and comparison.
 // World coordinates and dimensions are inches; surface descriptors precede panels.
 import {createRecessDomains,createOccupiedPlanDomains} from './recess.mjs';
-import {isCustomFootprint,effectiveFootprint,effectiveEnclosure,occupiedRectangles,expandedFootprintRectangles,slabParts} from './footprint.mjs';
+import {exposedSurfaces,overhangs} from './floor-outlines.mjs';
+import {isCustomFootprint,effectiveFootprint,effectiveEnclosure,occupiedRectangles,expandedFootprintRectangles,slabParts,shellAtLevel,hasFloorOutlines,footprintBounds} from './footprint.mjs';
 const EPS=1e-8;
 const THICKNESS={TL300S:4.125,TL500S:6.875,TL700S:9.625};
 const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
@@ -47,19 +48,22 @@ export function createSupportContext(state,options={}){
   const roofBlank=roofSlope+rt*k,stories=[];let baseZ=0;
   s.storyHeights.forEach((height,index)=>{const clearTopZ=baseZ+height,wallTopZ=clearTopZ+(index<s.storyHeights.length-1?ft:0);stories.push({index,indexLabel:index+1,baseZ,clearHeight:height,clearTopZ,wallTopZ,floorTopZ:index<s.storyHeights.length-1?wallTopZ:null});baseZ=wallTopZ;});
   const eaveZ=stories.at(-1).clearTopZ;
-  const localPlanes=s.roof==='gable'?[{id:'roof-low',a:0,b:k,c:eaveZ},{id:'roof-high',a:0,b:-k,c:eaveZ+k*V}]:
-    s.roof==='shed'?[{id:'roof-shed',a:0,b:k,c:eaveZ}]:s.roof==='flat'?[{id:'roof-flat',a:0,b:0,c:eaveZ}]:
-    [{id:'hip-v-low',a:0,b:k,c:eaveZ},{id:'hip-v-high',a:0,b:-k,c:eaveZ+k*V},{id:'hip-u-low',a:k,b:0,c:eaveZ},{id:'hip-u-high',a:-k,b:0,c:eaveZ+k*U}];
+  // With per-floor outlines the roof slopes span the top floor, which may be smaller than the house's overall box.
+  const topShell=shellAtLevel(s,s.storyHeights.length),top=hasFloorOutlines(s)?footprintBounds(topShell):null;
+  const [u0,u1,v0,v1]=top?(s.ridge==='length'?[top.x0,top.x1,top.y0,top.y1]:[top.y0,top.y1,top.x0,top.x1]):[0,U,0,V];
+  const localPlanes=s.roof==='gable'?[{id:'roof-low',a:0,b:k,c:eaveZ-k*v0},{id:'roof-high',a:0,b:-k,c:eaveZ+k*v1}]:
+    s.roof==='shed'?[{id:'roof-shed',a:0,b:k,c:eaveZ-k*v0}]:s.roof==='flat'?[{id:'roof-flat',a:0,b:0,c:eaveZ}]:
+    [{id:'hip-v-low',a:0,b:k,c:eaveZ-k*v0},{id:'hip-v-high',a:0,b:-k,c:eaveZ+k*v1},{id:'hip-u-low',a:k,b:0,c:eaveZ-k*u0},{id:'hip-u-high',a:-k,b:0,c:eaveZ+k*u1}];
   const roofPlanes=localPlanes.map(p=>({...p,normal:vector(-p.a,-p.b,1),constant:p.c}));
   const heightAt=(u,v)=>Math.min(...roofPlanes.map(p=>p.a*u+p.b*v+p.c));
   const heightAtWorld=(x,y)=>s.ridge==='length'?heightAt(x,y):heightAt(y,x);
-  const rise=s.roof==='shed'?k*V:s.roof==='flat'?0:k*(s.roof==='hip'?Math.min(U,V):V)/2;
+  const rise=s.roof==='shed'?k*(v1-v0):s.roof==='flat'?0:k*(s.roof==='hip'?Math.min(u1-u0,v1-v0):v1-v0)/2;
   const supportSource={kind:'conceptual_geometry',interpretation:'Wall top bevel/roof seat follows underside planes; no bearing design or engineering approval'};
   const roofClips=roofPlanes.map(p=>({normal:[...p.normal],constant:p.constant,source:supportSource,status:'conceptual'}));
   const recessGeometry=createRecessDomains(s,{wallThickness:t,floorThickness:ft,stories,eaveZ,roofClips,roofPlanes,heightAt,heightAtWorld});
   const custom=isCustomFootprint(s);
   // Each slab is the floor of the story above it: a story that steps back leaves the rest of the slab to its deck.
-  const floorDomains=custom?stories.filter(st=>st.floorTopZ!==null).flatMap(st=>slabParts(s,st.index+1,{wallInsetIn:t,axis:s.floorAxis}).floor.map((r,index)=>({
+  const floorDomains=custom?stories.filter(st=>st.floorTopZ!==null).flatMap(st=>(parts=>[...parts.floor,...parts.overhang])(slabParts(s,st.index+1,{wallInsetIn:t,axis:s.floorAxis})).map((r,index)=>({
     application:'floor',layup:s.floorPly,thickness:ft,widthAxis:s.floorAxis==='length'?[0,1,0]:[1,0,0],lengthAxis:s.floorAxis==='length'?[1,0,0]:[0,1,0],strongAxis:s.floorAxis,extrusion:[0,0,-ft],
     polygon:[[r.x0,r.y0,st.floorTopZ],[r.x1,r.y0,st.floorTopZ],[r.x1,r.y1,st.floorTopZ],[r.x0,r.y1,st.floorTopZ]],
     regionId:`floor-${st.index+1}-footprint-${index+1}`,baseDomainId:`floor-${st.index+1}-footprint-${index+1}`,surfaceId:`floor-${st.index+1}-footprint-${index+1}`,
@@ -73,11 +77,16 @@ export function createSupportContext(state,options={}){
       source:{kind:'conceptual_geometry',interpretation:'Interstory slab inside exterior walls; bearing and fasteners unresolved'}}));
   const rectangles=createOccupiedPlanDomains(s,{wallThickness:t});
   // Each story's own occupied area: a setback that starts higher up leaves the floors below it whole.
-  const perStory=['front','back'].some(e=>(s.recess?.[e]?.startFloor??1)>1);
+  const perStory=['front','back'].some(e=>(s.recess?.[e]?.startFloor??1)>1)||hasFloorOutlines(s);
   const occupiedDomains=stories.flatMap(st=>(perStory?createOccupiedPlanDomains(s,{wallThickness:t,storyIndex:st.index}):rectangles).map((r,i)=>{
     const polygon=r.polygon.map(p=>[p[0],p[1],st.baseZ]);
     return {...r,id:`occupied-story-${st.index+1}-${i+1}`,storyIndex:st.index,ownerStoryIndex:st.index,baseZ:st.baseZ,polygon};
   }));
+  // Under a floor that overhangs the one below is covered space on the lower story: supports for the overhang stand there.
+  const overhangGeometry=overhangs(s,{wallThickness:t});
+  for(const o of overhangGeometry)[...o.covered,...o.edgeBands.map(r=>({...r,overhangEdge:true}))].forEach((r,i)=>{const st=stories[o.storyIndex];occupiedDomains.push({...r,id:`occupied-story-${st.index+1}-overhang-${i+1}`,storyIndex:st.index,ownerStoryIndex:st.index,baseZ:st.baseZ,covered:true,
+    polygon:[[r.x0,r.y0,st.baseZ],[r.x1,r.y0,st.baseZ],[r.x1,r.y1,st.baseZ],[r.x0,r.y1,st.baseZ]],localBounds:s.ridge==='length'?{u0:r.x0,u1:r.x1,v0:r.y0,v1:r.y1}:{u0:r.y0,u1:r.y1,v0:r.x0,v1:r.x1}});});
+  const exposedGeometry=exposedSurfaces(s,{wallThickness:t,floorThickness:ft,stories});
   const roofDomains=[];
   for(const plane of roofPlanes){
     const slope=Math.hypot(plane.a,plane.b),faceCos=1/Math.sqrt(1+slope*slope),separation=rt/faceCos;
@@ -86,7 +95,8 @@ export function createSupportContext(state,options={}){
     // and their seams line up across the ridge; growing the house only changes the panels at the back.
     const along=slope>EPS?vector(-plane.b/slope,plane.a/slope,0):vector(1,0,0),widthAxis=along[0]+along[1]<-EPS?along.map(v=>v===0?0:-v):along;
     const lengthAxis=slope>EPS?unit(vector(plane.a/slope,plane.b/slope,slope)):vector(0,1,0);
-    const planPolygons=custom?expandedFootprintRectangles(s,{xOutsetIn:s.ridge==='length'?s.rakeOverhang:s.eaveOverhang,
+    // The main roof covers the top floor (its own outline when it has one).
+    const planPolygons=custom?expandedFootprintRectangles(topShell,{xOutsetIn:s.ridge==='length'?s.rakeOverhang:s.eaveOverhang,
       yOutsetIn:s.ridge==='length'?s.eaveOverhang:s.rakeOverhang,axis:Math.abs(lengthAxis[0])>EPS?'length':'width'}).map(r=>
       [[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]].map(([x,y])=>{const u=s.ridge==='length'?x:y,v=s.ridge==='length'?y:x;return [x,y,z(u,v)];})):
       [[world(-s.rakeOverhang,-s.eaveOverhang,z(-s.rakeOverhang,-s.eaveOverhang)),world(U+s.rakeOverhang,-s.eaveOverhang,z(U+s.rakeOverhang,-s.eaveOverhang)),world(U+s.rakeOverhang,V+s.eaveOverhang,z(U+s.rakeOverhang,V+s.eaveOverhang)),world(-s.rakeOverhang,V+s.eaveOverhang,z(-s.rakeOverhang,V+s.eaveOverhang))]];
@@ -100,7 +110,7 @@ export function createSupportContext(state,options={}){
       source:{kind:'conceptual_geometry',roofType:s.roof,undersidePlane:{normal:vector(-plane.a,-plane.b,1),constant:plane.c},interpretation:'Ideal mitered plane boundary and vertical shear, engineering required'}});
     }
   }
-  return {stories,storyRecords:stories,wallThickness:t,floorThickness:ft,roofThickness:rt,t,ft,rt,layupThickness,U,V,world,vector,k,eaveZ,rise,cos,roofSlope,roofBlank,roofPlanes,roofClips,heightAt,heightAtWorld,supportSource,recessGeometry,
+  return {stories,storyRecords:stories,wallThickness:t,floorThickness:ft,roofThickness:rt,t,ft,rt,layupThickness,U,V,world,vector,k,eaveZ,rise,cos,roofSlope,roofBlank,roofPlanes,roofClips,heightAt,heightAtWorld,supportSource,recessGeometry,exposedGeometry,overhangGeometry,
     floorDomains,baseFloorDomains:floorDomains,roofDomains,baseRoofDomains:roofDomains,occupiedDomains,occupiedPlanDomains:occupiedDomains,
     ...(custom?{footprintGeometry:{active:true,requestedOutline:effectiveFootprint(s),enclosureOutline:effectiveEnclosure(s)}}:{})};
 }

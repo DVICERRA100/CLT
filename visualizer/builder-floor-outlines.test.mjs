@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {starters,starterProject} from './builder-starters.mjs';
+import {applyBuilderCommand,getFloor,serializeBuilderProject,parseBuilderProject} from './builder-model.mjs';
+import {buildBuilderProject} from './builder-build.mjs';
+import {autoBuild} from './builder-autobuild.mjs';
+import {resizeHouse,fitShape} from './builder-resize.mjs';
+import {effectiveEnclosure,shellAtLevel,footprintPreset,pushFootprintWall,validateFloorOutlines} from './footprint.mjs';
+import {validate,cloneState,saveState,loadState} from './model.mjs';
+import {createSupportContext} from './support-context.mjs';
+
+const catalog=JSON.parse(fs.readFileSync(new URL('../data/panels.json',import.meta.url))).records;
+const joints=JSON.parse(fs.readFileSync(new URL('./joints.json',import.meta.url)));
+const spans=JSON.parse(fs.readFileSync(new URL('../data/span_tables.json',import.meta.url)));
+const rect=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+const ids=n=>Array.from({length:n},(_,i)=>'exterior-wall-'+(i+1));
+const xs=poly=>[Math.min(...poly.map(p=>p[0])),Math.max(...poly.map(p=>p[0]))];
+// A blank two-floor house with a drawn ground outline and per-floor outlines [[level, vertices], ...].
+function house(ground,uppers,{length=360,width=216,n=2}={}){
+  const p=starterProject('blank'),sh={...structuredClone(p.shell),length,width,storyHeights:Array(n).fill(108),footprint:{version:1,vertices:ground,wallIds:ids(ground.length)}};
+  if(uppers.length)sh.floorOutlines=uppers.map(([level,v,extra])=>({level,vertices:v,wallIds:ids(v.length),...extra}));
+  return applyBuilderCommand(p,{type:'setShell',shell:sh});
+}
+const pieces=(m,app,story)=>m.pieces.filter(x=>x.application===app&&(story===undefined||x.storyIndex===story));
+const span=(list,q)=>[Math.min(...list.flatMap(x=>x.polygon.map(p=>p[q]))),Math.max(...list.flatMap(x=>x.polygon.map(p=>p[q])))];
+
+test('each floor reads its own outline through shellAtLevel; a house without per-floor outlines is its own shell',()=>{
+  const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]);
+  assert.deepEqual(xs(effectiveEnclosure(shellAtLevel(q.shell,1))),[0,360]);assert.deepEqual(xs(effectiveEnclosure(shellAtLevel(q.shell,2))),[0,264]);
+  assert.deepEqual(xs(getFloor(q,2).rooms[0].polygon),[0,264],'floor 2 rooms follow its outline');
+  assert.equal(getFloor(q,2).walls.filter(w=>w.source==='exterior').length,4);
+  for(const s of starters){const p=starterProject(s.id);for(let l=1;l<=p.shell.storyHeights.length;l++)assert.equal(shellAtLevel(p.shell,l),p.shell,s.id);}
+});
+
+test('per-floor outlines are validated: drawn ground, one per upper floor in order, standing on the floor below, inside the overall size',()=>{
+  const base=house(rect(0,0,360,216),[]).shell,with_=list=>({...structuredClone(base),floorOutlines:list.map(([level,v])=>({level,vertices:v,wallIds:ids(v.length)}))});
+  assert.doesNotThrow(()=>validate(with_([[2,rect(0,0,264,216)]])));
+  assert.throws(()=>validate({...with_([[2,rect(0,0,264,216)]]),footprint:null}),/drawn outline first/);
+  assert.throws(()=>validate({...structuredClone(base),floorOutlines:[]}),/leave them out/);
+  assert.throws(()=>validate(with_([[3,rect(0,0,264,216)]])),/one per upper floor/);
+  assert.throws(()=>validate(with_([[2,rect(0,0,400,216)]])),/bounds/,'the overall size is the box around every floor');
+  const tiny=with_([[2,[[0,0],[300,0],[300,216],[0,216]]]]);tiny.footprint.vertices=rect(0,0,200,216);
+  assert.throws(()=>validate(tiny),/bounds/);
+  const apart={...structuredClone(base),length:600,footprint:{version:1,vertices:rect(0,0,300,216),wallIds:ids(4)},floorOutlines:[{level:2,vertices:rect(300,0,600,216),wallIds:ids(4)}]};
+  assert.throws(()=>validate(apart),/stand at least partly on floor 1/);
+  assert.throws(()=>validate({...with_([[2,rect(0,0,264,216)]]),floorOutlines:[{level:2,vertices:rect(0,0,264,216),wallIds:['a','a','b','c']}]}),/unique stable ID/);
+});
+
+test('per-floor outlines survive save, load, clone and the builder file; houses without them gain no field',()=>{
+  const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]);
+  assert.deepEqual(loadState(saveState(q.shell)).floorOutlines,q.shell.floorOutlines);
+  assert.deepEqual(parseBuilderProject(serializeBuilderProject(q)).shell.floorOutlines,q.shell.floorOutlines);
+  const plain=starterProject('family').shell;assert.equal(Object.hasOwn(cloneState(plain),'floorOutlines'),false);
+  assert.equal(Object.hasOwn(JSON.parse(saveState(plain)).state,'floorOutlines'),false);
+});
+
+test('a smaller upper floor: its walls, rooms and the main roof follow it; the slab is floor only where both floors are',()=>{
+  const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]),m=buildBuilderProject(q,catalog,joints).model,t=4.125;
+  assert.ok(span(pieces(m,'wall',1),0)[1]<=264+1e-6,'floor 2 walls stop at its own end');assert.ok(span(pieces(m,'wall',0),0)[1]>=360-1e-6,'floor 1 walls run the whole house');
+  assert.ok(Math.abs(span(pieces(m,'floor'),0)[1]-(264-t))<1e-6,'the floor of floor 2 ends inside its end wall');
+  assert.ok(span(pieces(m,'roof'),0)[1]<=264+q.shell.rakeOverhang+12,'the main roof covers the top floor');
+  const c=createSupportContext(q.shell);assert.ok(c.occupiedDomains.filter(d=>d.storyIndex===1).every(d=>d.x1<=264),'floor 2 support domains are its own');
+});
+
+test('a bigger upper floor overhangs: it builds its walls past the floor below, and planning never crashes',()=>{
+  const q=house(rect(0,0,300,216),[[2,rect(0,0,360,216)]]),m=buildBuilderProject(q,catalog,joints).model;
+  assert.ok(span(pieces(m,'wall',1),0)[1]>=360-1e-6&&span(pieces(m,'wall',0),0)[1]<=300+1e-6);
+  assert.ok(span(pieces(m,'floor'),0)[1]>=360-4.125-1e-6,'the slab reaches under the overhanging floor');
+  assert.doesNotThrow(()=>autoBuild(q,catalog,joints,spans));
+});
+
+test('per-floor outlines follow resizes and outline edits, and an outline tile resets every floor to the new shape',()=>{
+  const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]),r=resizeHouse(q,{length:400});
+  assert.equal(r.shell.length,400);assert.ok(xs(r.shell.floorOutlines[0].vertices)[1]>264&&xs(r.shell.floorOutlines[0].vertices)[1]<400,'floor 2 grows with the house');
+  assert.equal(footprintPreset(q.shell,'l').floorOutlines,undefined);
+  const pushed=pushFootprintWall(q.shell,'exterior-wall-4',-24);
+  assert.deepEqual(xs(pushed.floorOutlines[0].vertices),[24,288],'floors keep their place when the ground floor grows to the front');assert.equal(pushed.length,384);
+  assert.equal(fitShape(q,'l').project.shell.floorOutlines,undefined);
+});
+
+test('an upper floor drawn the same as the ground floor builds exactly as a house without per-floor outlines',()=>{
+  for(const id of ['family','carriage']){
+    const p=fitShape(starterProject(id),'l').project,same=structuredClone(p.shell);
+    same.floorOutlines=same.storyHeights.slice(1).map((_,i)=>({level:i+2,vertices:structuredClone(same.footprint.vertices),wallIds:[...same.footprint.wallIds]}));
+    const q=applyBuilderCommand(p,{type:'setShell',shell:same});assert.doesNotThrow(()=>validateFloorOutlines(same,{wallInsetIn:4.125}));
+    const a=buildBuilderProject(p,catalog,joints).model,b=buildBuilderProject(q,catalog,joints).model;
+    assert.equal(JSON.stringify(b.pieces),JSON.stringify(a.pieces),id);assert.equal(JSON.stringify(b.totals),JSON.stringify(a.totals),id);
+  }
+});
+
+test('the open top of a smaller floor below is a balcony deck with a railing along its open edges, and a beam carries the wall above',()=>{
+  const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]),m=buildBuilderProject(q,catalog,joints).model,t=4.125;
+  const decks=pieces(m,'balcony',0);assert.ok(decks.length>0&&decks.every(x=>x.exposedUse==='balcony'));
+  assert.ok(Math.abs(span(decks,0)[0]-(264-t))<1e-6&&Math.abs(span(decks,0)[1]-(360-t))<1e-6,'from under floor 2\'s end wall to the end wall below');
+  const g=m.guardOutlines.map(x=>x.points.map(p=>p.slice(0,2)));assert.equal(g.length,3,'railing along the end and both sides');
+  assert.ok(g.some(l=>l.every(p=>p[0]===360)),'along the end wall below');assert.ok(g.filter(l=>l.every(p=>p[1]===0||p[1]===216)).every(l=>Math.min(...l.map(p=>p[0]))===264),'the side railings start at floor 2\'s wall');
+  const r=autoBuild(q,catalog,joints,spans),beam=r.project.shell.supportLayout.assemblies.find(a=>a.id.startsWith('auto-setback-f2'));
+  assert.equal(r.buildable,true);assert.ok(beam&&Math.abs(beam.position-(264-t/2))<1e-6&&beam.supportedFloor===2,'a beam under floor 2\'s end wall');
+});
+
+test('the owner can make an open top a low roof instead: same panels, no railing',()=>{
+  const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216),{lowRoofs:['exterior-wall-2']}]]),m=buildBuilderProject(q,catalog,joints).model;
+  const tops=pieces(m,'balcony',0);assert.ok(tops.length&&tops.every(x=>x.exposedUse==='roof'&&x.regionId.startsWith('low-roof')));
+  assert.equal(m.guardOutlines.length,0,'a roof has no railing');
+  const plain=buildBuilderProject(house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]),catalog,joints).model;
+  assert.equal(tops.reduce((n,x)=>n+x.area,0),pieces(plain,'balcony',0).reduce((n,x)=>n+x.area,0));
+  assert.throws(()=>validate({...q.shell,floorOutlines:[{...q.shell.floorOutlines[0],lowRoofs:[]}]}),/low roofs/);
+});
+
+test('an overhang gets a beam under each of its open edges and a post at each outer corner, and builds',()=>{
+  const q=house(rect(0,0,300,216),[[2,rect(0,0,360,216)]]),r=autoBuild(q,catalog,joints,spans),list=r.project.shell.supportLayout.assemblies;
+  assert.equal(r.buildable,true);
+  const edge=list.filter(a=>a.id.startsWith('auto-setback-overhang-f2'));assert.equal(edge.length,3,'both sides and the end');
+  const posts=edge.flatMap(a=>a.columns.map(c=>a.axis==='length'?[c.at,a.position]:[a.position,c.at]));
+  assert.deepEqual(posts.map(p=>p.map(Math.round)).sort(),[[357,213],[357,3]].sort(),'one post at each outer corner');
+  assert.ok(edge.every(a=>a.supportedFloor===2));assert.ok(!list.some(a=>a.id.endsWith('-below')),'nothing stacked into thin air');
+  const m=r.built.model;assert.ok(pieces(m,'floor',0).some(x=>span([x],0)[1]>=360-1e-6),'the slab reaches the overhang\'s outer face');
+});

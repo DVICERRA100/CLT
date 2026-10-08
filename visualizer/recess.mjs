@@ -1,7 +1,7 @@
 // Pure gable-end recess domains. All dimensions and world coordinates are inches.
 // These domains replace end walls and interstory floors before stock panelization.
 // The roof and the original full-length side walls are deliberately not generated here.
-import {isCustomFootprint,occupiedRectangles,expandedFootprintRectangles,shellAtLevel,slabParts,deckEdges,rectangleIntersection,recessCutRectangles} from './footprint.mjs';
+import {isCustomFootprint,occupiedRectangles,expandedFootprintRectangles,shellAtLevel,slabParts,deckEdges,rectangleIntersection,recessCutRectangles,hasFloorOutlines} from './footprint.mjs';
 const EPS = 1e-8;
 const ENDS = ['front', 'back'];
 export const emptyRecess = Object.freeze({front: null, back: null});
@@ -188,7 +188,8 @@ export function createRecessDomains(state, context) {
     });
     // A setback over an enclosed floor: its deck is the part of the slab below that the stepped-back floor leaves open,
     // inside the lower floor's walls and on under the new walls; its railing runs along the lower floor's open walls.
-    for(const end of ENDS.filter(enclosedEnd)) {
+    // With per-floor outlines every open top, these included, comes from floor-outlines.mjs.
+    for(const end of hasFloorOutlines(state)?[]:ENDS.filter(enclosedEnd)) {
       const spec=state.recess[end],below=spec.startFloor-1,st=stories[below-1],z=st.floorTopZ,cut=recessCutRectangles(state).find(r=>r.end===end);
       const reach={x0:cut.x0-t,x1:cut.x1+t,y0:cut.y0-t,y1:cut.y1+t},rects=rectangleIntersection(slabParts(state,below,{wallInsetIn:t,axis:state.floorAxis}).exposed,[reach],{axis:state.floorAxis});
       const sourceInfo={...source(end,'weather_exposed_balcony'),interpretation:'Exposed CLT balcony over an enclosed floor, from the floors\' own outlines; exposure suitability, support/fastening, guards, waterproofing, drainage and access require engineering'};

@@ -40,25 +40,59 @@ export function footprintBounds(state){const b=bounds(effectiveFootprint(state))
 export function rawFootprintAreaIn2(state){return area(effectiveFootprint(state));}
 export function recessCutRectangles(state){const result=[],U=state.ridge==='width'?state.width:state.length,V=state.ridge==='width'?state.length:state.width;for(const end of ['front','back']){const spec=state.recess?.[end];if(!spec)continue;const a=spec.segment===null?0:spec.segment.start,b=spec.segment===null?V:a+spec.segment.width,u0=end==='front'?0:U-spec.depth,u1=end==='front'?spec.depth:U,r=state.ridge==='width'?{x0:a,x1:b,y0:u0,y1:u1}:{x0:u0,x1:u1,y0:a,y1:b};result.push({...r,end,spec,polygon:rectangle(r)});}return result;}
 /**
- * The shell as one floor sees it: a front or back setback that starts on a higher floor (recess startFloor) leaves this
- * floor's end where it was. With no such setback this is the shell itself, so every existing house is unchanged.
+ * The shell as one floor sees it. A floor with its own outline (shell.floorOutlines, levels 2 and up) uses that outline
+ * in place of the drawn footprint; a front or back setback that starts on a higher floor (recess startFloor) leaves this
+ * floor's end where it was. With neither this is the shell itself, so every existing house is unchanged. Every per-floor
+ * consumer (walls, rooms, stairs, slabs, supports, plans) reads its floor through here.
  */
-export function shellAtLevel(state,level){const r=state.recess;if(!r||!Number.isInteger(level))return state;
-  const keep=spec=>spec&&(spec.startFloor??1)<=level?spec:null,front=keep(r.front),back=keep(r.back);
-  return front===r.front&&back===r.back?state:{...state,recess:{front,back}};}
+export function shellAtLevel(state,level){const r=state.recess;if(!Number.isInteger(level))return state;
+  const own=state.floorOutlines?.find(f=>f.level===level);
+  const keep=spec=>spec&&(spec.startFloor??1)<=level?spec:null,front=r?keep(r.front):null,back=r?keep(r.back):null;
+  if(!own&&(!r||front===r.front&&back===r.back))return state;
+  return {...state,...(r?{recess:{front,back}}:{}),...(own?{footprint:{version:1,vertices:own.vertices.map(p=>[...p]),wallIds:[...own.wallIds]}}:{})};}
+export const hasFloorOutlines=state=>Boolean(state.floorOutlines?.length);
+const outlineBounds=state=>[effectiveFootprint(state),...(state.floorOutlines??[]).map(f=>f.vertices)].reduce((b,poly)=>{const q=bounds(poly);return {x0:Math.min(b.x0,q.x0),x1:Math.max(b.x1,q.x1),y0:Math.min(b.y0,q.y0),y1:Math.max(b.y1,q.y1)};},{x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity});
+/**
+ * Per-floor outlines (optional shell.floorOutlines): [{level, vertices, wallIds}], one entry per floor 2–4 that differs
+ * from the ground floor's drawn outline, in ascending level order; absent when every floor follows the ground floor.
+ * Each is an orthogonal outline in the house's coordinates with one stable id per outside wall. A floor may be smaller
+ * than the one below (its top is open there) or larger (it overhangs), but it must stand partly on the floor below,
+ * keep room inside its walls, and the overall length and width are the box around every floor.
+ */
+export function validateFloorOutlines(state,{wallInsetIn=0}={}){
+  if(state.floorOutlines===undefined)return null;const list=state.floorOutlines;dense(list,'Floor outlines');
+  if(!list.length)throw Error('Floor outlines: leave them out when every floor follows the ground floor');
+  if(!isCustomFootprint(state))throw Error('Floor outlines: the ground floor needs a drawn outline first');
+  let previous=1;
+  for(const f of list){
+    // lowRoofs (optional): outside walls of the floor below whose open area beside them is a low roof, not a balcony.
+    fields(f,['level','vertices','wallIds',...(Object.hasOwn(f??{},'lowRoofs')?['lowRoofs']:[])],'Floor outline');const label=`Floor ${f.level} outline`;
+    if(f.lowRoofs!==undefined){dense(f.lowRoofs,label+' low roofs');if(!f.lowRoofs.length||new Set(f.lowRoofs).size!==f.lowRoofs.length||f.lowRoofs.some(id=>typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id)))throw Error(label+': low roofs name each wall below once (or leave them out)');}
+    if(!Number.isInteger(f.level)||f.level<=previous||f.level>state.storyHeights.length)throw Error('Floor outlines: one per upper floor (2–'+state.storyHeights.length+'), in order');previous=f.level;
+    validPolygon(f.vertices,label);dense(f.wallIds,label+' wall IDs');
+    if(f.wallIds.length!==f.vertices.length||new Set(f.wallIds).size!==f.wallIds.length||f.wallIds.some(id=>typeof id!=='string'||!id.length||id.length>128||!/^[A-Za-z0-9_-]+$/.test(id)))throw Error(label+': each outside wall needs one unique stable ID');
+    const here=shellAtLevel(state,f.level),below=shellAtLevel(state,f.level-1);
+    if(!occupiedRectangles(here,{wallInsetIn}).length)throw Error(label+' must keep room inside its walls');
+    const shared=rectangleIntersection(polygonRectangles(effectiveEnclosure(here)),polygonRectangles(effectiveEnclosure(below)));
+    if(!shared.some(r=>r.x1-r.x0>EPS&&r.y1-r.y0>EPS))throw Error(`Floor ${f.level} must stand at least partly on floor ${f.level-1}`);
+  }
+  return list;
+}
 export function rectangleIntersection(a,b,{axis='length'}={}){return rectanglesFromRaster(raster([...a,...b],p=>a.some(r=>inRect(p,r))&&b.some(r=>inRect(p,r))),axis);}
 const sameOutline=(a,b)=>a===b||JSON.stringify(effectiveEnclosure(a))===JSON.stringify(effectiveEnclosure(b));
 /**
  * The slab on top of floor `level`, inside that floor's outside walls: `floor` is the part the floor above stands on
  * (inside its walls too), `exposed` the part outside the floor above's rooms (under its new walls and open to the sky,
- * where a balcony deck goes). A house whose floors share one outline has no exposed part, and its floor is exactly
- * occupiedRectangles of the shell.
+ * where a balcony deck goes) and `overhang` the part of the floor above that reaches past this floor's walls. A house
+ * whose floors share one outline has neither, and its floor is exactly occupiedRectangles of the shell.
  */
 export function slabParts(state,level,{wallInsetIn,axis=state.floorAxis??'length'}={}){
   const lower=shellAtLevel(state,level),upper=shellAtLevel(state,level+1),below=occupiedRectangles(lower,{wallInsetIn,axis});
-  if(sameOutline(lower,upper))return {floor:below,exposed:[]};
+  if(sameOutline(lower,upper))return {floor:below,exposed:[],overhang:[]};
   const above=occupiedRectangles(upper,{wallInsetIn,axis});
-  return {floor:rectangleIntersection(below,above,{axis}),exposed:rectangleDifference(below,above,{axis})};
+  // Where the floor above reaches past this floor's outside walls, the slab carries on out to its outside face.
+  const overhang=rectangleDifference(polygonRectangles(effectiveEnclosure(upper)),polygonRectangles(effectiveEnclosure(lower)),{axis});
+  return {floor:rectangleIntersection(below,above,{axis}),exposed:rectangleDifference(below,above,{axis}),overhang};
 }
 /**
  * The open edges of decks on top of a lower floor: stretches of that floor's outside walls with deck just inside and no
@@ -134,7 +168,7 @@ export function footprintWallStrips(state,{wallInsetIn}={}){
   }
   return edges.flatMap(e=>rectanglesFromRaster({...grid,cells:assigned.get(e.id)},e.axis).map((r,i)=>({...r,edge:e,segmentId:e.id,stripId:`${e.id}-strip-${i+1}`})));
 }
-export function validateFootprint(state,{wallInsetIn=0}={}){if(state.footprint===undefined)throw Error('Footprint: use explicit null for a rectangular plan');if(!isCustomFootprint(state))return null;const f=state.footprint;fields(f,['version','vertices','wallIds'],'Footprint');if(f.version!==1)throw Error('Footprint: unsupported version');validPolygon(f.vertices,'Footprint');dense(f.wallIds,'Footprint wall IDs');if(f.wallIds.length!==f.vertices.length||new Set(f.wallIds).size!==f.wallIds.length||f.wallIds.some(id=>typeof id!=='string'||!id.length||id.length>128||!/^[A-Za-z0-9_-]+$/.test(id)))throw Error('Footprint: each outgoing wall needs one unique stable ID');const b=footprintBounds(state);if(!near(b.x0,0)||!near(b.y0,0)||!near(b.length,state.length)||!near(b.width,state.width))throw Error('Footprint bounds must start at zero and equal the overall length and width');if(b.length<48||b.length>1200||b.width<48||b.width>1200)throw Error('Footprint overall dimensions must be 48–1200 inches');finite(wallInsetIn,'Wall inset');if(wallInsetIn<0)throw Error('Wall inset must be zero or positive');if(!occupiedRectangles(state,{wallInsetIn}).length)throw Error('Footprint must retain positive occupied area');return f;}
+export function validateFootprint(state,{wallInsetIn=0}={}){if(state.footprint===undefined)throw Error('Footprint: use explicit null for a rectangular plan');if(!isCustomFootprint(state)){validateFloorOutlines(state,{wallInsetIn});return null;}const f=state.footprint;fields(f,['version','vertices','wallIds'],'Footprint');if(f.version!==1)throw Error('Footprint: unsupported version');validPolygon(f.vertices,'Footprint');dense(f.wallIds,'Footprint wall IDs');if(f.wallIds.length!==f.vertices.length||new Set(f.wallIds).size!==f.wallIds.length||f.wallIds.some(id=>typeof id!=='string'||!id.length||id.length>128||!/^[A-Za-z0-9_-]+$/.test(id)))throw Error('Footprint: each outgoing wall needs one unique stable ID');const b=hasFloorOutlines(state)?(q=>({...q,length:q.x1-q.x0,width:q.y1-q.y0}))(outlineBounds(state)):footprintBounds(state);if(!near(b.x0,0)||!near(b.y0,0)||!near(b.length,state.length)||!near(b.width,state.width))throw Error('Footprint bounds must start at zero and equal the overall length and width');if(b.length<48||b.length>1200||b.width<48||b.width>1200)throw Error('Footprint overall dimensions must be 48–1200 inches');finite(wallInsetIn,'Wall inset');if(wallInsetIn<0)throw Error('Wall inset must be zero or positive');if(!occupiedRectangles(state,{wallInsetIn}).length)throw Error('Footprint must retain positive occupied area');validateFloorOutlines(state,{wallInsetIn});return f;}
 function nextIds(ids,count){const result=[];for(let i=1;result.length<count;i++){const id=`exterior-wall-${i}`;if(!ids.includes(id)&&!result.includes(id))result.push(id);}return result;}
 function editable(state){const next=copy(state);next.footprint={version:1,vertices:effectiveFootprint(state),wallIds:footprintEdges(state).map(e=>e.id)};return next;}
 function ensureExistingPlacement(next){
@@ -143,8 +177,8 @@ function ensureExistingPlacement(next){
   for(const a of next.supportLayout?.assemblies??[]){const w=a.kind==='bearing_wall'?thickness[a.layup]:a.beam.width;check(a.axis==='length'?{x0:a.start,x1:a.end,y0:a.position-w/2,y1:a.position+w/2}:{x0:a.position-w/2,x1:a.position+w/2,y0:a.start,y1:a.end},'An existing support');for(const c of a.columns??[]){const x=a.axis==='length'?c.at:a.position,y=a.axis==='length'?a.position:c.at;check({x0:x-c.width/2,x1:x+c.width/2,y0:y-c.depth/2,y1:y+c.depth/2},'An existing post');}}
   for(const z of next.supportLayout?.keepOpenZones??[])check({x0:z.x,x1:z.x+z.width,y0:z.y,y1:z.y+z.depth},'An existing keep-open zone');
 }
-function edited(next){const b=bounds(next.footprint.vertices),dx=-b.x0,dy=-b.y0;next.footprint.vertices=next.footprint.vertices.map(p=>[p[0]+dx,p[1]+dy]);next.length=b.x1-b.x0;next.width=b.y1-b.y0;if(next.supportLayout){for(const a of next.supportLayout.assemblies){a.position+=a.axis==='length'?dy:dx;a.start+=a.axis==='length'?dx:dy;a.end+=a.axis==='length'?dx:dy;for(const p of a.columns??[])p.at+=a.axis==='length'?dx:dy;}for(const z of next.supportLayout.keepOpenZones){z.x+=dx;z.y+=dy;}}validateRecess(next,thickness[next.wallPly]??4.125);validateFootprint(next,{wallInsetIn:thickness[next.wallPly]??0});ensureExistingPlacement(next);return next;}
-export function resizeFootprint(state,{length=state.length,width=state.width}){finite(length,'Overall length');finite(width,'Overall width');if(length<48||length>1200||width<48||width>1200)throw Error('Overall dimensions must be 48–1200 inches');const next=copy(state);if(isCustomFootprint(state)){next.footprint.vertices=state.footprint.vertices.map(p=>[p[0]*length/state.length,p[1]*width/state.width]);next.length=length;next.width=width;return edited(next);}next.length=length;next.width=width;validateRecess(next,thickness[next.wallPly]??4.125);ensureExistingPlacement(next);return next;}
+function edited(next){const b=hasFloorOutlines(next)?outlineBounds(next):bounds(next.footprint.vertices),dx=-b.x0,dy=-b.y0;next.footprint.vertices=next.footprint.vertices.map(p=>[p[0]+dx,p[1]+dy]);for(const f of next.floorOutlines??[])f.vertices=f.vertices.map(p=>[p[0]+dx,p[1]+dy]);next.length=b.x1-b.x0;next.width=b.y1-b.y0;if(next.supportLayout){for(const a of next.supportLayout.assemblies){a.position+=a.axis==='length'?dy:dx;a.start+=a.axis==='length'?dx:dy;a.end+=a.axis==='length'?dx:dy;for(const p of a.columns??[])p.at+=a.axis==='length'?dx:dy;}for(const z of next.supportLayout.keepOpenZones){z.x+=dx;z.y+=dy;}}validateRecess(next,thickness[next.wallPly]??4.125);validateFootprint(next,{wallInsetIn:thickness[next.wallPly]??0});ensureExistingPlacement(next);return next;}
+export function resizeFootprint(state,{length=state.length,width=state.width}){finite(length,'Overall length');finite(width,'Overall width');if(length<48||length>1200||width<48||width>1200)throw Error('Overall dimensions must be 48–1200 inches');const next=copy(state);if(isCustomFootprint(state)){next.footprint.vertices=state.footprint.vertices.map(p=>[p[0]*length/state.length,p[1]*width/state.width]);for(const f of next.floorOutlines??[])f.vertices=f.vertices.map(p=>[p[0]*length/state.length,p[1]*width/state.width]);next.length=length;next.width=width;return edited(next);}next.length=length;next.width=width;validateRecess(next,thickness[next.wallPly]??4.125);ensureExistingPlacement(next);return next;}
 export function pushFootprintWall(state,id,offsetIn){finite(offsetIn,'Wall push');const next=editable(state),e=footprintEdges(next).find(e=>e.id===id);if(!e)throw Error('Select an existing exterior wall');for(const i of [e.index,(e.index+1)%next.footprint.vertices.length])next.footprint.vertices[i]=next.footprint.vertices[i].map((v,j)=>v+offsetIn*e.inwardNormal[j]);return edited(next);}
 export function setFootprintWallPosition(state,id,position){finite(position,'Wall position');const e=footprintEdges(state).find(e=>e.id===id);if(!e)throw Error('Select an existing exterior wall');return pushFootprintWall(state,id,(position-e.position)*e.inwardNormal[e.perpendicularAxis==='x'?0:1]);}
 function actualEdge(state,id){const e=enclosureEdges(state).find(e=>e.id===id);if(!e)throw Error('Select an existing exterior wall');return e;}
@@ -178,4 +212,4 @@ export function setEnclosureWallLength(state,id,lengthIn){
 }
 export function setFootprintWallLength(state,id,lengthIn){finite(lengthIn,'Wall length');if(lengthIn<=EPS)throw Error('Wall length must be positive');const next=editable(state),e=footprintEdges(next).find(e=>e.id===id);if(!e)throw Error('Select an existing exterior wall');const delta=lengthIn-e.length,tangent=e.start.map((v,j)=>(e.end[j]-v)/e.length);for(const i of [(e.index+1)%next.footprint.vertices.length,(e.index+2)%next.footprint.vertices.length])next.footprint.vertices[i]=next.footprint.vertices[i].map((v,j)=>v+delta*tangent[j]);return edited(next);}
 export function addFootprintStep(state,id,{startIn,lengthIn,depthIn}){for(const [name,value]of [['Step start',startIn],['Step length',lengthIn],['Step depth',depthIn]])finite(value,name);const next=editable(state),e=footprintEdges(next).find(e=>e.id===id);if(!e)throw Error('Select an existing exterior wall');if(startIn<=EPS||lengthIn<=EPS||depthIn<=EPS||startIn+lengthIn>=e.length-EPS)throw Error('Step: use a positive inward depth and leave a positive wall length on both sides');const tangent=e.start.map((v,j)=>(e.end[j]-v)/e.length),p=e.start.map((v,j)=>v+startIn*tangent[j]),q=e.start.map((v,j)=>v+(startIn+lengthIn)*tangent[j]),a=p.map((v,j)=>v+depthIn*e.inwardNormal[j]),b=q.map((v,j)=>v+depthIn*e.inwardNormal[j]);next.footprint.vertices.splice(e.index+1,0,p,a,b,q);next.footprint.wallIds.splice(e.index+1,0,...nextIds(next.footprint.wallIds,4));return edited(next);}
-export function footprintPreset(state,kind){const next=copy(state),L=state.length,W=state.width;let vertices;if(kind==='rectangle')vertices=[[0,0],[L,0],[L,W],[0,W]];else if(kind==='l')vertices=[[0,0],[L,0],[L,W*.6],[L*.6,W*.6],[L*.6,W],[0,W]];else if(kind==='step'||kind==='stepped')vertices=[[0,0],[L,0],[L,W*.3],[L*.75,W*.3],[L*.75,W*.7],[L,W*.7],[L,W],[0,W]];else throw Error('Choose rectangle, L-shaped or stepped footprint');const old=footprintEdges(state).map(e=>e.id),extra=nextIds(old,Math.max(0,vertices.length-old.length)),ids=vertices.map((_,i)=>old[i]??extra[i-old.length]);next.footprint={version:1,vertices,wallIds:ids};return edited(next);}
+export function footprintPreset(state,kind){const next=copy(state),L=state.length,W=state.width;let vertices;if(kind==='rectangle')vertices=[[0,0],[L,0],[L,W],[0,W]];else if(kind==='l')vertices=[[0,0],[L,0],[L,W*.6],[L*.6,W*.6],[L*.6,W],[0,W]];else if(kind==='step'||kind==='stepped')vertices=[[0,0],[L,0],[L,W*.3],[L*.75,W*.3],[L*.75,W*.7],[L,W*.7],[L,W],[0,W]];else throw Error('Choose rectangle, L-shaped or stepped footprint');const old=footprintEdges(state).map(e=>e.id),extra=nextIds(old,Math.max(0,vertices.length-old.length)),ids=vertices.map((_,i)=>old[i]??extra[i-old.length]);next.footprint={version:1,vertices,wallIds:ids};delete next.floorOutlines;return edited(next);}

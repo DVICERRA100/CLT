@@ -13,6 +13,7 @@ import {recommendSupports} from './support-recommendations.mjs';
 import {WEAK_AXIS_OVERHANG_IN,isPorchSupport} from './support-geometry.mjs';
 import {recessCutRectangles,effectiveEnclosure as enclosureOf} from './footprint.mjs';
 import {createSupportContext} from './support-context.mjs';
+import {OVERHANG_BEAM_IN} from './floor-outlines.mjs';
 import {stairGeometry,stairShape,HEADER_DEPTH_IN} from './builder-stairs.mjs';
 import {lineLoads,postSpacingIn,sizeSupports,supportPoints,defaultLoads,loadsFor} from './builder-sizing.mjs';
 export {defaultLoads,loadsFor};
@@ -20,7 +21,7 @@ import {resizeHouse} from './builder-resize.mjs';
 import {applySliderPatch,withSupportsFrom,sliderSpec} from './builder-sliders.mjs';
 import {sweepSlider,roundSlider} from './builder-guidance.mjs';
 import {refitOwnerBeams,postsClearOfStairs,MAX_POSTS} from './builder-beams.mjs';
-import {polygonRectangles,resizeFootprint,effectiveEnclosure,occupiedRectangles,shellAtLevel} from './footprint.mjs';
+import {polygonRectangles,resizeFootprint,effectiveEnclosure,occupiedRectangles,shellAtLevel,hasFloorOutlines,footprintWallStrips,porchSideStrips} from './footprint.mjs';
 
 export const AUTO_SUPPORT_PREFIX='auto-';
 export const LAYUPS=['TL300S','TL500S','TL700S'];
@@ -154,29 +155,48 @@ const STAIR_PREFIX=AUTO_SUPPORT_PREFIX+'stair-',HEADER_REACH_IN=12,SETBACK_PREFI
  * part-width setback ends in a room. The owner's walls under that line carry it instead and become load-bearing.
  */
 export function withSetbackSupports(project){
- const s=project.shell,kept=s.supportLayout.assemblies.filter(a=>!a.id.startsWith(SETBACK_PREFIX));
- const ends=['front','back'].filter(e=>(s.recess?.[e]?.startFloor??1)>1);
- if(!ends.length&&kept.length===s.supportLayout.assemblies.length)return project;
- const ridgeX=s.ridge!=='width',U=ridgeX?s.length:s.width,V=ridgeX?s.width:s.length,t=WALL_T[s.wallPly]??4.125,axis=ridgeX?'width':'length',h=ridgeX?0:1;
+ const s=project.shell,kept=s.supportLayout.assemblies.filter(a=>!a.id.startsWith(SETBACK_PREFIX)),outlines=hasFloorOutlines(s);
+ const ends=outlines?[]:['front','back'].filter(e=>(s.recess?.[e]?.startFloor??1)>1);
+ if(!ends.length&&!outlines&&kept.length===s.supportLayout.assemblies.length)return project;
+ const ridgeX=s.ridge!=='width',U=ridgeX?s.length:s.width,V=ridgeX?s.width:s.length,t=WALL_T[s.wallPly]??4.125;
  const beam={material:'glulam',width:6,depth:12},post=6,added=[],bearingWalls=[];
- for(const end of ends){
-  const spec=s.recess[end],below=spec.startFloor-1,floor=project.architecture.floors.find(f=>f.level===below);if(!floor)continue;
-  const position=end==='front'?spec.depth+t/2:U-spec.depth-t/2;
-  const a=spec.segment?spec.segment.start:0,b=spec.segment?a+spec.segment.width:V;
-  // The line runs inside the floor below, wall to wall; a drawn outline (L, step) can break it into several runs. An end
-  // that stops short of a wall below (a part-width setback ending over a room) gets a post.
-  const [p0,p1,q0,q1]=h===0?['x0','x1','y0','y1']:['y0','y1','x0','x1'],runs=[];
+ // A beam on floor `below` under the line at `position` (coordinate h; it runs along the other axis) between a and b. The
+ // line runs inside the floor below, wall to wall; a drawn outline (L, step) can break it into several runs. An end that
+ // stops short of a wall below (a part-width setback ending over a room) gets a post. The owner's walls under the whole
+ // run carry it instead and become load-bearing.
+ function lineBeams(below,supportedFloor,position,h,a,b,idBase){
+  const floor=project.architecture.floors.find(f=>f.level===below);if(!floor)return;
+  const axis=h===0?'width':'length',[p0,p1,q0,q1]=h===0?['x0','x1','y0','y1']:['y0','y1','x0','x1'],runs=[];
   for(const r of occupiedRectangles(shellAtLevel(s,below),{wallInsetIn:t}).filter(r=>r[p0]<position-1e-6&&r[p1]>position+1e-6).map(r=>[r[q0],r[q1]]).sort((x,y)=>x[0]-y[0])){const last=runs.at(-1);if(last&&r[0]<=last[1]+1e-6)last[1]=Math.max(last[1],r[1]);else runs.push([...r]);}
   runs.forEach(([lo,hi],k)=>{
    const start=Math.max(lo,a),stop=Math.min(hi,b);if(stop-start<=post)return;
    const under=floor.walls.filter(w=>w.source!=='exterior'&&!w.open&&Math.abs(w.a[h]-w.b[h])<1e-6&&Math.abs(w.a[h]-position)<=HEADER_REACH_IN&&Math.max(w.a[1-h],w.b[1-h])>start&&Math.min(w.a[1-h],w.b[1-h])<stop);
    const cover=under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]).sort((x,y)=>x[0]-y[0]);let reach=start;for(const [x,y] of cover)if(x<=reach+1e-6)reach=Math.max(reach,y);
    if(reach>=stop-1e-6){for(const w of under)bearingWalls.push({level:below,id:w.id});return;}
-   const id=SETBACK_PREFIX+end+(k?'-'+(k+1):''),columns=[];
+   const id=idBase+(k?'-'+(k+1):''),columns=[];
    if(start>lo+1e-6)columns.push({id:id+'-1',at:start+post/2,material:'glulam',width:post,depth:post});
    if(stop<hi-1e-6)columns.push({id:id+'-2',at:stop-post/2,material:'glulam',width:post,depth:post});
-   added.push({id,supportedFloor:spec.startFloor,axis,position,start,end:stop,kind:'beam_columns',beam:{...beam},columns});
+   added.push({id,supportedFloor,axis,position,start,end:stop,kind:'beam_columns',beam:{...beam},columns});
   });
+ }
+ for(const end of ends){
+  const spec=s.recess[end];
+  lineBeams(spec.startFloor-1,spec.startFloor,end==='front'?spec.depth+t/2:U-spec.depth-t/2,ridgeX?0:1,spec.segment?spec.segment.start:0,spec.segment?spec.segment.start+spec.segment.width:V,SETBACK_PREFIX+end);
+ }
+ if(outlines)for(let level=2;level<=s.storyHeights.length;level++){
+  // Every outside wall of a floor with its own outline that stands over the rooms below (not on a wall below) gets a beam
+  // under it on the floor below, the same way.
+  const here=shellAtLevel(s,level),strips=[...footprintWallStrips(here,{wallInsetIn:t}),...porchSideStrips(here,{wallInsetIn:t})];
+  for(const r of strips){const h=r.edge.axis==='length'?1:0,position=h===1?(r.y0+r.y1)/2:(r.x0+r.x1)/2,[a,b]=h===1?[r.x0,r.x1]:[r.y0,r.y1];
+   lineBeams(level-1,level,position,h,a,b,SETBACK_PREFIX+'f'+level+'-'+r.stripId);}
+  // An overhang: a beam under each of its open edges, inside it, and a post at each outer corner down to the ground.
+  const o=createSupportContext(s).overhangGeometry.find(x=>x.floorNumber===level);if(!o)continue;const corners=new Set();
+  // The first beam at a corner runs to it and takes its post; the next one stops against that beam's side.
+  o.edges.forEach((e,k)=>{const h=Math.abs(e.a[1]-e.b[1])<1e-6?1:0,position=e.a[h]+e.inward[h]*OVERHANG_BEAM_IN/2;let [lo,hi]=[Math.min(e.a[1-h],e.b[1-h]),Math.max(e.a[1-h],e.b[1-h])];
+   const id=SETBACK_PREFIX+'overhang-f'+level+'-'+(k+1),columns=[],ends=[[e.a,e.post[0]],[e.b,e.post[1]]].map(([p,needs])=>({p,needs,low:Math.abs(p[1-h]-lo)<1e-6,taken:corners.has(p.join(','))}));
+   for(const x of ends)if(x.needs&&x.taken){if(x.low)lo+=OVERHANG_BEAM_IN;else hi-=OVERHANG_BEAM_IN;}
+   for(const x of ends){if(!x.needs||x.taken)continue;corners.add(x.p.join(','));columns.push({id:id+'-'+(columns.length+1),at:x.low?lo+post/2:hi-post/2,material:'glulam',width:post,depth:post});}
+   added.push({id,supportedFloor:level,axis:h===0?'width':'length',position,start:lo,end:hi,kind:'beam_columns',beam:{...beam},columns:columns.sort((x,y)=>x.at-y.at)});});
  }
  let next=applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:[...kept,...added]}}});
  for(const {level,id} of bearingWalls){const w=next.architecture.floors.find(f=>f.level===level).walls.find(w=>w.id===id);
@@ -369,9 +389,13 @@ const samples=(a,b,step=24)=>{const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],
  * Returns the ids of supports and walls that would stand on a floor with nothing below.
  */
 export function unsupportedTransfers(p){
- const s=p.shell,t=WALL_T[s.wallPly]??4.125,shell=enclosureOf(s),list=s.supportLayout.assemblies,out=[];
- const nearShell=pt=>shell.some((a,i)=>segDist(pt,a,shell[(i+1)%shell.length])<=t+4);
- const supportedAt=(pt,idx)=>nearShell(pt)||
+ const s=p.shell,t=WALL_T[s.wallPly]??4.125,list=s.supportLayout.assemblies,out=[];
+ // The outside walls of the floor the support stands on (each floor has its own outline).
+ const outlines=new Map(),outlineAt=level=>{if(!outlines.has(level))outlines.set(level,enclosureOf(shellAtLevel(s,level)));return outlines.get(level);};
+ const nearShell=(pt,level)=>{const shell=outlineAt(level);return shell.some((a,i)=>segDist(pt,a,shell[(i+1)%shell.length])<=t+4);};
+ // A post at its own floor's outside wall is held by that wall, which stands on the wall below or on what the planner
+ // put under it (withSetbackSupports: a beam or load-bearing walls under a stepped-back wall, beams under an overhang).
+ const supportedAt=(pt,idx)=>nearShell(pt,idx)||nearShell(pt,idx+1)||
   (p.architecture.floors.find(f=>f.level===idx)?.walls??[]).some(w=>w.source!=='exterior'&&w.bearing==='candidate'&&onSegment(pt,w.a,w.b))||
   list.some(a=>ownerIndex(a,s)===idx-1&&(a.kind==='beam_columns'?a.columns.some(c=>Math.hypot(...pointOf(a,c).map((v,i)=>v-pt[i]))<=1)||onSegment(pt,...lineOf(a)):onSegment(pt,...lineOf(a))));
  for(const a of list){const idx=ownerIndex(a,s);if(idx<=0)continue;
@@ -387,6 +411,9 @@ function stackedSupports(p){
  for(const a of list){
   const idx=ownerIndex(a,s);if(idx<=0||!floating.has(a.id)||a.kind!=='beam_columns')continue;
   const id=a.id+'-below';if(list.some(b=>b.id===id))continue;
+  // Nothing to stack on where the floor below does not reach (under an overhang); that stays a question for the owner.
+  const inside=occupiedRectangles(shellAtLevel(s,idx),{wallInsetIn:WALL_T[s.wallPly]??4.125});
+  if(samples(...lineOf(a)).some(pt=>!inside.some(r=>pt[0]>=r.x0-1e-6&&pt[0]<=r.x1+1e-6&&pt[1]>=r.y0-1e-6&&pt[1]<=r.y1+1e-6)))continue;
   added.push({...clone(a),id,supportedFloor:idx+1,columns:a.columns.map(c=>({...clone(c),id:c.id+'-below'}))});
  }
  if(!added.length)return null;
@@ -518,7 +545,8 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
    const q=g[0].axis==='length'?0:1,c=1-q,max=g.map(l=>l.roof?roofMax:floorMax);if(max.some(m=>!(m>0))){failed=true;break;}
    const info=g.map(l=>{const floor=floorOf(l.level);return {...l,floor,runs:wallRuns(floor).filter(r=>r.q===q),stairs:[...(floor?.stairs??[]).flatMap(st=>stairGeometry(s,l.level,st).footprints),...(floorOf(l.level-1)?.stairs??[]).flatMap(st=>stairGeometry(s,l.level-1,st).openings)],zones:open.filter(z=>z.story===l.level)};});
    const ridgeAt=g.at(-1).roof&&s.roof==='gable'?(c===0?s.length:s.width)/2:null;
-   for(const d of ctx.occupiedDomains.filter(d=>d.storyIndex===g[0].level-1)){
+   // The band along an overhang's open edge holds that edge's own beam (withSetbackSupports), not a line.
+   for(const d of ctx.occupiedDomains.filter(d=>d.storyIndex===g[0].level-1&&!d.overhangEdge)){
     const u0=q===0?d.x0:d.y0,u1=q===0?d.x1:d.y1,v0=(c===0?d.x0:d.y0)-t/2,v1=(c===0?d.x1:d.y1)+t/2,full=r=>r.lo<=u0+1e-6&&r.hi>=u1-1e-6;
     const cost=(v,k)=>{const L=info[k];
      if(L.stairs.some(r=>v>(c===0?r.x0:r.y0)+1e-6&&v<(c===0?r.x1:r.y1)-1e-6&&(q===0?r.x1:r.y1)>u0&&(q===0?r.x0:r.y0)<u1))return Infinity;

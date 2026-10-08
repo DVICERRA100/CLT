@@ -40,7 +40,7 @@ export const assumptions = Object.freeze([
   'CLT bearing walls use the sourced panel catalog and contribute to CLT purchases. Beam and post gross volumes remain separate glulam or generic timber quantities; procurement stock, machining, prices and structural capacity are unknown.',
   'Roof beam width is horizontal and chosen depth is vertical. Raked and segmented roof beams and roof-clipped posts follow actual underside planes as concept geometry; no standard rectangular glulam section or strength is inferred. Roof-face slope distances, projected plan distances and panel blank lengths are separate.',
 ]);
-export function cloneState(s) {return {...s,storyHeights:[...s.storyHeights],recess:cloneRecess(s.recess),supportLayout:cloneSupportLayout(s.supportLayout),footprint:cloneFootprint(s.footprint)};}
+export function cloneState(s) {return {...s,storyHeights:[...s.storyHeights],recess:cloneRecess(s.recess),supportLayout:cloneSupportLayout(s.supportLayout),footprint:cloneFootprint(s.footprint),...(s.floorOutlines?{floorOutlines:structuredClone(s.floorOutlines)}:{})};}
 function ownFields(s, fields, label) {
   if (!s || typeof s !== 'object' || Array.isArray(s) ||
       Object.keys(s).some(k => !fields.includes(k)) || fields.some(k => !Object.hasOwn(s, k)))
@@ -51,7 +51,8 @@ function finite(n, label, min, max) {
   if (n < min || n > max) throw Error(`${label}: use ${min}–${max} inches`);
 }
 export function validate(s) {
-  ownFields(s, Object.keys(defaults), 'Design state');
+  // floorOutlines (optional): upper floors with their own outline (footprint.mjs validateFloorOutlines).
+  ownFields(s, Object.hasOwn(s ?? {}, 'floorOutlines') ? [...Object.keys(defaults), 'floorOutlines'] : Object.keys(defaults), 'Design state');
   finite(s.length, 'Length', 48, 1200); finite(s.width, 'Width', 48, 1200);
   if (!Array.isArray(s.storyHeights) || s.storyHeights.length < 1 || s.storyHeights.length > 4 ||
       Object.keys(s.storyHeights).length !== s.storyHeights.length) throw Error('Stories: provide 1–4 clear wall heights');
@@ -171,7 +172,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
   const floorDomains=supports.active?supports.floorDomains:context.floorDomains;
   const roofDomains=supports.active?(supports.roofDomains??context.roofDomains):context.roofDomains;
   const customFootprint=isCustomFootprint(s);
-  const exteriorMetadata=['exteriorSegmentId','exteriorSegmentIndex','exteriorSegmentLengthIn','exteriorSegmentStart','exteriorSegmentEnd','exteriorSegmentAxis','exteriorSegmentPosition','exteriorSegmentPerpendicularAxis','exteriorSegmentInwardNormal','exteriorSegmentOutwardNormal','editableFootprintWallId','sourceWallId','recessEnd','recessPart','recessField','footprintPolygon'];
+  const exteriorMetadata=['exteriorSegmentId','exteriorSegmentIndex','exteriorSegmentLengthIn','exteriorSegmentStart','exteriorSegmentEnd','exteriorSegmentAxis','exteriorSegmentPosition','exteriorSegmentPerpendicularAxis','exteriorSegmentInwardNormal','exteriorSegmentOutwardNormal','editableFootprintWallId','sourceWallId','recessEnd','recessPart','recessField','footprintPolygon','exposedUse','exposedAreaId'];
   const horizontalClearance=s.joint==='half_lap'?rule.shoulder_clearance_in:s.joint==='recessed_spline'?(2*rule.recess_width_in+s.splinePanelGap-rule.spline_width_in)/2:null;
   const effectiveOverlap=s.joint==='half_lap'?rule.nominal_overlap_in-horizontalClearance:s.joint==='recessed_spline'?-s.splinePanelGap:0;
   const jointSource={kind:'joint_rule',ruleId:rule.id,provenance:rule.provenance,geometryRevision:'source-clearance-1',
@@ -336,7 +337,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
         exteriorSegmentId:e.id,exteriorSegmentIndex:e.index,exteriorSegmentLengthIn:e.length,exteriorSegmentStart:e.start,exteriorSegmentEnd:e.end,exteriorSegmentAxis:e.axis,exteriorSegmentPosition:e.position,exteriorSegmentPerpendicularAxis:e.perpendicularAxis,exteriorSegmentInwardNormal:e.inwardNormal,exteriorSegmentOutwardNormal:e.outwardNormal,editableFootprintWallId:e.editableFootprintWallId,sourceWallId:e.sourceWallId,recessEnd:e.recessEnd,recessPart:e.recessPart,recessField:e.recessField,footprintPolygon:r.polygon,
         source:{kind:'conceptual_geometry',feature:'custom_footprint',wallSource:e.source,interpretation:'Exact composed exterior wall ring with one corner owner, chosen vertical grain and clipped underside seat. Reentrant corners, roof junctions, bearing and connections require engineering.',structuralApproval:false}});
     }
-    for(const d of [...floorDomains,...recessGeometry.balconyDomains])panelize(d.polygon,d);
+    for(const d of [...floorDomains,...recessGeometry.balconyDomains,...(context.exposedGeometry?.domains??[])])panelize(d.polygon,d);
   }else if(recessGeometry.active)for(const d of [...recessGeometry.wallDomains,...floorDomains,...recessGeometry.balconyDomains])panelize(d.polygon,d);
   // A stud bearing wall carries the panels above but is framing, not CLT stock.
   if(supports.active)for(const d of supports.wallDomains)if(d.layup!=='framed')panelize(d.polygon,d);
@@ -359,7 +360,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
     }
     if(points)partitionConnections.push({id:`RC${String(partitionConnections.length+1).padStart(3,'0')}`,application:'floor',storyIndex:a.storyIndex,regionIds:[a.regionId,b.regionId],points,lengthIn:norm(sub(points[1],points[0])),operationsModeled:false,status:'unmodeled',source:{kind:'conceptual_interface',interpretation:'Recess floor-domain boundary; panel matching, connection and bearing are unmodeled and require engineering'},structuralApproval:false});
   }
-  const guardOutlines=recessGeometry.guardOutlines.map(g=>{
+  const guardOutlines=[...recessGeometry.guardOutlines,...(context.exposedGeometry?.guardOutlines??[])].map(g=>{
     const balconyRegionId=`balcony-${g.source.end}-floor-${g.floorNumber}`;
     return {...g,points:g.points.map(p=>[...p]),balconyRegionId,participantIds:pieces.filter(p=>g.balconyRegionIds?g.balconyRegionIds.includes(p.regionId):p.regionId===balconyRegionId).map(p=>p.id)};
   });
