@@ -45,6 +45,12 @@ function addAssembly(w,level,context,segment,members,domains,frameAreas,{positio
   }else throw Error(`Wall ${w.id}: unsupported construction ${construction}`);
 }
 
+// Horizontal boundaries own L-corner material; a terminating T boundary stops at the continuing wall face (shared by the
+// wall members and the beam assemblies derived from walls, so both end at the same place).
+function wallDepthAt(context,w,at){const s=physicalIntervals(w).find(s=>at>=s.lo-EPS&&at<=s.hi+EPS);return s?.construction==='framed'?3.5:s?.construction==='clt'?context.t:6;}
+function trimSegment(project,context,w,segment,floor){let {lo,hi,axis}=segment;const pos=w.a[1-axis],rects=occupiedRectangles(shellAtLevel(project.shell,floor.level),{wallInsetIn:context.t}),domain=rects.find(r=>pos>=(axis===0?r.y0:r.x0)-EPS&&pos<=(axis===0?r.y1:r.x1)+EPS&&lo<(axis===0?r.x1:r.y1)-EPS&&hi>(axis===0?r.x0:r.y0)+EPS);if(domain){lo=Math.max(lo,axis===0?domain.x0:domain.y0);hi=Math.min(hi,axis===0?domain.x1:domain.y1);}
+    for(const other of floor.walls){if(other.id===w.id||other.source==='exterior'||other.open||axisOf(other)===axis)continue;const cross=other.a[axis],q0=Math.min(other.a[1-axis],other.b[1-axis]),q1=Math.max(other.a[1-axis],other.b[1-axis]);if(pos<q0-EPS||pos>q1+EPS)continue;const continuing=pos>q0+EPS&&pos<q1-EPS,owns=continuing||axis===1;if(!owns)continue;const half=wallDepthAt(context,other,pos)/2;if(Math.abs(lo-cross)<EPS)lo+=half;if(Math.abs(hi-cross)<EPS)hi-=half;}
+    return {...segment,lo,hi};}
 // The support assembly a run of load-bearing walls stands for: one representation (support-geometry assemblies) for
 // every support line, whether the owner drew it as a wall or a beam. A stud or CLT wall is a bearing wall; a wall built
 // as a beam on posts or on CLT ends is a beam, with its posts at the ends.
@@ -75,8 +81,31 @@ function deriveSupports(project,context,findings){const state=cloneState(project
       catch(error){findings.push(finding(`support-map-${id}`,'Candidate bearing transfer remains unresolved',`The complete line cannot enter panel-bay geometry: ${error.message}. The architectural assembly remains visible with no inferred span reduction.`,g.walls.map(w=>w.id)));}
     }
     joinPartialLines(floor,partial,state,findings,mapped,bindings);
+    deriveWallBeams(project,context,floor,groups,state,mapped,bindings);
   }
   return {state,mapped,bindings};
+}
+/**
+ * One path for beams: a load-bearing floor wall built as a beam (on posts, or on CLT ends) that no complete line took
+ * becomes the same beam assembly the support engine builds for every other beam, so its members, quantities and support
+ * line come from one place. It keeps exactly the size and ends its wall members always had: the beam ends where the wall
+ * members would (trimSegment), 6″ wide and up to 12″ deep, with a post at each end up to 6″ along the line. Only single
+ * walls on floors are taken this way: a roof beam follows the roof faces and split walls would join into one beam, both
+ * of which change what was measured before. One the engine can't place (it would overlap a support) stays as it was.
+ */
+function deriveWallBeams(project,context,floor,groups,state,mapped,bindings){
+  if(floor.level>=state.storyHeights.length)return;
+  const A=builderConstructionAssumptions,st=context.stories[floor.level-1];
+  for(const g of groups){if(!['beam_posts','beam_clt'].includes(g.construction)||g.walls.length!==1||mapped.has(g.walls[0].id))continue;
+    const w=g.walls[0],{lo:start,hi:end}=trimSegment(project,context,w,{lo:g.lo,hi:g.hi,axis:g.axis,construction:g.construction,index:0},floor),len=end-start;
+    if(len<=EPS||st.clearTopZ-st.baseZ<=EPS)continue;
+    const id=`architecture-${floor.level}-${w.id}`,axisName=g.axis===0?'length':'width',p=Math.min(A.postWidthIn,len/3),post=(suffix,at)=>({id:`${id}-${suffix}`,at,material:'generic_timber',width:g.axis===0?p:A.postWidthIn,depth:g.axis===0?A.postWidthIn:p});
+    const assembly={id,supportedFloor:floor.level+1,kind:'beam_columns',axis:axisName,position:g.position,start,end,beam:{material:'generic_timber',width:A.beamWidthIn,depth:Math.min(A.beamDepthIn,(st.clearTopZ-st.baseZ)/2)},
+      columns:g.construction==='beam_posts'?[post('a',start+p/2),post('b',end-p/2)]:[]};
+    if(id.length>128||state.supportLayout.assemblies.some(a=>a.id===id))continue;
+    const next=copy(state.supportLayout);next.assemblies.push(assembly);
+    try{validateSupportLayout(next,state);state.supportLayout=next;bindings.set(id,{floor,walls:[w]});mapped.set(w.id,id);}catch{}
+  }
 }
 /**
  * Load-bearing walls that stop short of reaching across the floor still carry the panels above when other supports
@@ -88,7 +117,8 @@ function deriveSupports(project,context,findings){const state=cloneState(project
  */
 function joinPartialLines(floor,partial,state,findings,mapped,bindings){
   const lines=[];
-  for(const p of partial){const l=lines.find(l=>l.d===p.d&&l.g[0].axis===p.g.axis&&Math.abs(l.g[0].position-p.g.position)<=SUPPORT_LINE_TOLERANCE_IN+EPS);if(l)l.g.push(p.g);else lines.push({d:p.d,axisName:p.axisName,g:[p.g]});}
+  const same=(r,s)=>['x0','x1','y0','y1'].every(k=>Math.abs(r[k]-s[k])<EPS);
+  for(const p of partial){const l=lines.find(l=>same(l.d,p.d)&&l.g[0].axis===p.g.axis&&Math.abs(l.g[0].position-p.g.position)<=SUPPORT_LINE_TOLERANCE_IN+EPS);if(l)l.g.push(p.g);else lines.push({d:p.d,axisName:p.axisName,g:[p.g]});}
   for(const line of lines){
     const q=line.g[0].axis,lo=q===0?line.d.x0:line.d.y0,hi=q===0?line.d.x1:line.d.y1,position=line.g[0].position,supportedFloor=floor.level+1;
     const others=state.supportLayout.assemblies.filter(a=>a.supportedFloor===supportedFloor&&a.axis===line.axisName&&Math.abs(a.position-position)<=SUPPORT_LINE_TOLERANCE_IN+EPS&&a.end>lo+EPS&&a.start<hi-EPS).map(a=>[a.start,a.end]);
@@ -120,10 +150,7 @@ export function buildBuilderProject(input,catalog,joints,{seamModes=null,preview
   // Horizontal boundaries own L-corner material; a terminating T boundary
   // stops at the continuing wall face. This is a conceptual butt interface,
   // without positive-volume purchases at ordinary perpendicular room corners.
-  function wallDepth(w,at){const s=physicalIntervals(w).find(s=>at>=s.lo-EPS&&at<=s.hi+EPS);return s?.construction==='framed'?3.5:s?.construction==='clt'?context.t:6;}
-  function trimInterior(w,segment,floor){let {lo,hi,axis}=segment;const pos=w.a[1-axis],rects=occupiedRectangles(shellAtLevel(project.shell,floor.level),{wallInsetIn:context.t}),domain=rects.find(r=>pos>=(axis===0?r.y0:r.x0)-EPS&&pos<=(axis===0?r.y1:r.x1)+EPS&&lo<(axis===0?r.x1:r.y1)-EPS&&hi>(axis===0?r.x0:r.y0)+EPS);if(domain){lo=Math.max(lo,axis===0?domain.x0:domain.y0);hi=Math.min(hi,axis===0?domain.x1:domain.y1);}
-    for(const other of floor.walls){if(other.id===w.id||other.source==='exterior'||other.open||axisOf(other)===axis)continue;const cross=other.a[axis],q0=Math.min(other.a[1-axis],other.b[1-axis]),q1=Math.max(other.a[1-axis],other.b[1-axis]);if(pos<q0-EPS||pos>q1+EPS)continue;const continuing=pos>q0+EPS&&pos<q1-EPS,owns=continuing||axis===1;if(!owns)continue;const half=wallDepth(other,pos)/2;if(Math.abs(lo-cross)<EPS)lo+=half;if(Math.abs(hi-cross)<EPS)hi-=half;}
-    return {...segment,lo,hi};}
+  const trimInterior=(w,segment,floor)=>trimSegment(project,context,w,segment,floor);
   for(const floor of project.architecture.floors){for(const w of floor.walls){if(w.source==='exterior'||w.open)continue;const mapped=derived.mapped.has(w.id);if(mapped&&!['beam_clt','framed'].includes(w.construction))continue;for(const raw of physicalIntervals(w)){const segment=trimInterior(w,raw,floor),oldKeys=new Set(members.keys());addAssembly(w,floor.level,context,segment,members,additionalDomains,frameAreas);if(mapped&&w.construction!=='framed')for(const key of members.keys())if(!oldKeys.has(key))members.delete(key);
       if(raw.construction==='framed'){for(const [key,value]of frameAreas)if(value.architecturalId===w.id&&key.includes(`-${segment.index}-${segment.lo}-${segment.hi}`)){value.lengthIn=raw.hi-raw.lo;value.areaIn2=value.lengthIn*context.stories[floor.level-1].clearHeight;}}
     }}
@@ -159,8 +186,8 @@ export function buildBuilderProject(input,catalog,joints,{seamModes=null,preview
   const stairs=project.architecture.floors.flatMap(f=>(f.stairs??[]).map(st=>{const g=stairGeometry(project.shell,f.level,st);return {id:st.id,fromLevel:f.level,toLevel:f.level+1,risers:g.risers,riserIn:g.riserIn,treads:g.treads,treadIn:g.treadIn,landing:g.landing,shape:g.shape,landingAt:g.landingAt,runIn:g.runIn,widthIn:g.widthIn,openingLengthIn:g.openingLengthIn,
     footprintIn:[g.footprint.x1-g.footprint.x0,g.footprint.y1-g.footprint.y0],openingIn:[g.opening.x1-g.opening.x0,g.opening.y1-g.opening.y0],openingAreaFt2:g.openings.reduce((n,r)=>n+(r.x1-r.x0)*(r.y1-r.y0),0)/144};}));
   const quantities={clt,framing,timber,stairs,framedPartitionAreaFt2:framing.partitionAreaFt2,timberVolumeIn3:timber.volumeIn3,beamCount:timber.beamCount,postCount:timber.postCount,totals:{...model.totals,framedPartitionAreaFt2:framing.partitionAreaFt2,framingVolumeIn3:framing.volumeIn3,timberVolumeIn3:timber.volumeIn3,beamCount:timber.beamCount,postCount:timber.postCount},structuralStatus:'NOT_EVALUATED',structuralApproval:false};
-  const relationships=[];for(const floor of project.architecture.floors){for(const w of floor.walls){const own=solids.parts.filter(p=>p.architecturalIds?.includes(w.id)),assemblyId=derived.mapped.get(w.id),lines=model.supports.bearingLines.filter(l=>l.assemblyId===assemblyId),bays=model.supports.bays.filter(b=>JSON.stringify(b.bearingIds??b.endBearings??[]).includes(assemblyId??'__never__')),bearing=w.bearing==='candidate',boundary={id:`relationship-${w.id}`,architecturalId:w.id,objectIds:[w.id],kind:'wall',level:floor.level,construction:w.construction,bearing:w.bearing,memberIds:own.map(p=>p.id),derivedAssemblyId:assemblyId??null,panelBayIds:bays.map(b=>b.id),bearingLineIds:lines.map(l=>l.id),eligibleForPanelBays:lines.some(l=>l.eligibleForPanelBays),supportedFloor:floor.level<project.shell.storyHeights.length?floor.level+1:'roof',loadChainComplete:false,structuralStatus:'NOT_EVALUATED',structuralApproval:false,contactStatus:assemblyId?'geometric_bearing_line_only':w.source==='exterior'?'shell_boundary_conceptual_contact':bearing?'partial_or_unmapped_transfer_unresolved':'nonbearing_partition'};relationships.push(boundary);
-      if(bearing&&w.source!=='exterior')findings.push(finding(`bearing-${w.id}`,assemblyId?'Candidate bearing line affects panel bays':'Candidate support needs a transfer strategy',assemblyId?'The full line participates in geometric panel bays with real end seams. Beam/post sections, bearing lengths, loads, joints, alignment below and foundations have not been evaluated.':'This boundary is real construction geometry but has no complete applicable transverse bearing line; panel spans are unchanged and load transfer remains unresolved.',[w.id],'unverified'));
+  const relationships=[];for(const floor of project.architecture.floors){for(const w of floor.walls){const own=solids.parts.filter(p=>p.architecturalIds?.includes(w.id)),assemblyId=derived.mapped.get(w.id),lines=model.supports.bearingLines.filter(l=>l.assemblyId===assemblyId),bays=model.supports.bays.filter(b=>JSON.stringify(b.bearingIds??b.endBearings??[]).includes(assemblyId??'__never__')),bearing=w.bearing==='candidate',carries=Boolean(assemblyId)&&(!lines.length||lines.some(l=>l.eligibleForPanelBays)),boundary={id:`relationship-${w.id}`,architecturalId:w.id,objectIds:[w.id],kind:'wall',level:floor.level,construction:w.construction,bearing:w.bearing,memberIds:own.map(p=>p.id),derivedAssemblyId:assemblyId??null,panelBayIds:bays.map(b=>b.id),bearingLineIds:lines.map(l=>l.id),eligibleForPanelBays:lines.some(l=>l.eligibleForPanelBays),supportedFloor:floor.level<project.shell.storyHeights.length?floor.level+1:'roof',loadChainComplete:false,structuralStatus:'NOT_EVALUATED',structuralApproval:false,contactStatus:carries?'geometric_bearing_line_only':w.source==='exterior'?'shell_boundary_conceptual_contact':bearing?'partial_or_unmapped_transfer_unresolved':'nonbearing_partition'};relationships.push(boundary);
+      if(bearing&&w.source!=='exterior')findings.push(finding(`bearing-${w.id}`,carries?'Candidate bearing line affects panel bays':'Candidate support needs a transfer strategy',carries?'The full line participates in geometric panel bays with real end seams. Beam/post sections, bearing lengths, loads, joints, alignment below and foundations have not been evaluated.':'This boundary is real construction geometry but has no complete applicable transverse bearing line; panel spans are unchanged and load transfer remains unresolved.',[w.id],'unverified'));
       if(exteriorChanges.has(w.id))findings.push(finding(`exterior-${w.id}`,'Exterior assembly and roof infill need design','The selected boundary replaces the shell wall below its story datum. Existing CLT roof infill remains; its support, new assembly interfaces, weather enclosure, and any opening design are unresolved.',[w.id]));
     }
     for(const col of floor.columns)relationships.push({id:`relationship-${col.id}`,architecturalId:col.id,objectIds:[col.id],kind:'column',level:floor.level,memberIds:solids.parts.filter(p=>p.architecturalId===col.id).map(p=>p.id),contactStatus:'column_transfer_unresolved',loadChainComplete:false,structuralStatus:'NOT_EVALUATED',structuralApproval:false});
