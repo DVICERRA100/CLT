@@ -6,7 +6,9 @@ import {applyBuilderCommand,getFloor,serializeBuilderProject,parseBuilderProject
 import {buildBuilderProject} from './builder-build.mjs';
 import {autoBuild} from './builder-autobuild.mjs';
 import {resizeHouse,fitShape} from './builder-resize.mjs';
-import {effectiveEnclosure,shellAtLevel,footprintPreset,pushFootprintWall,validateFloorOutlines} from './footprint.mjs';
+import {effectiveEnclosure,shellAtLevel,footprintPreset,pushFootprintWall,validateFloorOutlines,pushFloorOutlineWall,matchGroundOutline,enclosureEdges} from './footprint.mjs';
+import {setExposedUse,openTops} from './floor-outlines.mjs';
+import {changeShell} from './builder-resize.mjs';
 import {validate,cloneState,saveState,loadState} from './model.mjs';
 import {createSupportContext} from './support-context.mjs';
 
@@ -116,4 +118,36 @@ test('an overhang gets a beam under each of its open edges and a post at each ou
   assert.deepEqual(posts.map(p=>p.map(Math.round)).sort(),[[357,213],[357,3]].sort(),'one post at each outer corner');
   assert.ok(edge.every(a=>a.supportedFloor===2));assert.ok(!list.some(a=>a.id.endsWith('-below')),'nothing stacked into thin air');
   const m=r.built.model;assert.ok(pieces(m,'floor',0).some(x=>span([x],0)[1]>=360-1e-6),'the slab reaches the overhang\'s outer face');
+});
+
+const noAuto=sh=>{const s=structuredClone(sh);s.supportLayout.assemblies=s.supportLayout.assemblies.filter(a=>!a.id.startsWith('auto-'));return s;};
+test('dragging an upper floor\'s outside wall shapes that floor alone; matching floor 1 puts the box house back exactly',()=>{
+  const p=autoBuild(starterProject('family'),catalog,joints,spans).project,back=enclosureEdges(shellAtLevel(p.shell,2)).find(e=>e.axis==='width'&&e.position===p.shell.length);
+  const sh=pushFloorOutlineWall(noAuto(p.shell),2,back.id,96);
+  assert.deepEqual(xs(effectiveEnclosure(shellAtLevel(sh,2))),[72,336],'floor 2 stops 8 ft short');assert.deepEqual(xs(effectiveEnclosure(shellAtLevel(sh,1))),[72,432],'floor 1 is unchanged');
+  assert.equal(sh.length,432);assert.ok(sh.footprint,'the box gets a drawn outline');
+  const q=changeShell(p,sh).project;assert.equal(getFloor(q,2).rooms.every(r=>xs(r.polygon)[1]<=336),true,'floor 2 rooms fit its outline');
+  assert.deepEqual(getFloor(q,1).rooms.map(r=>r.polygon),getFloor(p,1).rooms.map(r=>r.polygon),'floor 1 rooms stay put');
+  assert.throws(()=>pushFloorOutlineWall(noAuto(p.shell),2,'recess-front-facade-1',12),/Porch step/);
+  // Dragging it back drops the outline again, and the box plan returns.
+  const again=pushFloorOutlineWall(sh,2,back.id,-96);assert.equal(again.floorOutlines,undefined);assert.equal(again.footprint,null);
+  const matched=matchGroundOutline(sh,2);assert.equal(matched.floorOutlines,undefined);assert.equal(matched.footprint,null);
+  assert.equal(JSON.stringify(matched),JSON.stringify(noAuto(p.shell)),'the same shell as before the drag');
+});
+
+test('dragging an upper floor out past the house makes the house bigger overall and the floor below stays where it was',()=>{
+  const p=autoBuild(starterProject('family'),catalog,joints,spans).project,side=enclosureEdges(shellAtLevel(p.shell,2)).find(e=>e.id==='exterior-wall-1');
+  const sh=pushFloorOutlineWall(noAuto(p.shell),2,side.id,-48);assert.equal(sh.width,288+48);
+  assert.deepEqual(effectiveEnclosure(shellAtLevel(sh,1)).map(p=>p[1]).sort((a,b)=>a-b).at(0),48,'floor 1 moves to keep the new overall box at zero');
+  const q=changeShell(p,sh).project;assert.equal(Math.min(...getFloor(q,1).rooms.flatMap(r=>r.polygon.map(p=>p[1]))),48,'floor 1 rooms move with it');
+  const r=autoBuild(q,catalog,joints,spans);assert.equal(r.buildable,true);assert.ok(r.project.shell.supportLayout.assemblies.some(a=>a.id.startsWith('auto-setback-overhang-f2')));
+});
+
+test('an open top is a balcony until the owner picks Roof, and back',()=>{
+  const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]),[top]=openTops(q.shell,{wallThickness:4.125});
+  assert.equal(top.use,'balcony');assert.equal(top.level,1);assert.ok(top.areaIn2>0);
+  const roof=setExposedUse(q.shell,top.id,'roof',{wallThickness:4.125});assert.deepEqual(roof.floorOutlines[0].lowRoofs,['exterior-wall-2','exterior-wall-3','exterior-wall-1'].sort());
+  assert.equal(openTops(roof,{wallThickness:4.125})[0].use,'roof');assert.doesNotThrow(()=>validate(roof));
+  const back=setExposedUse(roof,top.id,'balcony',{wallThickness:4.125});assert.equal(back.floorOutlines[0].lowRoofs,undefined);
+  assert.equal(setExposedUse(q.shell,top.id,'balcony',{wallThickness:4.125}),q.shell,'no change, same shell');
 });

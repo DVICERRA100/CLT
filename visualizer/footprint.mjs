@@ -180,6 +180,39 @@ function ensureExistingPlacement(next){
 function edited(next){const b=hasFloorOutlines(next)?outlineBounds(next):bounds(next.footprint.vertices),dx=-b.x0,dy=-b.y0;next.footprint.vertices=next.footprint.vertices.map(p=>[p[0]+dx,p[1]+dy]);for(const f of next.floorOutlines??[])f.vertices=f.vertices.map(p=>[p[0]+dx,p[1]+dy]);next.length=b.x1-b.x0;next.width=b.y1-b.y0;if(next.supportLayout){for(const a of next.supportLayout.assemblies){a.position+=a.axis==='length'?dy:dx;a.start+=a.axis==='length'?dx:dy;a.end+=a.axis==='length'?dx:dy;for(const p of a.columns??[])p.at+=a.axis==='length'?dx:dy;}for(const z of next.supportLayout.keepOpenZones){z.x+=dx;z.y+=dy;}}validateRecess(next,thickness[next.wallPly]??4.125);validateFootprint(next,{wallInsetIn:thickness[next.wallPly]??0});ensureExistingPlacement(next);return next;}
 export function resizeFootprint(state,{length=state.length,width=state.width}){finite(length,'Overall length');finite(width,'Overall width');if(length<48||length>1200||width<48||width>1200)throw Error('Overall dimensions must be 48–1200 inches');const next=copy(state);if(isCustomFootprint(state)){next.footprint.vertices=state.footprint.vertices.map(p=>[p[0]*length/state.length,p[1]*width/state.width]);for(const f of next.floorOutlines??[])f.vertices=f.vertices.map(p=>[p[0]*length/state.length,p[1]*width/state.width]);next.length=length;next.width=width;return edited(next);}next.length=length;next.width=width;validateRecess(next,thickness[next.wallPly]??4.125);ensureExistingPlacement(next);return next;}
 export function pushFootprintWall(state,id,offsetIn){finite(offsetIn,'Wall push');const next=editable(state),e=footprintEdges(next).find(e=>e.id===id);if(!e)throw Error('Select an existing exterior wall');for(const i of [e.index,(e.index+1)%next.footprint.vertices.length])next.footprint.vertices[i]=next.footprint.vertices[i].map((v,j)=>v+offsetIn*e.inwardNormal[j]);return edited(next);}
+/**
+ * Drag one outside wall of an upper floor in or out: only that floor changes. It gets its own outline in
+ * shell.floorOutlines (a box house gets a drawn ground outline first), and an outline that ends up the same as the ground
+ * floor's is dropped again, so the house is back to one outline. Floors without their own outline keep following the
+ * ground floor. A setback's walls are changed in the Porch step instead.
+ */
+export function pushFloorOutlineWall(state,level,id,offsetIn){
+  finite(offsetIn,'Wall push');if(!Number.isInteger(level)||level<2||level>state.storyHeights.length)throw Error('Choose an upper floor');
+  const next=editable(state),list=next.floorOutlines??[];let entry=list.find(f=>f.level===level);
+  if(!entry){entry={level,vertices:next.footprint.vertices.map(p=>[...p]),wallIds:[...next.footprint.wallIds]};list.push(entry);list.sort((a,b)=>a.level-b.level);}
+  next.floorOutlines=list;
+  const here=shellAtLevel(next,level),e=enclosureEdges(here).find(e=>e.id===id);if(!e)throw Error('Select an existing exterior wall');
+  if(!e.editableFootprintWallId)throw Error('This wall belongs to the porch or balcony; change it in the Porch step');
+  const raw=footprintEdges(here).find(r=>r.id===e.editableFootprintWallId);
+  for(const i of [raw.index,(raw.index+1)%entry.vertices.length])entry.vertices[i]=entry.vertices[i].map((v,j)=>v+offsetIn*raw.inwardNormal[j]);
+  entry.vertices=clean(entry.vertices);if(entry.vertices.length!==entry.wallIds.length)throw Error('That would close up a wall of this floor; drag it less far');
+  if(JSON.stringify(entry.vertices)===JSON.stringify(next.footprint.vertices)&&JSON.stringify(entry.wallIds)===JSON.stringify(next.footprint.wallIds)&&!entry.lowRoofs)list.splice(list.indexOf(entry),1);
+  if(list.length)return edited(next);
+  delete next.floorOutlines;const result=edited(next);backToBox(result);return result;
+}
+// With every floor on one outline again, a plain rectangle goes back to the box plan it came from (footprint null), so
+// the house builds exactly as it did before a floor was shaped.
+function backToBox(next){
+  delete next.floorOutlines;const L=next.length,W=next.width;
+  if(next.footprint&&JSON.stringify(next.footprint.vertices)===JSON.stringify([[0,0],[L,0],[L,W],[0,W]])&&JSON.stringify(next.footprint.wallIds)===JSON.stringify(nextIds([],4)))next.footprint=null;
+}
+/** An upper floor back to the ground floor's outline (its own outline, and any low-roof choices on it, removed). */
+export function matchGroundOutline(state,level){
+  if(!state.floorOutlines?.some(f=>f.level===level))return state;const next=copy(state);
+  next.floorOutlines=next.floorOutlines.filter(f=>f.level!==level);if(next.floorOutlines.length)return edited(next);
+  // The overall size shrinks back to the ground floor's (edited); then a plain rectangle is the box plan again.
+  delete next.floorOutlines;const result=edited(next);backToBox(result);return result;
+}
 export function setFootprintWallPosition(state,id,position){finite(position,'Wall position');const e=footprintEdges(state).find(e=>e.id===id);if(!e)throw Error('Select an existing exterior wall');return pushFootprintWall(state,id,(position-e.position)*e.inwardNormal[e.perpendicularAxis==='x'?0:1]);}
 function actualEdge(state,id){const e=enclosureEdges(state).find(e=>e.id===id);if(!e)throw Error('Select an existing exterior wall');return e;}
 function recessEdited(next,id,expected={}){

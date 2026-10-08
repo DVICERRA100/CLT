@@ -71,3 +71,24 @@ export function overhangs(state,{wallThickness:t}){
   }
   return out;
 }
+
+/**
+ * The owner's choice for one open top: 'balcony' (deck and railing) or 'roof' (a low flat roof). It is stored on the
+ * floor above as the outside walls below that area is open along (floorOutlines[].lowRoofs); that floor gets an entry
+ * with the ground floor's outline when it had none.
+ */
+export function setExposedUse(state,areaId,use,{wallThickness:t}){
+  if(!['balcony','roof'].includes(use))throw Error('Choose a balcony or a roof');
+  const area=openTops(state,{wallThickness:t}).find(a=>a.id===areaId);if(!area)throw Error('That open area is no longer there');
+  if(area.use===use)return state;
+  const next=structuredClone(state);let entry=next.floorOutlines.find(f=>f.level===area.floorNumber);
+  if(!entry){const own=shellAtLevel(state,area.floorNumber).footprint;entry={level:area.floorNumber,vertices:structuredClone(own.vertices),wallIds:[...own.wallIds]};next.floorOutlines.push(entry);next.floorOutlines.sort((a,b)=>a.level-b.level);}
+  const list=new Set(entry.lowRoofs??[]);for(const id of area.wallIds)use==='roof'?list.add(id):list.delete(id);
+  if(list.size)entry.lowRoofs=[...list].sort();else delete entry.lowRoofs;
+  return next;
+}
+/** The open tops of a house (plan geometry only, no heights): id, the floor it is on top of, balcony or roof, area. */
+export function openTops(state,{wallThickness:t}){
+  const stories=state.storyHeights.map((_,index)=>({index,floorTopZ:index<state.storyHeights.length-1?0:null}));
+  return exposedSurfaces(state,{wallThickness:t,floorThickness:1,stories}).areas;
+}

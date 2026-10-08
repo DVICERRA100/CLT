@@ -1,6 +1,6 @@
 import {createViewer,viewerPieceVisible,viewerOwnerFloorNumber} from './viewer.mjs';
 import {applyBuilderCommand,getFloor,getFloorSupports,builderSupportLevel,snapBuilderPoint,wallFinish,placeOpening,openingDefaults} from './builder-model.mjs';
-import {enclosureEdges,pushEnclosureWall,effectiveEnclosure,shellAtLevel} from './footprint.mjs';
+import {enclosureEdges,pushEnclosureWall,effectiveEnclosure,shellAtLevel,pushFloorOutlineWall} from './footprint.mjs';
 import {formatArchitectural,formatFeetInches} from './units.mjs';
 import {conciseBuilderFeedback} from './builder-feedback.mjs';
 import {ShapeUtils,Vector2} from './vendor/three.module.js';
@@ -291,9 +291,10 @@ export function builderGestureCommand(project,level,gesture,point){
     const horizontal=Math.abs(object.a[0]-object.b[0])>=Math.abs(object.a[1]-object.b[1]);
     const delta=horizontal?[0,round(p[1]-a[1])]:[round(p[0]-a[0]),0];
     if(gesture.kind==='moveExterior'){
-      const edge=enclosureEdges(project.shell).find(e=>e.id===(object.exteriorId??object.id));
+      // On an upper floor the drag shapes that floor alone (its own outline); on the ground floor, the house.
+      const upper=level>1,edge=enclosureEdges(upper?shellAtLevel(project.shell,level):project.shell).find(e=>e.id===(object.exteriorId??object.id));
       if(!edge)throw Error('This exterior boundary no longer exists. Select it again.');
-      return {type:'moveExterior',id:edge.id,offsetIn:round(delta[0]*edge.inwardNormal[0]+delta[1]*edge.inwardNormal[1])};
+      return {type:'moveExterior',id:edge.id,offsetIn:round(delta[0]*edge.inwardNormal[0]+delta[1]*edge.inwardNormal[1]),...(upper?{level}:{})};
     }
     return {type:'moveWall',level,id:object.id,delta};
   }
@@ -306,7 +307,8 @@ export function builderPreviewCommand(project,command){
     // Supports the app added itself give way to design edits (the app re-solves them), so they never block a drawing.
     const auto=project.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-'));
     if(auto.length&&command.type!=='moveColumn'&&command.type!=='moveSupport')project=applyBuilderCommand(project,{type:'setShell',shell:{...structuredClone(project.shell),supportLayout:{...structuredClone(project.shell.supportLayout),assemblies:project.shell.supportLayout.assemblies.filter(a=>!a.id.startsWith('auto-'))}}});
-    if(command.type==='moveExterior'){if(!resizeFromWallPush(project,command))applyBuilderCommand(project,{type:'setShell',shell:pushEnclosureWall(project.shell,command.id,command.offsetIn)});}
+    if(command.type==='moveExterior'&&command.level>1)applyBuilderCommand(project,{type:'setShell',shell:pushFloorOutlineWall(project.shell,command.level,command.id,command.offsetIn)});
+    else if(command.type==='moveExterior'){if(!resizeFromWallPush(project,command))applyBuilderCommand(project,{type:'setShell',shell:pushEnclosureWall(project.shell,command.id,command.offsetIn)});}
     else applyBuilderCommand(project,command);
     return {valid:true,message:''};
   }catch(error){return {valid:false,message:error.message};}
@@ -607,8 +609,9 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
       // Overhead beams in plan, as architects draw them: dashed edges and centre line, posts as solid dots.
       if(inspection==='floor'&&support.kind==='beam_columns'){
         // A beam the panels overhead don't rest on (it stops short, or runs the same way as them) is drawn faded. The
-        // app's stair headers stop at the stairwell on purpose: they carry the cut panel ends there.
-        const idle=support.supportedFloor!=='roof'&&!support.id.startsWith('auto-stair-')&&!carriesNow(support);
+        // app's stair headers stop at the stairwell on purpose: they carry the cut panel ends there. The app's beams under
+        // an upper floor's outside wall (a step back or an overhang) carry that wall.
+        const idle=support.supportedFloor!=='roof'&&!support.id.startsWith('auto-stair-')&&!support.id.startsWith('auto-setback-')&&!carriesNow(support);
         const color=selection?.id===support.id?COLORS.selected:idle?'#9a93ad':COLORS.beam,w=support.beam.width/2,along=support.axis==='length'?0:1;
         const at=(u,v)=>{const q=[0,0];q[along]=u;q[1-along]=support.position+v;return atHeight(q,planeZ());};
         for(const v of [-w,w])path([at(support.start,v),at(support.end,v)],{stroke:color,'stroke-width':1.6,'stroke-dasharray':'7 4'});
@@ -791,7 +794,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
       if(g.kind==='stretchWall'){if(g.end==='a')a=command.point;else b=command.point;}
       else{
         let delta=command.delta;
-        if(g.kind==='moveExterior'){const e=enclosureEdges(project.shell).find(e=>e.id===command.id);delta=e.inwardNormal.map(v=>v*command.offsetIn);}
+        if(g.kind==='moveExterior'){const e=enclosureEdges(command.level>1?shellAtLevel(project.shell,command.level):project.shell).find(e=>e.id===command.id);delta=e.inwardNormal.map(v=>v*command.offsetIn);}
         a=a.map((v,i)=>v+delta[i]);b=b.map((v,i)=>v+delta[i]);
       }
       points=[a,b];dimensions={length:distance(a,b),text:g.kind==='stretchWall'?dimension(distance(a,b)):`Move ${dimension(command.offsetIn??Math.hypot(...command.delta))}`};

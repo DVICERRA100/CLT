@@ -3,6 +3,7 @@
 import {chromium} from '../../visualizer/node_modules/playwright-core/index.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import zlib from 'node:zlib';
 
 const url=process.env.STERLING_QA_URL??'http://127.0.0.1:4173';
 const output=new URL('./floors/',import.meta.url);fs.mkdirSync(output,{recursive:true});
@@ -59,6 +60,56 @@ await journey('an L-shaped house can have a balcony over rooms',async page=>{
  await step(page,'porch');assert.equal(await page.locator('[data-set="below-front:enclosed"]').getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('[data-set="below-front:enclosed"]').isDisabled(),false,'not refused on a drawn outline');
  await plans(page,'l-balcony',[1,2]);
+});
+// Where the balcony-coloured pixels are in a screenshot (8-bit RGB/RGBA PNG, as Chrome writes it): their centre, or null.
+function tealCentre(png){
+ let at=8,w=0,h=0,channels=4;const idat=[];
+ while(at<png.length){const len=png.readUInt32BE(at),type=png.toString('ascii',at+4,at+8),data=png.subarray(at+8,at+8+len);
+  if(type==='IHDR'){w=data.readUInt32BE(0);h=data.readUInt32BE(4);channels=data[9]===6?4:3;}if(type==='IDAT')idat.push(data);at+=12+len;}
+ const raw=zlib.inflateSync(Buffer.concat(idat)),stride=w*channels,out=Buffer.alloc(h*stride);
+ for(let y=0;y<h;y++){const f=raw[y*(stride+1)],row=raw.subarray(y*(stride+1)+1,(y+1)*(stride+1));
+  for(let x=0;x<stride;x++){const a=x>=channels?out[y*stride+x-channels]:0,b=y?out[(y-1)*stride+x]:0,c=y&&x>=channels?out[(y-1)*stride+x-channels]:0;
+   const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c),pred=f===1?a:f===2?b:f===3?(a+b)>>1:f===4?(pa<=pb&&pa<=pc?a:pb<=pc?b:c):0;out[y*stride+x]=(row[x]+pred)&255;}}
+ let n=0,sx=0,sy=0;for(let y=0;y<h;y++)for(let x=400;x<w;x++){const i=y*stride+x*channels,r=out[i],g=out[i+1],b=out[i+2];if(g-r>22&&b-r>14&&g>120){n++;sx+=x;sy+=y;}}
+ return n>40?[sx/n,sy/n]:null;
+}
+// The family home's floor 2 plan: outside walls x 72″–432″ (behind the 6′ porch), y 0″–288″; house inches to screen.
+async function planMap(page,x0=72,x1=432,y1=288){
+ const h=await page.evaluate(()=>{const r=[...document.querySelectorAll('svg polyline[stroke="#826941"]')].map(e=>e.getBoundingClientRect());return {x0:Math.min(...r.map(b=>b.left)),x1:Math.max(...r.map(b=>b.right)),y0:Math.min(...r.map(b=>b.top)),y1:Math.max(...r.map(b=>b.bottom))};});
+ return (x,y)=>[h.x0+(x-x0)*(h.x1-h.x0)/(x1-x0),h.y0+y*(h.y1-h.y0)/y1];
+}
+async function dragOn(page,at,from,to){await page.mouse.move(...at(...from));await page.mouse.down();await page.mouse.move(...at(...to),{steps:10});await page.mouse.up();await settle(page);}
+await journey('on floor 2\'s plan, its back wall drags in: floor 1 gets a balcony on top, which can be a roof, and Match floor 1 undoes it',async page=>{
+ await starter(page,'family');await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);
+ const at=await planMap(page);await dragOn(page,at,[430,40],[334,40]);
+ // In Rooms the supports wait for the owner (user direction 2026-10-05): plan them now.
+ await page.locator('[data-action="plan-supports"]').click();await settle(page);
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
+ let p=await stored(page);assert.equal(p.shell.floorOutlines?.[0]?.level,2,'floor 2 has its own outline');
+ const maxX=Math.max(...p.shell.floorOutlines[0].vertices.map(v=>v[0]));assert.ok(maxX>300&&maxX<380,'floor 2 stops short: '+maxX);
+ assert.ok(p.shell.supportLayout.assemblies.some(a=>a.id.startsWith('auto-setback-f2')),'a beam under floor 2\'s new end wall');
+ await page.waitForTimeout(400);await shot(page,'shaped-floor2-plan');
+ await page.locator('#floorStack [data-level="1"]').click();await page.waitForTimeout(500);await shot(page,'shaped-floor1-plan');
+ await page.locator('[data-view="house"]').click();await page.waitForTimeout(800);await shot(page,'shaped-balcony-3d');
+ // Its card, from the deck in 3D: Balcony or Roof.
+ const deck=tealCentre(await page.screenshot());assert.ok(deck,'the deck shows in 3D');await page.mouse.click(...deck);await page.waitForTimeout(500);
+ assert.match(await page.locator('#objectMenu').innerText(),/^Balcony[\s\S]*on top of floor 1[\s\S]*Roof/,'the open top\'s card offers Balcony / Roof');await shot(page,'shaped-balcony-card');
+ await page.keyboard.press('Escape');
+ await step(page,'floors');assert.match(await page.locator('#houseBody').innerText(),/Open top of floor 1/);
+ await page.locator('#houseBody [data-open-top$=":roof"]').click();await settle(page);assert.equal(await refused(page),null);
+ p=await stored(page);assert.ok(p.shell.floorOutlines[0].lowRoofs?.length,'the open top is a roof');
+ await page.waitForTimeout(500);await shot(page,'shaped-low-roof-3d');
+ await page.locator('[data-floor-match="2"]').click();await settle(page);
+ p=await stored(page);assert.equal(p.shell.floorOutlines,undefined);assert.equal(p.shell.footprint,null,'the box house again');
+});
+await journey('on floor 2\'s plan, its back wall drags out: it overhangs with posts at its corners',async page=>{
+ await starter(page,'family');await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);
+ const at=await planMap(page);await dragOn(page,at,[430,40],[478,40]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
+ const p=await stored(page);assert.ok(p.shell.length>440,'the house is longer overall: '+p.shell.length);
+ const edge=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-f2'));assert.ok(edge.length>=3&&edge.reduce((n,a)=>n+a.columns.length,0)===2,'beams under the overhang, a post at each outer corner');
+ await shot(page,'overhang-floor2-plan');await page.locator('#floorStack [data-level="1"]').click();await page.waitForTimeout(500);await shot(page,'overhang-floor1-plan');
+ await page.locator('[data-view="house"]').click();await page.waitForTimeout(800);await shot(page,'overhang-3d');
 });
 fs.writeFileSync(new URL('results.json',output),JSON.stringify({created:new Date().toISOString(),url,results},null,1));
 await browser.close();

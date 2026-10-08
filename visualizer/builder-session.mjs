@@ -2,7 +2,7 @@ import {applyBuilderCommand,builderSignature,validateBuilderProject} from './bui
 import {buildBuilderProject} from './builder-build.mjs';
 import {isBuilderProposalCurrent,validateBuilderAlternative,compareBuilderProjects} from './builder-assist.mjs';
 import * as assistance from './builder-assist.mjs';
-import {pushEnclosureWall} from './footprint.mjs';
+import {pushEnclosureWall,pushFloorOutlineWall} from './footprint.mjs';
 import {refitOwnerBeams} from './builder-beams.mjs';
 
 // Build before committing. A rejected command can never advance history or
@@ -48,7 +48,7 @@ function getState(){return {beamNotes:[...beamNotes],project,built,canUndo:past.
  }
  function replace(next,{allowAutomatic=false}={}){return commit(next,{allowAutomatic});}
  function command(c){return commit(applyBuilderCommand(project,c.type==='moveExterior'?
-  {type:'setShell',shell:pushEnclosureWall(project.shell,c.id,c.offsetIn)}:c),{allowAutomatic:true});}
+  {type:'setShell',shell:c.level>1?pushFloorOutlineWall(project.shell,c.level,c.id,c.offsetIn):pushEnclosureWall(project.shell,c.id,c.offsetIn)}:c),{allowAutomatic:true});}
  function travel(from,to){if(!from.length){advance();return getState();}const next=from.at(-1),nextBuilt=buildBuilderProject(next,catalog,joints);from.pop();to.push(project);project=next;built=nextBuilt;advance();return getState();}
  function applyProposal(proposal){
   if(!isBuilderProposalCurrent(project,proposal))throw Error('The house changed after this comparison. Review a fresh alternative.');

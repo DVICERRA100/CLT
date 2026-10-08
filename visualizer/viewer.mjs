@@ -66,7 +66,8 @@ export function viewerMaterialColor(part, {selectedId = null, selectedSupportAss
   if (infeasible) return 0xd5806c;
   if (part.material === 'drywall' || part.finish === 'painted') return cap ? 0xd6d0c2 : 0xeeeae1;
   if (part.material === 'steel') return 0x4f555b;
-  // Timber sections retain their material identity on a cut face too.
+  // Timber sections retain their material identity on a cut face too. A low roof over an open top reads as roof.
+  if (!cap && part.application === 'balcony' && part.regionId?.startsWith('low-roof')) return COLORS.roof;
   return TIMBER_COLORS[part.material] ?? (cap ? 0xd9ae6f : COLORS[part.application] ?? COLORS.wall);
 }
 
