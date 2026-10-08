@@ -4,7 +4,7 @@
 import {lineLoads,supportPoints,maxDepthFor,loadsFor} from './builder-sizing.mjs';
 import {sizeBeam,sizePost,beamChecks,postUtilization,GLULAM,BEAM_WIDTHS_IN,FLUSH_BEAM_WIDTHS_IN} from './beam-sizing.mjs';
 import {builderSupportLevel,getFloor,applyBuilderCommand} from './builder-model.mjs';
-import {stairGeometry} from './builder-stairs.mjs';
+import {stairGeometry,stairBeamConflict} from './builder-stairs.mjs';
 import {createSupportContext} from './support-context.mjs';
 
 const EPS=1e-6,T={TL300S:4.125,TL500S:6.875,TL700S:9.625},FRAMED_IN=3.5;
@@ -322,4 +322,95 @@ export function postsClearOfStairs(project,assembly,ats,{post=6}={}){
   return ats.map(at=>{const r=rects.find(r=>at>r[0]-post/2&&at<r[1]+post/2);if(!r)return at;
     const lo=r[0]-post/2-.5,hi=r[1]+post/2+.5,options=[lo,hi].filter(x=>x>=assembly.start-1e-6&&x<=assembly.end+1e-6);
     return options.sort((m,n)=>Math.abs(m-at)-Math.abs(n-at))[0]??at;});
+}
+
+// ---- Beams over a stair -------------------------------------------------------------------------------------------
+const ftIn=v=>{const t=Math.round(v),f=Math.floor(t/12),i=t%12;return f?f+'′'+(i?' '+i+'″':''):i+'″';};
+const planRect=a=>{const w=(a.beam?.width??6)/2;return a.axis==='length'?{x0:a.start,x1:a.end,y0:a.position-w,y1:a.position+w}:{x0:a.position-w,x1:a.position+w,y0:a.start,y1:a.end};};
+const withAssembly=(project,a)=>{const p=structuredClone(project),list=p.shell.supportLayout.assemblies,i=list.findIndex(x=>x.id===a.id);if(i>=0)list[i]=structuredClone(a);else list.push(structuredClone(a));return p;};
+/** The stair conflict a beam has where it is now (see stairBeamConflict), or null. The app's own stair headers frame the stairwell and are exempt. */
+export function beamStairConflict(project,a,{edited=false}={}){
+  if(!a||a.kind!=='beam_columns'||!edited&&a.id.startsWith('auto-stair-'))return null;
+  let level;try{level=builderSupportLevel(project,a);}catch{return null;}
+  const stairs=project.architecture.floors.find(f=>f.level===level)?.stairs??[];if(!stairs.length)return null;
+  const c=stairBeamConflict(project.shell,level,stairs,planRect(a),a.beam?.depth??12);return c?{...c,level}:null;
+}
+// Posts kept off the treads and the section re-checked for where they end up; null when no beam within the headroom fits.
+function settled(project,a,{choosePosts=false}={}){
+  let p=withAssembly(project,a),next=structuredClone(a);const loads=loadsFor(p);
+  if(choosePosts){const opts=beamOptions(p,a.id,loads),pick=opts?.options.find(o=>o.ok);if(!pick)return null;
+    next={...next,beam:{...pick.beam},columns:pick.columns.map((c,i)=>({id:a.id+'-'+(i+1),at:c.at,material:'glulam',width:c.width,depth:c.depth}))};p=withAssembly(project,next);}
+  if(next.columns.length){const ats=postsClearOfStairs(p,next,next.columns.map(c=>c.at));if(ats.some((x,i)=>Math.abs(x-next.columns[i].at)>1e-6)){const moved=sizeForPosts(p,a.id,loads,ats);if(!moved?.ok)return null;
+    next={...next,beam:{...moved.beam},columns:moved.columns.map((c,i)=>({id:next.columns[i]?.id??a.id+'-'+(i+1),at:c.at,material:'glulam',width:c.width,depth:c.depth}))};}}
+  return next;
+}
+/**
+ * The one-step command that puts `fixed` in place of the beam `id` (or adds it, for a beam being drawn). A beam of the
+ * app's own becomes the owner's under a fresh id, as any owner edit does; app beams it would overlap give way, as when
+ * a beam is drawn (sizedDrawnBeam).
+ */
+function replaceCommand(project,level,id,fixed){
+  const old=project.shell.supportLayout.assemblies.find(x=>x.id===id),keepId=old&&/^support-\d+$/.test(old.id)?old.id:null;
+  const assembly={...structuredClone(fixed),id:keepId??freshSupportId(project)};
+  assembly.columns=assembly.columns.map((c,i)=>({...c,id:assembly.id+'-'+(i+1)}));
+  const r=planRect(assembly),grow=3,hit=x=>{const q=planRect(x);return Math.min(r.x1+grow,q.x1)-Math.max(r.x0-grow,q.x0)>EPS&&Math.min(r.y1+grow,q.y1)-Math.max(r.y0-grow,q.y0)>EPS;};
+  const clear=project.shell.supportLayout.assemblies.filter(x=>x.id!==id&&x.id.startsWith('auto-')&&x.kind==='beam_columns'&&x.supportedFloor===assembly.supportedFloor&&hit(x));
+  const commands=[...(old?[{type:'removeSupport',level,id}]:[]),...clear.map(x=>({type:'removeSupport',level:builderSupportLevel(project,x),id:x.id})),{type:'addSupport',level,assembly}];
+  const command=commands.length===1?commands[0]:{type:'batch',commands};
+  try{applyBuilderCommand(project,command);}catch{return null;}
+  return {command,id:assembly.id};
+}
+/**
+ * Whether beam `a` (as it would be after a draw, drag or reach) crosses a stairwell or hangs into a stair's headroom,
+ * and the fixes: move it sideways just clear (onto the stairwell's edge when that is enough), or stop it before the
+ * stair, each with posts off the treads and a section that still fits. `base` is the project the fix applies to (the
+ * one before the refused edit); `id` the beam being edited there, if any. Returns null or
+ * {kind, stairId, level, message, fixes:[{label, assembly, command, id}]}.
+ */
+export function beamStairCheck(project,a,{base=project,id=a?.id,edited=false}={}){
+  const c=beamStairConflict(project,a,{edited});if(!c)return null;
+  // Fixes are worked out on the house without the beam being edited, so it isn't counted twice; a fixed beam is the owner's.
+  const room=id?{...base,shell:{...base.shell,supportLayout:{...base.shell.supportLayout,assemblies:base.shell.supportLayout.assemblies.filter(x=>x.id!==id)}}}:base;
+  a={...a,id:id&&/^support-\d+$/.test(id)?id:freshSupportId(base)};
+  const level=c.level,q=along(a),w=a.beam?.width??6,fixes=[];
+  const message=c.kind==='stairwell'?'This beam would cross the stairwell, where the floor above is open and people climb through.':'This beam would hang into the stair’s headroom: the stair needs 6′ 8″ clear above every step.';
+  const add=(label,fixed)=>{if(!fixed||beamStairConflict(withAssembly(room,fixed),fixed))return false;const r=replaceCommand(base,level,id,fixed);if(r)fixes.push({label,level,assembly:fixed,...r});return Boolean(r);};
+  const across=r=>q===0?[r.y0,r.y1]:[r.x0,r.x1],spanAlong=r=>q===0?[r.x0,r.x1]:[r.y0,r.y1];
+  // Sideways: past the stretch where the beam is in the way, re-checked at its new place (a deeper beam needs more room).
+  const sideways=[];
+  for(const side of [-1,1]){
+    let pos=a.position,moved=null;
+    for(let i=0;i<6;i++){const trial={...a,position:pos},k=beamStairConflict(withAssembly(room,trial),trial);if(!k){moved=trial;break;}
+      const zone=[...k.openings,...k.steps].filter(r=>{const [s0,s1]=spanAlong(r);return s1>a.start+.5&&s0<a.end-.5;}).map(across);if(!zone.length)break;
+      const k0=Math.min(...zone.map(z=>z[0])),k1=Math.max(...zone.map(z=>z[1]));pos=side<0?Math.min(pos,k0-w/2):Math.max(pos,k1+w/2);}
+    if(!moved||Math.abs(moved.position-a.position)<.5)continue;
+    const fixed=settled(room,{...moved,columns:moved.columns.map(col=>({...col}))});
+    const atEdge=c.openings.some(o=>Math.abs((side<0?across(o)[0]:across(o)[1])-(moved.position-side*w/2))<.5);
+    if(fixed)sideways.push({dist:Math.abs(moved.position-a.position),label:atEdge?'Move it to the stairwell’s edge':'Move it '+ftIn(Math.abs(moved.position-a.position))+' over, clear of the stair',fixed});
+  }
+  for(const s of sideways.sort((m,n)=>m.dist-n.dist))if(add(s.label,s.fixed))break;
+  // Along its line: stop before the stair (its whole footprint, so the end post stands off the treads).
+  const zone=c.footprints.filter(r=>{const [k0,k1]=across(r);return k1>a.position-w/2+.5&&k0<a.position+w/2-.5;}).map(spanAlong);
+  if(zone.length){const z0=Math.min(...zone.map(z=>z[0])),z1=Math.max(...zone.map(z=>z[1])),runs=[[a.start,Math.min(a.end,z0)],[Math.max(a.start,z1),a.end]].filter(([s,e])=>e-s>=24).sort((m,n)=>(n[1]-n[0])-(m[1]-m[0]));
+    for(const [start,end] of runs)if(add(c.kind==='stairwell'?'Stop it at the stairwell':'Stop it before the stair',settled(room,{...a,start,end,columns:[]},{choosePosts:true})))break;}
+  return {kind:c.kind,stairId:c.stairId,level,message,fixes};
+}
+/**
+ * A beam drawn along a stairwell is refused by drawnBeam ("Draw it beside the stair"). The one-click version: the same
+ * stroke moved just clear of the stairwell on the nearer side, beyond the room the stair beam along that edge needs,
+ * then drawn as usual. Returns {label, command, id} or null.
+ */
+export function drawnBeamStairFix(project,level,a,b){
+  const q=Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1])?0:1,c=1-q,mid=(a[q]+b[q])/2,pos=a[c],options=[];
+  for(const st of getFloor(project,level)?.stairs??[])for(const o of stairGeometry(project.shell,level,st).openings){
+    const [o0,o1]=q===0?[o.x0,o.x1]:[o.y0,o.y1],[k0,k1]=q===0?[o.y0,o.y1]:[o.x0,o.x1];
+    if(mid<o0-STAIRWELL_CLEAR_IN||mid>o1+STAIRWELL_CLEAR_IN||pos<=k0-STAIRWELL_CLEAR_IN||pos>=k1+STAIRWELL_CLEAR_IN)continue;
+    options.push(k0-STAIRWELL_CLEAR_IN-1,k1+STAIRWELL_CLEAR_IN+1);}
+  for(const v of options.sort((m,n)=>Math.abs(m-pos)-Math.abs(n-pos))){
+    const shift=p=>{const r=[...p];r[c]=v;return r;},r=sizedDrawnBeam(project,level,shift(a),shift(b));
+    if(!r.command||!r.ok)continue;const added=r.command.type==='batch'?r.command.commands.at(-1).assembly:r.command.assembly;
+    if(beamStairConflict(withAssembly(project,added),added))continue;
+    return {label:'Draw it beside the stairwell ('+ftIn(Math.abs(v-pos))+' over)',level,command:r.command,id:r.id};
+  }
+  return null;
 }

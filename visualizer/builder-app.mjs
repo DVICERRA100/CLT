@@ -14,7 +14,7 @@ import {holdsFor,releaseAndRun,describeHold,holdVerb} from './builder-holds.mjs'
 import {designIssues,accessDoors,addAccessDoors,roomChanges} from './builder-notices.mjs';
 import {buildBuilderProject} from './builder-build.mjs';
 import {autoBuild,defaultLoads,loadsFor,longestPublishedSpanIn} from './builder-autobuild.mjs';
-import {beamOptions,sizeForPosts,freshSupportId,beamWallPlan,sizedDrawnBeam,supportCarries,supportReach,postsClearOfStairs,drawnBeamWords,stairwellOnLine} from './builder-beams.mjs';
+import {beamOptions,sizeForPosts,freshSupportId,beamWallPlan,sizedDrawnBeam,supportCarries,supportReach,postsClearOfStairs,drawnBeamWords,stairwellOnLine,beamStairCheck,beamStairConflict} from './builder-beams.mjs';
 import {sizeSupports,BEAM_HEADROOM_IN} from './builder-sizing.mjs';
 import {GLULAM,DEFLECTION} from './beam-sizing.mjs';
 import {resizeHouse,resizeFromWallPush,changeShell,fitShape} from './builder-resize.mjs';
@@ -40,6 +40,8 @@ let hold=null,pinCache=null,summaryOpen=false;
 let receipt=null,receiptLog=[],pendingNotes=[],historyLabels=[],editLabel='',noticeCache=null,noticesOpen=false,roomTypeOpen=false,buildTab='decisions',placed=0,cutaway=null,contextTarget=null,confirmRestore=null;
 // An imported file keeps the construction saved in it until a builder lets the app decide; this browser's own drafts are always re-solved.
 let keepSavedConstruction=false;
+// The fix offered when a beam was refused over a stair (builder-beams.mjs beamStairCheck), run by the receipt's button.
+let pendingStairFix=null;
 // In the Rooms step the app's supports wait for the owner (user direction, 2026-10-05): edits there neither remove nor
 // re-plan them, so beams can be placed by hand before the plan works. "Plan supports" runs the planner as its own Undo
 // step; an edit in any other step plans again as usual.
@@ -361,6 +363,9 @@ function beamCardHTML(o,close){
    (!auto&&(blocked||!turns||!waiting)?'<button data-action="release-support">Let the app place it</button>':'')+'</div></div>';
   releaseShown=!auto&&(blocked||!turns||!waiting);
  }
+ // A beam over a stair (one moved there before, or a stair moved under it) says so in place, with its one-click fixes.
+ const stairCheck=beamStairCheck(p,o);
+ if(stairCheck)h+='<div class="stair-fix" role="alert" data-beam-stair="'+stairCheck.kind+'"><p class="menu-note"><strong>'+(stairCheck.kind==='stairwell'?'Crosses the stairwell.':'In the stair’s headroom.')+'</strong> '+esc(stairCheck.message.replace(/^This beam would /,'It would '))+'</p><div class="button-row">'+stairCheck.fixes.map((f,i)=>'<button'+(i?'':' class="primary"')+' data-action="beam-stair-fix:'+i+'">'+esc(f.label)+'</button>').join('')+'</div></div>';
  // A beam or a wall can hold up the same line: one click puts a wall under it, and Open on that wall brings a beam back.
  const asWall=beamWallPlan(p,o.id);
  h+='<p class="mini-label">Held up by</p><div class="segmented card-switch" role="group" aria-label="Held up by"><button aria-pressed="true">Beam</button><button data-action="beam-to-wall" aria-pressed="false"'+(asWall.reason?' disabled title="'+esc(asWall.reason)+'"':'')+'>Wall</button></div>'+
@@ -368,6 +373,7 @@ function beamCardHTML(o,close){
  if(!opts)return h;
  const ends=[opts.ends.start,opts.ends.end].map(e=>e?endWords[e]:'a post');
  h+='<p class="card-sub">Ends rest on '+(ends[0]===ends[1]?ends[0]+' at both ends':ends[0]+' and '+ends[1])+'.</p>';
+ for(const t of opts.options)if(t.ok&&!stairCheck&&beamStairConflict(p,{...o,beam:{...o.beam,...t.beam}})){t.ok=false;t.reason='A beam this deep would hang into the stair’s headroom.';}
  h+='<p class="mini-label">Posts</p><div class="tiles beam-posts">'+opts.options.map(t=>'<button type="button" data-beam-posts="'+t.posts+'" aria-pressed="'+(o.columns.length===t.posts)+'"'+(t.ok?'':' aria-disabled="true" title="'+esc(t.reason)+'"')+'><strong>'+(t.posts?t.posts+' post'+(t.posts===1?'':'s'):'No posts')+'</strong><small>'+(t.ok?dim(t.beam.depth)+' deep':'too deep')+'</small></button>').join('')+'</div>';
  if(opts.canFlush)h+='<p class="mini-label">On the wall below</p><div class="segmented card-switch" role="group" aria-label="Fit on the wall"><button data-beam-fit="flush" aria-pressed="'+(opts.fit==='flush')+'" title="No wider than the '+dim(opts.wallThicknessIn)+' wall it sits on">Flush with the wall</button><button data-beam-fit="proud" aria-pressed="'+(opts.fit!=='flush')+'">Wider than the wall</button></div>';
  h+='<p class="mini-label">Ends and posts connect with</p><div class="segmented card-switch" role="group" aria-label="Connection"><button data-beam-connector="hidden" aria-pressed="'+(opts.connector==='hidden')+'">Hidden connectors</button><button data-beam-connector="hanger" aria-pressed="'+(opts.connector==='hanger')+'">Exposed hangers</button></div><p class="menu-note">Sterling’s common connectors (Design Manual p. 23). The exact part and its capacity come from the engineer.</p>';
@@ -1476,8 +1482,16 @@ function handleAction(name){
   // Posts never stand on a stair.
   if(pick?.columns.length){const ext={...o,start:reach[0],end:reach[1]},ats=postsClearOfStairs(trial,ext,pick.columns.map(c=>c.at));if(ats.some((x,i)=>x!==pick.columns[i].at)){const moved=sizeForPosts(trial,o.id,loadsFor(trial),ats);if(moved?.ok)pick=moved;}}
   const patch={start:reach[0],end:reach[1],...(pick?{beam:{...pick.beam},columns:pick.columns.map((c,i)=>({id:o.id+'-'+(i+1),at:c.at,material:'glulam',width:c.width,depth:c.depth}))}:{columns:o.columns.filter(c=>c.at>reach[0]&&c.at<reach[1])})};
+  // Reaching across must not take the beam over a stair: refused in words, with the nearest fix.
+  {const after={...o,...patch},chk=beamStairCheck(applyBuilderCommand(project(),{type:'setSupport',level:lv,id:o.id,patch}),after,{base:project(),id:o.id,edited:true});
+   if(chk){const f=chk.fixes[0];if(f){pendingStairFix={...f,message:chk.message};toast(chk.message,{undo:false,action:{name:'stair-beam-fix',label:f.label}});}else error(new Error(chk.message));return;}}
   editLabel='Ran the beam across the floor';command({type:'setSupport',level:lv,id:o.id,patch});
   toast('The beam now reaches across the floor'+(pick?' with '+(pick.posts?pick.posts+' post'+(pick.posts===1?'':'s'):'no posts'):'')+'.');return;}
+ // One click on a stair-beam fix: the beam moves or stops where the stair keeps its headroom, in one Undo step.
+ if(name==='stair-beam-fix'||name.startsWith('beam-stair-fix:')){let f=null;
+  if(name==='stair-beam-fix'){f=pendingStairFix;pendingStairFix=null;}else{const o=object();if(!o)return;f=beamStairCheck(project(),o)?.fixes[Number(name.split(':')[1])]??null;}
+  if(!f){error(new Error('That fix no longer fits; draw the beam again beside the stair.'));return;}
+  editLabel=f.label;hideToast();command(f.command);setTool('select');selectObject({kind:'support',id:f.id,level:f.level});toast(f.label.replace(/^Move it/,'Moved the beam').replace(/^Stop it/,'Stopped the beam').replace(/^Draw it/,'Drew the beam')+'.');return;}
  if(name==='beam-to-wall'){const o=object();if(!o)return;const plan=beamWallPlan(project(),o.id);if(plan.reason){error(new Error(plan.reason));return;}
   editLabel='Made the beam a wall';
   if(command(plan.command)!==false){selection=null;canvas.setSelection(null);renderInspector();toast(plan.acrossStair?'Made the beam a wall. Over the stair it stays a beam, so the stair keeps its headroom.':'Made the beam a wall. Choose Open on the wall to bring the beam back.');}
@@ -1542,7 +1556,7 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.releasePin){const h=pinsOn(selection.kind,selection.level??level,selection.id)[Number(b.dataset.releasePin)];if(h)command(h.release);return;}
  if(b.dataset.unlockWall){const lvl=Number(b.dataset.level),id=b.dataset.unlockWall;command({type:'batch',commands:[{type:'setWall',level:lvl,id,patch:{locked:false}},{type:'setWall',level:lvl,id,patch:{construction:'framed',bearing:'nonbearing',segments:[]}}]});return;}
  if(b.dataset.openBoundary){command({type:'setOpenBoundary',level:selection.level??level,id:selection.id,open:b.dataset.openBoundary==='true'});return;}
- if(b.dataset.beamPosts){const o=object();if(!o)return;const opts=beamOptions(project(),o.id,loadsFor(project())),t=opts?.options.find(x=>x.posts===Number(b.dataset.beamPosts));if(!t)return;if(!t.ok){toast(t.reason);return;}
+ if(b.dataset.beamPosts){const o=object();if(!o)return;const opts=beamOptions(project(),o.id,loadsFor(project())),t=opts?.options.find(x=>x.posts===Number(b.dataset.beamPosts));if(!t)return;if(!t.ok){toast(t.reason);return;}if(!beamStairCheck(project(),o)&&beamStairConflict(project(),{...o,beam:{...o.beam,...t.beam}})){toast('A beam this deep would hang into the stair’s headroom.');return;}
   command({type:'setSupportPosts',level:selection.level??level,id:o.id,columns:t.columns,beam:t.beam});return;}
  if(b.dataset.beamFit){const o=object();if(!o)return;const fit=b.dataset.beamFit,opts=beamOptions(project(),o.id,loadsFor(project()),{fit}),t=opts?.options.find(x=>x.posts===o.columns.length)??opts?.options.find(x=>x.ok);
   if(!t?.ok){toast(t?.reason??'That fit doesn’t work for this beam.');return;}const at={level:selection.level??level,id:o.id};
@@ -1696,7 +1710,10 @@ async function init(){
   onSelect:next=>{if(comparison)cancelComparison();if(next?.id!==hold?.id)clearHold();selection=next;menuOpen=Boolean(next);detailsOpen=false;const canvasLevel=canvas.getState().level;if(level!==canvasLevel){level=canvasLevel;renderLevelTabs();}renderInspector();updateViewLabel();focusedIds=next?[next.id]:[];refreshSpatial();renderRecommendation();ensureFocusedAnalysis();},
   onFinding:showConcern,
   onCommand:c=>guard(()=>addAndSelect(c)),
-  onError:e=>{const p=canvas?.getState().preview,raw=e.message??String(e);if(p?.valid===false&&p.message===raw){$('errorBanner').hidden=true;$('previewStatus').hidden=true;announce(humanFailure(raw));return;}error(e);},
+  onError:e=>{const p=canvas?.getState().preview,raw=e.message??String(e);if(p?.valid===false&&p.message===raw){$('errorBanner').hidden=true;$('previewStatus').hidden=true;
+   // A beam refused over a stair: the receipt says why and offers the fix in one click.
+   if(p.stairFix){pendingStairFix=p.stairFix;toast(p.stairFix.message,{undo:false,action:{name:'stair-beam-fix',label:p.stairFix.label}});return;}
+   announce(humanFailure(raw));return;}error(e);},
   onPreview:p=>{$('previewStatus').hidden=!p||p.valid===false;$('previewStatus').classList.toggle('invalid',p?.valid===false);if(p)$('previewStatus').textContent=p.valid?(p.dimensions?.areaFt2?num(p.dimensions.areaFt2)+' ft² · release to place':'Release to apply · Escape cancels'):p.message;},
   onViewChange:()=>{updateViewLabel();positionObjectMenu();}
  });
