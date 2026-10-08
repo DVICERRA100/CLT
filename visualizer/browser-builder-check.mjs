@@ -52,11 +52,11 @@ try{
  await page.locator('[data-drawer="files"]').click();await field('variant','name').fill('Original carriage');await submit('variant');await closeDrawer();
  await page.locator('#floorSelect').selectOption('2');await page.locator('[data-preset="top"]').first().click();
  p=await read();const shared=p.architecture.floors[1].walls.find(w=>w.roomIds.length===2),original=structuredClone(p);
- for(const construction of ['clt','beam_posts','beam_clt','mixed','framed']){
+ for(const construction of ['clt','framed']){
   await page.locator('[data-select="'+shared.id+'"]').click();await page.locator('[data-construction="'+construction+'"]').click();
   p=await read();const w=p.architecture.floors[1].walls.find(w=>w.id===shared.id);assert.equal(w.construction,construction);assert.deepEqual(w.a,shared.a);assert.deepEqual(w.b,shared.b);assert.deepEqual(p.architecture.floors[0],original.architecture.floors[0]);assert.equal(await page.locator('#floorSelect').inputValue(),'2');
  }
- check('All five construction switches preserve wall identity, room topology and other floors');
+ check('Both construction switches preserve wall identity, room topology and other floors');
  await field('wall','locked').check();await submit('wall');const locked=await read();
  await page.locator('[data-construction="clt"]').click();assert.deepEqual(await read(),locked);assert.ok(await page.locator('#errorBanner').isVisible());await closeError();
  await field('wall','locked').uncheck();await submit('wall');assert.equal((await read()).architecture.floors[1].walls.find(w=>w.id===shared.id).locked,false,'Unlock checkbox must unlock the wall');

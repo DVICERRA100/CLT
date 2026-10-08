@@ -7,6 +7,7 @@ import {createBuilderProject,applyBuilderCommand,serializeBuilderProject,parseBu
 import {buildBuilderProject} from './builder-build.mjs';
 import {compareBuilderProjects,analyzeBuilderProject,createRecommendationSession} from './builder-assist.mjs';
 import {createBuilderStore} from './builder-store.mjs';
+import {openWithBeam} from './builder-wall-beams.mjs';
 const catalog=JSON.parse(fs.readFileSync(new URL('../data/panels.json',import.meta.url))).records;
 const joints=JSON.parse(fs.readFileSync(new URL('./joints.json',import.meta.url)));
 const clone=x=>structuredClone(x);
@@ -20,14 +21,14 @@ function carriage(){let p=createBuilderProject(shell());for(const c of [
 test('carriage house integrates distinct floors, one shared wall and construction quantities',()=>{
  let p=carriage();const f=getFloor(p,2),ids=['Living','Bedroom'].map(n=>f.rooms.find(r=>r.name===n).id),shared=f.walls.filter(w=>!w.open&&ids.every(id=>w.roomIds.includes(id)));assert.equal(shared.length,1);
  const before=clone(shared[0]),lower=JSON.stringify(getFloor(p,1));const values=[];
- for(const construction of ['framed','clt','beam_posts','beam_clt','mixed']){
-  const patch={construction};if(construction==='mixed')patch.segments=[{t0:0,t1:.4,construction:'clt'},{t0:.4,t1:1,construction:'beam_posts'}];
-  p=applyBuilderCommand(p,{type:'setWall',level:2,id:before.id,patch});
+ // Stud, CLT, load-bearing CLT, and opened with a beam above (a beam is a beam assembly, never a wall construction).
+ for(const construction of ['framed','clt','bearing','beam']){
+  p=construction==='beam'?openWithBeam(p,2,[before.id]):applyBuilderCommand(p,{type:'setWall',level:2,id:before.id,patch:construction==='bearing'?{construction:'clt',bearing:'candidate'}:{construction}});
   const w=getFloor(p,2).walls.find(w=>w.id===before.id);assert.deepEqual(w.a,before.a);assert.deepEqual(w.b,before.b);assert.deepEqual(w.roomIds,before.roomIds);
   assert.equal(JSON.stringify(getFloor(p,1)),lower);
   const out=buildBuilderProject(p,catalog,joints);assert.equal(out.model.structuralApproval,false);assert.ok(out.solids.parts.length);assert.ok(out.model.totals.balconyFt2>0);values.push(JSON.stringify(out.quantities));
  }
- assert.ok(new Set(values).size>=4,'Construction changes actual material quantities');
+ assert.ok(new Set(values).size>=3,'Construction changes actual material quantities');
 });
 test('actual v2.7 imports retain exact shell takeoff and original physical state',()=>{
  for(const name of ['footprint-handover-house.json','footprint-desktop-house.json','guided-phone-house.json']){

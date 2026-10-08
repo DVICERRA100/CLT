@@ -245,7 +245,7 @@ input.project-name:focus{background:#fff;border-color:var(--green-line)}
 .construction-options button{display:flex;align-items:center;text-align:left;line-height:1.3;font-size:var(--t-small);min-height:40px;padding:6px 8px}
 .construction-options button:last-child{grid-column:1/-1;min-height:34px}
 .construction-dot{width:10px;height:10px;border-radius:2px;display:inline-block;flex:0 0 10px;margin-right:7px;background:var(--construction,#b7b8a6)}
-.color-framed{--construction:#6f9a63}.color-clt{--construction:#9a6b3d}.color-beam_posts{--construction:#3f6f9e}.color-beam_clt{--construction:#7a4f9a}.color-mixed{--construction:#8a7f3a}
+.color-framed{--construction:#6f9a63}.color-clt{--construction:#9a6b3d}
 .field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .field-grid>label,.field-stack>label{min-width:0}
 .field-grid input,.field-grid select,.field-stack input:not([type=checkbox]),.field-stack select{width:100%}

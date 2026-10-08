@@ -676,10 +676,11 @@ function supportCandidates(project,target){
  });
 }
 function roomWallOptions(project){
- // Existing interior walls that could carry load: making a room wall load-bearing (built as its look: studs or CLT),
- // or a beam + posts, adds no new walls to the plan.
+ // Existing interior walls that could carry load: making a room wall load-bearing, built as its look (studs or CLT),
+ // adds no new walls to the plan. The app never swaps a wall for a beam: what a wall looks like is the owner's
+ // ("Open, beam above" is theirs to choose), and a beam the app needs is planned as a beam (supportCandidates).
  const options=[];
- for(const kind of ['look','beam_posts'])for(const f of project.architecture.floors)for(const w of f.walls)if(w.source!=='exterior'&&!w.locked&&!w.open)options.push({level:f.level,id:w.id,construction:kind==='look'?bearingConstruction(w):kind});
+ for(const f of project.architecture.floors)for(const w of f.walls)if(w.source!=='exterior'&&!w.locked&&!w.open)options.push({level:f.level,id:w.id,construction:bearingConstruction(w)});
  return options.slice(0,8);
 }
 
@@ -864,7 +865,7 @@ function describe(input,result,sizing=[]){
   note:c.roof?.layup?'Longest roof span '+ft(c.spans.roof)+' between supports (overhangs excluded); thinnest panel published as compliant at '+c.roof.loadPsf+' psf snow + '+c.roof.deadPsf+' psf dead.':c.roof?.reason??''});
  const bearingWalls=p.architecture.floors.flatMap(f=>f.walls.filter(w=>w.source!=='exterior'&&w.bearing==='candidate').map(w=>({w,f})));
  const names=(f,w)=>w.roomIds.map(id=>f.rooms.find(r=>r.id===id)?.name).filter(Boolean).join(' / ')||'room';
- for(const {w,f} of bearingWalls)out.push({area:'support',title:{clt:'Load-bearing CLT wall',framed:'Load-bearing stud wall',beam_posts:'Beam with posts',beam_clt:'Beam with CLT ends'}[w.construction]??'Load-bearing wall',value:'Floor '+f.level+' · '+names(f,w)+' wall',note:'Carries the '+(f.level<stories?'floor':'roof')+' above so its panels can span.',objectId:w.id});
+ for(const {w,f} of bearingWalls)out.push({area:'support',title:{clt:'Load-bearing CLT wall',framed:'Load-bearing stud wall'}[w.construction]??'Load-bearing wall',value:'Floor '+f.level+' · '+names(f,w)+' wall',note:'Carries the '+(f.level<stories?'floor':'roof')+' above so its panels can span.',objectId:w.id});
  for(const a of p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(RIDGE_PREFIX)))out.push({area:'support',title:'Ridge beam'+(sized.get(a.id)?' · '+sizeText(sized.get(a.id)):''),value:ft(a.end-a.start)+' between the gable walls · '+(a.columns.length>2?a.columns.length+' posts, '+(a.columns.length-2)+' along the way':'posts at both ends'),note:'The roof panels span from the eave walls to the ridge, so the ridge needs a beam to rest on (Sterling measures span between supports). Its size, and whether it needs posts along the way, needs design.',objectId:a.id});
  out.push(...wingDecisions(p));
  const hf=result.built?.quantities?.timber?.hipFraming,many=(n,w)=>n+' '+w+(n===1?'':'s');

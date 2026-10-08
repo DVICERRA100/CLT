@@ -7,9 +7,13 @@ import {stairProblem,autoPlaceStair,STAIR_RULES,STAIR_SHAPES} from './builder-st
 import {createSupportContext} from './support-context.mjs';
 import {styleFits,OPENING_STYLES,DEFAULT_STYLE} from './opening-styles.mjs';
 import {validateLook} from './builder-look.mjs';
+import {migrateWallBeams} from './builder-wall-beams.mjs';
 
 const EPS=1e-7,FORMAT='sterling-house-builder-v3';
-const TYPES=['framed','clt','beam_posts','beam_clt','mixed'];
+// How a wall is built: studs or CLT. A beam is never a wall construction; it is a beam assembly in the support layout.
+// Older documents could store a beam as a wall ('beam_posts', 'beam_clt', 'mixed'); they are read with LEGACY_TYPES and
+// converted as they load (builder-wall-beams.mjs).
+const TYPES=['framed','clt'],LEGACY_TYPES=[...TYPES,'beam_posts','beam_clt','mixed'];
 // What a room is for. Living spaces are kept free of posts by the automatic construction.
 export const ROOM_USES=['living','kitchen','dining','bedroom','bath','office','garage','closet','laundry','other'];
 export const OPEN_ROOM_USES=['living','kitchen','dining','garage'];
@@ -74,12 +78,6 @@ export const wallFinish=w=>w.finish??(w.source==='exterior'?'wood':'painted');
 /** How a wall that carries load is built, from its look (user direction, 2026-10-05): wood is CLT, painted is studs. */
 export function bearingConstruction(w){return w.finish==='wood'?'clt':'framed';}
 function wallDefaults(source='room'){return {construction:source==='exterior'?'clt':'framed',bearing:source==='exterior'?'candidate':'nonbearing',locked:false,roomIds:[],source,exteriorId:null,segments:[]};}
-function clippedSegments(w,a,b){
-  if(w.construction!=='mixed')return [];
-  const ta=parameter(a,w.a,w.b),tb=parameter(b,w.a,w.b),lo=Math.min(ta,tb),hi=Math.max(ta,tb);
-  const parts=w.segments.flatMap(s=>{const l=Math.max(lo,s.t0),h=Math.min(hi,s.t1);return h-l>EPS?[{t0:(l-ta)/(tb-ta),t1:(h-ta)/(tb-ta),construction:s.construction}]:[];}).map(s=>({...s,t0:Math.min(s.t0,s.t1),t1:Math.max(s.t0,s.t1)})).sort((a,b)=>a.t0-b.t0);
-  if(parts.length){parts[0].t0=0;parts.at(-1).t1=1;}return parts;
-}
 function orderedLike(a,b,w){return parameter(a,w.a,w.b)<=parameter(b,w.a,w.b)?[a,b]:[b,a];}
 
 // Planarize all boundaries together. Existing breakpoints keep explicit split identities.
@@ -128,7 +126,7 @@ function planarize(project,floor,oldWalls,exteriorSeeds,cuts,autoPrior=[]){
     const w={...wallDefaults(source),...(prior?copy(prior):{}),id,a:[...a],b:[...b],source,exteriorId:source==='exterior'?seed.exteriorId:null,roomIds};
     // Open only where every boundary drawn on this line is open; a real wall drawn over an open one makes it real.
     delete w.open;if(source!=='exterior'&&entries.every(e=>e.open))w.open=entries.some(e=>e.open===true)?true:'auto';
-    if(prior){w.segments=clippedSegments(prior,a,b);if(id!==prior.id)w.lineage={parentId:prior.id,t0:Math.min(parameter(a,prior.a,prior.b),parameter(b,prior.a,prior.b)),t1:Math.max(parameter(a,prior.a,prior.b),parameter(b,prior.a,prior.b))};}
+    if(prior){w.segments=[];if(id!==prior.id)w.lineage={parentId:prior.id,t0:Math.min(parameter(a,prior.a,prior.b),parameter(b,prior.a,prior.b)),t1:Math.max(parameter(a,prior.a,prior.b),parameter(b,prior.a,prior.b))};}
     walls.push(w);
   }
   floor.walls=walls;
@@ -213,6 +211,7 @@ export function createBuilderProject(shell=defaults){
 function positiveOverlap(a,b){return Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>EPS&&Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)>EPS;}
 function wallStrips(project,w,{headroom=null,level=1}={}){
   if(w.open)return [];// An open edge has no wall in it.
+  // Beam constructions are only ever read from an older document (legacy validation), before they are converted.
   const parts=w.construction==='mixed'?w.segments:[{t0:0,t1:1,construction:w.construction}];
   return parts.flatMap(s=>{
     const a=at(w.a,w.b,s.t0),b=at(w.a,w.b,s.t1),q=axis(a,b),width=s.construction==='framed'?3.5:s.construction==='clt'?THICKNESS[project.shell.wallPly]:6;
@@ -229,7 +228,8 @@ const columnRect=c=>({x0:c.point[0]-c.width/2,x1:c.point[0]+c.width/2,y0:c.point
 function checkContained(rects,enclosure,label){if(rectangleDifference(rects,enclosure).length)throw Error(`${label} falls outside the occupied enclosure; move or explicitly remove it before changing the shell`);}
 function lineContained(w,poly){const coords=[w.a,w.b,...poly.flatMap((p,i)=>intersections(w.a,w.b,p,poly[(i+1)%poly.length]))].sort((a,b)=>parameter(a,w.a,w.b)-parameter(b,w.a,w.b));return coords.every(p=>inside(p,poly))&&coords.slice(1).every((p,i)=>inside(at(coords[i],p,.5),poly));}
 function inside(p,poly){let result=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[j],b=poly[i];if(onSegment(p,a,b))return true;if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])result=!result;}return result;}
-function checkMixed(w){dense(w.segments,'Wall segments');if(w.construction!=='mixed'){if(w.segments.length)throw Error('Only mixed walls may have construction segments');return;}if(!w.segments.length)throw Error('A mixed wall needs segments covering its complete length');let cursor=0;for(const s of w.segments){fields(s,['t0','t1','construction'],'Mixed wall interval');finite(s.t0,'Segment start');finite(s.t1,'Segment end');if(!near(s.t0,cursor)||s.t1-s.t0<EPS||s.t0<0||s.t1>1||!TYPES.slice(0,4).includes(s.construction))throw Error('Mixed wall intervals must cover 0–1 consecutively without gaps or overlaps');cursor=s.t1;}if(!near(cursor,1))throw Error('Mixed wall intervals must cover the whole boundary');}
+// A wall's construction segments are always empty; only an older document's 'mixed' wall (read with legacy rules) had them.
+function checkMixed(w,legacy){dense(w.segments,'Wall segments');if(w.construction!=='mixed'){if(w.segments.length)throw Error('Only mixed walls may have construction segments');return;}if(!legacy)throw Error('Wall construction, bearing or source is unsupported');if(!w.segments.length)throw Error('A mixed wall needs segments covering its complete length');let cursor=0;for(const s of w.segments){fields(s,['t0','t1','construction'],'Mixed wall interval');finite(s.t0,'Segment start');finite(s.t1,'Segment end');if(!near(s.t0,cursor)||s.t1-s.t0<EPS||s.t0<0||s.t1>1||!LEGACY_TYPES.slice(0,4).includes(s.construction))throw Error('Mixed wall intervals must cover 0–1 consecutively without gaps or overlaps');cursor=s.t1;}if(!near(cursor,1))throw Error('Mixed wall intervals must cover the whole boundary');}
 
 export const OPENING_KINDS=['door','double_door','garage_door','window'];
 // A garage door is a ground-floor opening in an outside wall: 9′ × 7′ by default, up to 16′ wide.
@@ -259,7 +259,7 @@ export function attachOpenings(project,{reach=60}={}){
   return project;
 }
 export const CONSTRUCTION_LOCKS=['floorAxis','floorPly','roofPly','wallPly','ridge'];
-export function validateBuilderProject(project){
+export function validateBuilderProject(project,{legacy=false}={}){
   fields(project,['version','shell','architecture','requirements'],'Builder project',['legacyMetadata','migrationNotes','construction','look','roofPosts']);if(project.version!==3)throw Error('Unsupported builder project version');validateShell(project.shell);
   // The owner's exterior look (builder-look.mjs): display only, so it never enters builderSignature or the solver.
   if(project.look!==undefined)validateLook(project.look);
@@ -279,7 +279,7 @@ export function validateBuilderProject(project){
     fields(floor,['id','level','rooms','walls','columns','zones'],'Floor',['openings','stairs']);if(floor.level!==index+1||floor.id!==`floor-${floor.level}`)throw Error('Floors must be ordered and use stable floor-N identities');identity(floor.id,'Floor');for(const k of ['rooms','walls','columns','zones'])dense(floor[k],`Floor ${floor.level} ${k}`);
     const roomRects=new Map();
     for(const r of floor.rooms){fields(r,['id','name','polygon','minAreaFt2','locked'],'Room',['use']);if(r.use!==undefined&&!ROOM_USES.includes(r.use))throw Error('Room '+r.name+': choose a room type from the list');identity(r.id,'Room');text(r.name,'Room name');polygon(r.polygon,`Room ${r.name}`);nonnegative(r.minAreaFt2,'Room minimum area');boolean(r.locked,'Room lock');if(polygonAreaFt2(r.polygon)+EPS<r.minAreaFt2)throw Error(`Room ${r.name} would fall below its ${r.minAreaFt2} ft² minimum`);const rects=polygonRectangles(r.polygon);checkContained(rects,floorEnclosure,`Room ${r.name}`);for(const [id,prior] of roomRects)if(rects.some(a=>prior.some(b=>positiveOverlap(a,b))))throw Error(`Room ${r.name} overlaps room ${id}; rooms may share a boundary, not floor area`);roomRects.set(r.id,rects);}
-    for(const w of floor.walls){fields(w,['id','a','b','construction','bearing','locked','roomIds','source','exteriorId','segments'],'Wall',['lineage','open','finish','support']);if(w.support!==undefined&&(w.support!==true||w.source==='exterior'))throw Error('Wall '+w.id+': only an inside wall can be set to hold up the floor above');if(w.finish!==undefined&&!WALL_FINISHES.includes(w.finish))throw Error('Wall '+w.id+': choose a painted or wood finish');if(w.open!==undefined&&(w.open!==true&&w.open!=='auto'||w.source==='exterior'))throw Error('Only inside boundaries can be open');identity(w.id,'Wall');line(w.a,w.b,'Wall');if(!TYPES.includes(w.construction)||!['nonbearing','candidate'].includes(w.bearing)||!['exterior','room','drawn'].includes(w.source))throw Error('Wall construction, bearing or source is unsupported');boolean(w.locked,'Wall lock');dense(w.roomIds,'Wall room identities');if(new Set(w.roomIds).size!==w.roomIds.length||w.roomIds.length>2||w.roomIds.some(id=>!roomRects.has(id)))throw Error('Wall room membership is invalid');checkMixed(w);if(w.lineage){fields(w.lineage,['parentId','t0','t1'],'Wall lineage');text(w.lineage.parentId,'Parent wall identity');nonnegative(w.lineage.t0,'Lineage start');finite(w.lineage.t1,'Lineage end');if(w.lineage.t1>w.lineage.t0+1||w.lineage.t1<=w.lineage.t0||w.lineage.t1>1)throw Error('Invalid split lineage interval');}if(w.source==='exterior'){const e=enclosureEdges(floorShell).find(e=>e.id===w.exteriorId);if(!e||!covers({a:e.start,b:e.end},w.a,w.b))throw Error('Exterior boundary is out of sync with the shell');}else if(w.exteriorId!==null)throw Error('Only exterior boundaries may reference a shell edge');if(w.source==='room'&&!w.roomIds.length)throw Error('A room boundary must retain its room membership');if(!lineContained(w,floorPoly))throw Error(`Wall ${w.id} falls outside the occupied enclosure`);}
+    for(const w of floor.walls){fields(w,['id','a','b','construction','bearing','locked','roomIds','source','exteriorId','segments'],'Wall',['lineage','open','finish','support']);if(w.support!==undefined&&(w.support!==true||w.source==='exterior'))throw Error('Wall '+w.id+': only an inside wall can be set to hold up the floor above');if(w.finish!==undefined&&!WALL_FINISHES.includes(w.finish))throw Error('Wall '+w.id+': choose a painted or wood finish');if(w.open!==undefined&&(w.open!==true&&w.open!=='auto'||w.source==='exterior'))throw Error('Only inside boundaries can be open');identity(w.id,'Wall');line(w.a,w.b,'Wall');if(!(legacy?LEGACY_TYPES:TYPES).includes(w.construction)||!['nonbearing','candidate'].includes(w.bearing)||!['exterior','room','drawn'].includes(w.source))throw Error('Wall construction, bearing or source is unsupported');boolean(w.locked,'Wall lock');dense(w.roomIds,'Wall room identities');if(new Set(w.roomIds).size!==w.roomIds.length||w.roomIds.length>2||w.roomIds.some(id=>!roomRects.has(id)))throw Error('Wall room membership is invalid');checkMixed(w,legacy);if(w.lineage){fields(w.lineage,['parentId','t0','t1'],'Wall lineage');text(w.lineage.parentId,'Parent wall identity');nonnegative(w.lineage.t0,'Lineage start');finite(w.lineage.t1,'Lineage end');if(w.lineage.t1>w.lineage.t0+1||w.lineage.t1<=w.lineage.t0||w.lineage.t1>1)throw Error('Invalid split lineage interval');}if(w.source==='exterior'){const e=enclosureEdges(floorShell).find(e=>e.id===w.exteriorId);if(!e||!covers({a:e.start,b:e.end},w.a,w.b))throw Error('Exterior boundary is out of sync with the shell');}else if(w.exteriorId!==null)throw Error('Only exterior boundaries may reference a shell edge');if(w.source==='room'&&!w.roomIds.length)throw Error('A room boundary must retain its room membership');if(!lineContained(w,floorPoly))throw Error(`Wall ${w.id} falls outside the occupied enclosure`);}
     // Validate actual boundary coverage, membership, and duplicate purchases without repairing imports.
     for(let i=0;i<floor.walls.length;i++)for(let j=i+1;j<floor.walls.length;j++)if(overlap(floor.walls[i],floor.walls[j])>EPS)throw Error('Coincident wall boundaries must be shared once');
     const checkCoverage=(a,b,predicate,label)=>{const matches=floor.walls.filter(w=>predicate(w)&&covers({a,b},w.a,w.b));if(Math.abs(matches.reduce((n,w)=>n+length(w.a,w.b),0)-length(a,b))>EPS)throw Error(`${label}: boundary wall coverage is incomplete`);};
@@ -579,7 +579,7 @@ export function applyBuilderCommand(project,command){
       patchObject(w,patch,['construction','bearing','locked','segments','finish'],'Wall');
       // A wood wall is exposed CLT; a painted inside wall that carries nothing goes back to studs. The solver decides the rest.
       if(Object.hasOwn(c.patch,'finish')&&!Object.hasOwn(c.patch,'construction')&&w.source!=='exterior'&&!w.locked){w.construction=bearingConstruction(w);w.segments=[];}
-      if(Object.hasOwn(c.patch,'construction')){if(w.construction!=='mixed')w.segments=[];else if(!Object.hasOwn(c.patch,'segments')&&!w.segments.length)w.segments=[{t0:0,t1:.5,construction:'clt'},{t0:.5,t1:1,construction:'beam_posts'}];}break;}
+      if(Object.hasOwn(c.patch,'construction'))w.segments=[];break;}
     case 'setRoom':case 'setZone':case 'setColumn':{fields(c,['type','level','id','patch'],'Set object command');const kind={setRoom:'rooms',setZone:'zones',setColumn:'columns'}[c.type],allowed={rooms:['name','minAreaFt2','locked','use'],zones:['name','minHeadroomIn','locked'],columns:['width','depth','locked']}[kind];patchObject(find(floor,kind,c.id),c.patch,allowed,kind.slice(0,-1));break;}
     case 'moveColumn':{fields(c,['type','level','id','point'],'Move column command');const col=find(floor,'columns',c.id);assertUnlocked(col,'Column');point(c.point);col.point=[...c.point];break;}
     case 'moveSupport':{fields(c,['type','level','id','delta'],'Move support command');point(c.delta,'Support movement');const a=selectedSupport(next,c.level,c.id),along=a.axis==='length'?0:1;a.position+=c.delta[1-along];a.start+=c.delta[along];a.end+=c.delta[along];if(a.kind==='beam_columns')for(const col of a.columns)col.at+=c.delta[along];checkSupportKeepOpen(next,a.id);break;}
@@ -612,7 +612,7 @@ export function applyBuilderCommand(project,command){
       for(const r of floor.rooms)r.polygon=r.polygon.map(p=>same(p,end)?[...c.point]:p);
       w[c.end]=[...c.point];for(const x of floor.walls)if(x.id!==w.id&&axis(x.a,x.b)===q)for(const e of ['a','b'])if(same(x[e],end))x[e]=[...c.point];
       topology(next,floor);break;}
-    case 'splitWall':{fields(c,['type','level','id','t'],'Split wall command');const w=find(floor,'walls',c.id);assertUnlocked(w,'Wall');finite(c.t,'Split fraction');if(c.t<=EPS||c.t>=1-EPS)throw Error('Split inside the wall using a fraction strictly between 0 and 1');const old=copy(w),p=at(w.a,w.b,c.t),second={...copy(w),id:nextId(next,'wall'),a:p,lineage:{parentId:w.id,t0:c.t,t1:1}};second.segments=clippedSegments(old,p,old.b);w.b=[...p];w.segments=clippedSegments(old,old.a,p);floor.walls.push(second);break;}
+    case 'splitWall':{fields(c,['type','level','id','t'],'Split wall command');const w=find(floor,'walls',c.id);assertUnlocked(w,'Wall');finite(c.t,'Split fraction');if(c.t<=EPS||c.t>=1-EPS)throw Error('Split inside the wall using a fraction strictly between 0 and 1');const p=at(w.a,w.b,c.t),second={...copy(w),id:nextId(next,'wall'),a:p,lineage:{parentId:w.id,t0:c.t,t1:1}};w.b=[...p];floor.walls.push(second);break;}
     case 'remove':{fields(c,['type','level','id'],'Remove command');if((floor.openings??[]).some(o=>o.id===c.id)){floor.openings=floor.openings.filter(o=>o.id!==c.id);break;}if((floor.stairs??[]).some(o=>o.id===c.id)){floor.stairs=floor.stairs.filter(o=>o.id!==c.id);break;}const kind=['rooms','walls','columns','zones'].find(k=>floor[k].some(o=>o.id===c.id));if(!kind)throw Error('Selected object no longer exists');const obj=find(floor,kind,c.id);assertUnlocked(obj,kind.slice(0,-1));if(kind==='walls'&&obj.source==='exterior')throw Error('Outside walls change with the house shape and size');
       if(kind==='rooms'){
         // Removing a room opens it into the neighbour it shares the most wall with; a room with no inside walls is just cleared.
@@ -685,8 +685,10 @@ export function snapBuilderPoint(project,level,input,{grid=12,enabled=true,altKe
 export function serializeBuilderProject(project){validateBuilderProject(project);return JSON.stringify({format:FORMAT,units:'inches',project},null,2);}
 export function parseBuilderProject(text){
   if(typeof text!=='string')throw Error('Import a JSON design document');const value=JSON.parse(text);
-  if(value?.format===FORMAT){fields(value,['format','units','project'],'Builder document');if(value.units!=='inches')throw Error('Builder documents use inches');return copy(validateBuilderProject(value.project));}
-  if(value?.version===3)return copy(validateBuilderProject(value));
+  // Beams have one stored form (builder-wall-beams.mjs): a wall saved as a beam is converted here, once, as it is read.
+  const current=project=>{validateBuilderProject(project,{legacy:true});return copy(validateBuilderProject(migrateWallBeams(project).project));};
+  if(value?.format===FORMAT){fields(value,['format','units','project'],'Builder document');if(value.units!=='inches')throw Error('Builder documents use inches');return current(value.project);}
+  if(value?.version===3)return current(value);
   const notices=[],shell=loadState(text,{onMigration:note=>notices.push(note)}),project=createBuilderProject(shell);
   if(value.intent||value.design)project.legacyMetadata={...(value.intent?{intent:copy(value.intent)}:{}),...(value.design?{design:copy(value.design)}:{})};
   // The legacy minimum is gross footprint area; this builder measures occupied

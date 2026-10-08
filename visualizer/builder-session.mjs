@@ -35,8 +35,9 @@ function getState(){return {beamNotes:[...beamNotes],project,built,canUndo:past.
  function advance(){revision++;mergeTarget=null;}
  // The owner's beams adapt to every design edit the way walls do (builder-beams.mjs); what changed is reported in words.
  let beamNotes=[];
- function commit(next,{allowAutomatic=false}={}){
-  beamNotes=[];try{const r=refitOwnerBeams(project,next);next=r.project;beamNotes=r.notes;}catch{}
+ // asSaved: a house opened from a file or a saved alternative is taken exactly as saved; its beams adapt from the next edit.
+ function commit(next,{allowAutomatic=false,asSaved=false}={}){
+  beamNotes=[];if(!asSaved)try{const r=refitOwnerBeams(project,next);next=r.project;beamNotes=r.notes;}catch{}
   // An opening too wide for any header the wall above it leaves room for is narrowed by the least that works, in the same edit.
   try{const r=fitOpenings(next);next=r.project;beamNotes.push(...r.notes);}catch{}
   validateBuilderProject(next);
@@ -53,7 +54,7 @@ function getState(){return {beamNotes:[...beamNotes],project,built,canUndo:past.
   if(eligible)mergeTarget={token:{id:`${sessionId}-edit-${++transactionSequence}`,revision,signature,beforeSignature},historyDepth:past.length};
   return getState();
  }
- function replace(next,{allowAutomatic=false}={}){return commit(next,{allowAutomatic});}
+ function replace(next,{allowAutomatic=false,asSaved=false}={}){return commit(next,{allowAutomatic,asSaved});}
  function command(c){return commit(applyBuilderCommand(project,c.type==='moveExterior'?
   {type:'setShell',shell:c.level>1?pushFloorOutlineWall(project.shell,c.level,c.id,c.offsetIn):pushEnclosureWall(project.shell,c.id,c.offsetIn)}:c),{allowAutomatic:true});}
  function travel(from,to){if(!from.length){advance();return getState();}const next=from.at(-1),nextBuilt=buildBuilderProject(next,catalog,joints);from.pop();to.push(project);project=next;built=nextBuilt;advance();return getState();}

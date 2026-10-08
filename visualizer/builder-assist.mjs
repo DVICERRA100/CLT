@@ -4,6 +4,7 @@ import {validateBuilderProject,applyBuilderCommand,builderSignature,polygonAreaF
 import {buildBuilderProject} from './builder-build.mjs';
 import {effectiveEnclosure,occupiedRectangles,footprintAreaIn2,enclosureEdges} from './footprint.mjs';
 import {generateDimensionProposals} from './efficiency.mjs';
+import {openWithBeam} from './builder-wall-beams.mjs';
 
 const EPS=1e-6,MAX_BUILDS=12,MAX_PROPOSALS=3;
 const clone=value=>structuredClone(value);
@@ -105,7 +106,9 @@ function metrics(built){
     cutLengthIn:sum(pieces.map(piece=>piece.cutLength)),floorPanelCount:floorPieces.length,
     floorCutLengthIn:sum(floorPieces.map(piece=>piece.cutLength)),maxFloorPanelCutLengthIn:max(floorPieces.map(piece=>piece.cutLength).filter(finite)),
     floorSeamCount:(model.seams??[]).filter(seam=>seam.application==='floor'||pieces.some(piece=>piece.application==='floor'&&[seam.pieceA,seam.pieceB,seam.a,seam.b].includes(piece.id))).length,
-    bayCount:bays.filter(bay=>bay.supportedFloor!=='roof').length,
+    // Floor bays a support actually made: a floor no support divides keeps its own domain id and counts as none, so a
+    // beam that changes no panel claims no bay.
+    bayCount:bays.filter(bay=>bay.supportedFloor!=='roof'&&bay.id!==(bay.baseDomainId??bay.id)).length,
     purchasedCltVolumeIn3:complete?(q.purchasedCltVolumeIn3??q.clt?.purchasedVolumeIn3??sum(model.stocks.map(stock=>stock.width*stock.length*stock.thickness))):null,
     installedCltVolumeIn3:q.clt?.physicalVolumeIn3??q.demandedCltVolumeIn3??sum(parts.filter(part=>part.material==='clt').map(part=>part.volumeIn3)),
     framedAreaFt2:q.framing?.partitionAreaFt2??q.framedPartitionAreaFt2??0,
@@ -271,12 +274,12 @@ function concisePresentation(descriptor,d,project,candidate){
     const floor=project.architecture.floors.find(floor=>descriptor.levels.includes(floor.level)),walls=floor.walls.filter(wall=>descriptor.wallIds.includes(wall.id));
     const alongX=Math.abs(walls[0].a[1]-walls[0].b[1])<EPS,index=alongX?1:0;
     const names=[...new Set(walls.flatMap(wall=>wall.roomIds).map(id=>floor.rooms.find(room=>room.id===id)?.name).filter(Boolean))];
-    roomIntent=names.length?(walls.every(wall=>['beam_posts','beam_clt'].includes(wall.construction))?'open':'enclosed'):'none';
-    opensRoom=roomIntent==='enclosed'&&['beam_posts','beam_clt'].includes(descriptor.construction);
+    roomIntent=names.length?(walls.every(wall=>wall.open)?'open':'enclosed'):'none';
+    opensRoom=roomIntent==='enclosed'&&descriptor.construction==='beam_posts';
     if(opensRoom)costs.unshift('Opens a modeled room edge');
     location=short(`Floor ${floor.level}${names.length?` · ${names.map(name=>short(name,24)).join(' / ')}`:''} · ${alongX?'Y':'X'} ${feetInches(walls[0].a[index])}`,110);
-    title=descriptor.construction==='beam_posts'?'Open edge with beams + posts':descriptor.construction==='beam_clt'?'Open edge with beams + CLT ends':'CLT room boundary';
-    actionLabel=descriptor.construction==='beam_posts'?'Use beams + posts':descriptor.construction==='beam_clt'?'Use beam + CLT ends':'Use CLT wall';
+    title=descriptor.construction==='beam_posts'?'Open edge with beams + posts':'CLT room boundary';
+    actionLabel=descriptor.construction==='beam_posts'?'Use beams + posts':'Use CLT wall';
     const cuts=d.bayCount<=0&&d.maxFloorPanelCutLengthIn>= -EPS?' · floor cuts unchanged':'';
     summary=`${location}: ${benefit}${cuts}.`;
   }else if(descriptor.kind==='orientation'){
@@ -292,13 +295,13 @@ function concisePresentation(descriptor,d,project,candidate){
 }
 function describeProposal(descriptor,comparison,project,catalog){
   const d=comparison.deltas,b=d.before,a=d.after,candidate=comparison.candidate.project;
-  const construction=descriptor.construction==='clt'?'CLT boundary':descriptor.construction==='beam_posts'?'Beam and posts':'Beam with CLT ends';
+  const construction=descriptor.construction==='beam_posts'?'Beam and posts':'CLT boundary';
   const title=descriptor.kind==='boundary'?`${construction} · Floor ${descriptor.levels[0]} · panels spanning ${descriptor.axis}`:
     descriptor.kind==='orientation'?`Compare panels spanning the ${descriptor.axis}`:`Compare ${dimension(a.lengthIn)} × ${dimension(a.widthIn)} in footprint`;
   const members=d.beamCount||d.postCount?`Beams ${b.beamCount} → ${a.beamCount}; posts ${b.postCount} → ${a.postCount}.`:'';
   const noCutBenefit=descriptor.kind==='boundary'&&d.bayCount<=0&&d.maxFloorPanelCutLengthIn>= -EPS?
     'No additional floor bays or shorter floor cuts are measured.':'';
-  const spatialChange=descriptor.kind==='boundary'?`${descriptor.construction==='beam_posts'?'Compare an open beam and post assembly at':descriptor.construction==='beam_clt'?'Compare an open beam assembly with CLT ends at':'Compare a CLT wall at'} the ${boundaryLocation(project,descriptor)}; floor panels span the ${descriptor.axis}.`:
+  const spatialChange=descriptor.kind==='boundary'?`${descriptor.construction==='beam_posts'?'Compare an open edge with a beam and posts at':'Compare a CLT wall at'} the ${boundaryLocation(project,descriptor)}; floor panels span the ${descriptor.axis}.`:
     descriptor.kind==='orientation'?`Turn floor panels from the ${project.shell.floorAxis} to the ${descriptor.axis} direction in the current house.`:
     `Length ${dimension(b.lengthIn)} → ${dimension(a.lengthIn)} in; width ${dimension(b.widthIn)} → ${dimension(a.widthIn)} in. The ${movingExterior(project,candidate)}`;
   const reason=[spatialChange,measuredBenefit(d),members,noCutBenefit,roomImpact(project,candidate)].filter(Boolean).join(' ');
@@ -367,8 +370,10 @@ function unresolvedRelationships(built){
     .map(({id,objectIds,architecturalId,supportAssemblyId,contactStatus})=>({id,objectIds:objectIds??[architecturalId??supportAssemblyId].filter(Boolean),contactStatus}));
 }
 function completeBearingInformation(finding,built){
-  return finding.title==='Candidate bearing line affects panel bays'&&(finding.objectIds??[]).length>0&&finding.objectIds.every(id=>
-    (built.relationships??[]).some(relationship=>relationship.objectIds?.includes(id)&&relationship.contactStatus==='geometric_bearing_line_only'));
+  const ids=finding.objectIds??[],line=(id,support)=>(built.relationships??[]).some(relationship=>relationship.objectIds?.includes(id)&&relationship.contactStatus==='geometric_bearing_line_only'&&(!support||relationship.kind==='support'&&relationship.eligibleForPanelBays));
+  // A wall or a beam whose line carries panel bays is a modeled support line: information, not a problem to locate.
+  if(finding.title==='Candidate bearing line affects panel bays')return ids.length>0&&ids.every(id=>line(id,false));
+  return finding.title==='Retained support needs engineering review'&&ids.length>0&&ids.every(id=>line(id,true));
 }
 
 /** Fresh build evidence can be recomputed independently at transaction commit.
@@ -452,8 +457,9 @@ export function analyzeBuilderProject(project,catalog,joints,{baselineBuild,cont
       {kind:'orientation',axis,levels:project.architecture.floors.filter(floor=>floor.level>1).map(floor=>floor.level)});
   }
   // Cross complete room boundary groups with material choices and the transverse
-  // panel direction. No new line is drawn across a room to win a stock score.
-  for(const group of groups.slice(0,2))for(const construction of ['beam_posts','clt','beam_clt']){
+  // panel direction. No new line is drawn across a room to win a stock score. A beam is the owner's
+  // "Open, beam above": the walls open and one beam on posts takes their place (builder-wall-beams.mjs).
+  for(const group of groups.slice(0,2))for(const construction of ['beam_posts','clt']){
     // An incomplete room edge cannot create a transverse panel bay. Keep the
     // current stock-fitting direction while exposing its material choice.
     const axis=group.transverse?group.floorAxis:project.shell.floorAxis;
@@ -461,6 +467,7 @@ export function analyzeBuilderProject(project,catalog,joints,{baselineBuild,cont
     consider(()=>{
       let next=project;
       if(next.shell.floorAxis!==axis)next=applyBuilderCommand(next,{type:'setShell',shell:{...clone(next.shell),floorAxis:axis}});
+      if(construction==='beam_posts')return openWithBeam(next,group.level,group.wallIds);
       for(const id of group.wallIds)next=applyBuilderCommand(next,{type:'setWall',level:group.level,id,patch:{construction,bearing:'candidate',segments:[]}});
       return next;
     },descriptor);

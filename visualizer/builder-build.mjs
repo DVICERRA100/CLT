@@ -9,8 +9,9 @@ import {validateBuilderProject,builderSupportLevel,openingWall} from './builder-
 import {planHeaders,openingCutouts,headerGeometry,openingHost,HEADER_BEARING_IN} from './builder-headers.mjs';
 import {stairGeometry} from './builder-stairs.mjs';
 import {hipRoofFraming} from './hip-framing.mjs';
+import {beamAlongEdge} from './builder-wall-beams.mjs';
 const EPS=1e-7,copy=v=>structuredClone(v),sum=(xs,f)=>xs.reduce((n,x)=>n+f(x),0);
-export const builderConstructionAssumptions=Object.freeze({framingDepthIn:3.5,studWidthIn:1.5,studSpacingIn:16,plateHeightIn:1.5,partitionHeaderDepthIn:3.5,headerBearingIn:HEADER_BEARING_IN,beamWidthIn:6,beamDepthIn:12,postWidthIn:6,cltPierWidthIn:24});
+export const builderConstructionAssumptions=Object.freeze({framingDepthIn:3.5,studWidthIn:1.5,studSpacingIn:16,plateHeightIn:1.5,partitionHeaderDepthIn:3.5,headerBearingIn:HEADER_BEARING_IN});
 const axisOf=w=>Math.abs(w.b[0]-w.a[0])>EPS?0:1;
 const extent=(polygon,axis)=>[Math.min(...polygon.map(p=>p[axis])),Math.max(...polygon.map(p=>p[axis]))];
 const length=w=>Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]);
@@ -22,7 +23,8 @@ const provenance={kind:'chosen_construction_assumptions',interpretation:'Generic
 function meta(w,level){return {architecturalId:w.id,architecturalIds:[w.id],architecturalKind:'wall',floorLevel:level,storyIndex:level-1,ownerStoryIndex:level-1,construction:w.construction,bearing:w.bearing,structuralStatus:'NOT_EVALUATED',structuralApproval:false};}
 function spanMeta(w,level,lo,hi,axis){return {...meta(w,level),architecturalRanges:[{id:w.id,a:copy(w.a),b:copy(w.b),axis,lo,hi}]};}
 function finding(id,title,message,objectIds=[],severity='unverified',sources=[]){return {id,severity,title,message,objectIds,provenance:sources,structuralStatus:'NOT_EVALUATED',structuralApproval:false};}
-function intervals(w){return w.construction==='mixed'?w.segments.map((s,i)=>({...s,index:i})): [{t0:0,t1:1,construction:w.construction,index:0}];}
+// A wall is built one way along its whole length: studs or CLT (a beam is a support assembly, never a wall).
+function intervals(w){return [{t0:0,t1:1,construction:w.construction,index:0}];}
 function physicalIntervals(w){const axis=axisOf(w);return intervals(w).map(s=>{const a=w.a[axis]+(w.b[axis]-w.a[axis])*s.t0,b=w.a[axis]+(w.b[axis]-w.a[axis])*s.t1;return {...s,lo:Math.min(a,b),hi:Math.max(a,b),axis};});}
 function lineDomain(w,level,context,lo,hi,{position,normal,depth,top,base,role='wall'}={}){const st=context.stories[level-1],axis=axisOf(w),perp=1-axis,t=depth??context.t,n=normal??1,pos=position??w.a[perp]-t/2,z0=base??st.baseZ,z1=top??st.clearTopZ,at=(u,z)=>axis===0?[u,pos,z]:[pos,u,z],extrusion=axis===0?[0,n*t,0]:[n*t,0,0];return {...spanMeta(w,level,lo,hi,axis),polygon:[at(lo,z0),at(hi,z0),at(hi,z1),at(lo,z1)],application:w.bearing==='candidate'?'bearing_wall':'wall',layup:context.state.wallPly,thickness:t,widthAxis:axis===0?[1,0,0]:[0,1,0],lengthAxis:[0,0,1],strongAxis:'vertical',extrusion,clipPlanes:[],regionId:`builder-${w.id}-${role}-${lo}-${hi}`,source:{...provenance,kind:'catalog_clt_conceptual_architecture',interpretation:'Sourced CLT thickness and panel stock; architectural boundary and all contacts remain conceptual'}};}
 function box(id,b,m){const polygon=[[b.x0,b.y0,b.z1],[b.x1,b.y0,b.z1],[b.x1,b.y1,b.z1],[b.x0,b.y1,b.z1]],piece={id,...m,polygon,extrusion:[0,0,b.z0-b.z1],thickness:b.z1-b.z0,widthAxis:[1,0,0],lengthAxis:[0,0,1],strongAxis:m.application==='column'?'vertical':'along_member',operations:[],clipPlanes:[],bounds:{...b},footprintPolygon:polygon.map(p=>p.slice(0,2)),source:copy(provenance),status:'conceptual',material:'generic_timber',kind:m.application,structuralStatus:'NOT_EVALUATED',structuralApproval:false};piece.volumeIn3=measurePrismVolume(piece);piece.grossVolumeIn3=piece.volumeIn3;return piece;}
@@ -65,39 +67,34 @@ function addAssembly(w,level,context,segment,members,domains,frameAreas,{positio
     }
     frameAreas.set(key,{architecturalId:w.id,level,lengthIn:len,areaIn2:len*(z1-z0)});return;
   }
-  const beamDepth=Math.min(A.beamDepthIn,(z1-z0)/2),beamBottom=z1-beamDepth;
-  member('beam',lo,hi,A.beamWidthIn,beamBottom,z1,'beam','beam');
-  if(construction==='beam_posts'){
-    const p=Math.min(A.postWidthIn,len/3);member('post-a',lo,lo+p,A.postWidthIn,z0,beamBottom,'column','post');member('post-b',hi-p,hi,A.postWidthIn,z0,beamBottom,'column','post');
-  }else if(construction==='beam_clt'){
-    const pier=Math.min(A.cltPierWidthIn,len/4);clt(lo,lo+pier,beamBottom,'pier-a');clt(hi-pier,hi,beamBottom,'pier-b');
-  }else throw Error(`Wall ${w.id}: unsupported construction ${construction}`);
+  throw Error(`Wall ${w.id}: unsupported construction ${construction}`);
 }
 
 // Horizontal boundaries own L-corner material; a terminating T boundary stops at the continuing wall face (shared by the
 // wall members and the beam assemblies derived from walls, so both end at the same place).
-function wallDepthAt(context,w,at){const s=physicalIntervals(w).find(s=>at>=s.lo-EPS&&at<=s.hi+EPS);return s?.construction==='framed'?3.5:s?.construction==='clt'?context.t:6;}
+function wallDepthAt(context,w){return w.construction==='framed'?builderConstructionAssumptions.framingDepthIn:context.t;}
 function trimSegment(project,context,w,segment,floor){let {lo,hi,axis}=segment;const pos=w.a[1-axis],rects=occupiedRectangles(shellAtLevel(project.shell,floor.level),{wallInsetIn:context.t}),domain=rects.find(r=>pos>=(axis===0?r.y0:r.x0)-EPS&&pos<=(axis===0?r.y1:r.x1)+EPS&&lo<(axis===0?r.x1:r.y1)-EPS&&hi>(axis===0?r.x0:r.y0)+EPS);if(domain){lo=Math.max(lo,axis===0?domain.x0:domain.y0);hi=Math.min(hi,axis===0?domain.x1:domain.y1);}
-    for(const other of floor.walls){if(other.id===w.id||other.source==='exterior'||other.open||axisOf(other)===axis)continue;const cross=other.a[axis],q0=Math.min(other.a[1-axis],other.b[1-axis]),q1=Math.max(other.a[1-axis],other.b[1-axis]);if(pos<q0-EPS||pos>q1+EPS)continue;const continuing=pos>q0+EPS&&pos<q1-EPS,owns=continuing||axis===1;if(!owns)continue;const half=wallDepthAt(context,other,pos)/2;if(Math.abs(lo-cross)<EPS)lo+=half;if(Math.abs(hi-cross)<EPS)hi-=half;}
+    for(const other of floor.walls){if(other.id===w.id||other.source==='exterior'||axisOf(other)===axis)continue;const cross=other.a[axis],q0=Math.min(other.a[1-axis],other.b[1-axis]),q1=Math.max(other.a[1-axis],other.b[1-axis]);if(pos<q0-EPS||pos>q1+EPS)continue;const continuing=pos>q0+EPS&&pos<q1-EPS,owns=continuing||axis===1;if(!owns)continue;
+      // An open edge has no wall in it, but a beam above it stands in for one: a wall that runs into it stops at the beam's face.
+      const depth=other.open?beamAlongEdge(project,floor.level,other,pos)?.beam.width:wallDepthAt(context,other,pos);if(!depth)continue;const half=depth/2;if(Math.abs(lo-cross)<EPS)lo+=half;if(Math.abs(hi-cross)<EPS)hi-=half;}
     return {...segment,lo,hi};}
 // The support assembly a run of load-bearing walls stands for: one representation (support-geometry assemblies) for
-// every support line, whether the owner drew it as a wall or a beam. A stud or CLT wall is a bearing wall; a wall built
-// as a beam on posts or on CLT ends is a beam, with its posts at the ends.
+// every support line. A stud or CLT wall is a bearing wall; a beam is always its own beam assembly (builder-wall-beams.mjs).
 function wallLineAssembly(g,{id,supportedFloor,axisName,start,end,wallPly}){
-  return {id,supportedFloor,kind:['clt','framed'].includes(g.construction)?'bearing_wall':'beam_columns',axis:axisName,position:g.position,start,end,...(g.construction==='clt'?{layup:wallPly}:g.construction==='framed'?{layup:'framed'}:{beam:{material:'generic_timber',width:6,depth:12},columns:g.construction==='beam_clt'?[]:[{id:`${id}-a`,at:start+3,material:'generic_timber',width:6,depth:6},{id:`${id}-b`,at:end-3,material:'generic_timber',width:6,depth:6}]})};
+  return {id,supportedFloor,kind:'bearing_wall',axis:axisName,position:g.position,start,end,layup:g.construction==='clt'?wallPly:'framed'};
 }
 // Full transverse candidate boundaries are translated into the existing bay
 // engine. Its geometric/section validation is retained; no capacity is added.
 function deriveSupports(project,context,findings){const state=cloneState(project.shell),mapped=new Map(),bindings=new Map(),interiorAt=level=>occupiedRectangles(shellAtLevel(state,level),{wallInsetIn:context.t});
   for(const floor of project.architecture.floors){
-    const eligible=floor.walls.filter(w=>w.source!=='exterior'&&!w.open&&w.bearing==='candidate'&&['clt','framed','beam_posts','beam_clt'].includes(w.construction)),groups=[],partial=[];
+    const eligible=floor.walls.filter(w=>w.source!=='exterior'&&!w.open&&w.bearing==='candidate'&&['clt','framed'].includes(w.construction)),groups=[],partial=[];
     for(const w of eligible){const axis=axisOf(w),lo=Math.min(w.a[axis],w.b[axis]),hi=Math.max(w.a[axis],w.b[axis]);let g=groups.find(g=>g.axis===axis&&Math.abs(g.position-w.a[1-axis])<EPS&&g.construction===w.construction&&lo<=g.hi+EPS&&hi>=g.lo-EPS);if(!g){g={axis,position:w.a[1-axis],construction:w.construction,lo,hi,walls:[]};groups.push(g);}g.lo=Math.min(g.lo,lo);g.hi=Math.max(g.hi,hi);g.walls.push(w);}
     // Coalesce a bridge inserted after two existing subgroups.
     for(let i=0;i<groups.length;i++)for(let j=groups.length-1;j>i;j--){const a=groups[i],b=groups[j];if(a.axis===b.axis&&Math.abs(a.position-b.position)<EPS&&a.construction===b.construction&&a.lo<=b.hi+EPS&&a.hi>=b.lo-EPS){a.lo=Math.min(a.lo,b.lo);a.hi=Math.max(a.hi,b.hi);a.walls.push(...b.walls);groups.splice(j,1);}}
     for(const g of groups){const roof=floor.level===state.storyHeights.length,axisName=g.axis===0?'length':'width',inside=r=>{const perpLo=g.axis===0?r.y0:r.x0,perpHi=g.axis===0?r.y1:r.x1;return g.position>perpLo+3+EPS&&g.position<perpHi-3-EPS;},domain=interiorAt(floor.level).find(r=>{const lo=g.axis===0?r.x0:r.y0,hi=g.axis===0?r.x1:r.y1;return g.lo<=lo+EPS&&g.hi>=hi-EPS&&inside(r);});
       // A floor wall that stops short may still meet other supports on its line; those are joined after the full lines.
       if(!domain&&!roof&&axisName!==state.floorAxis){const d=interiorAt(floor.level).find(r=>inside(r)&&g.hi>(g.axis===0?r.x0:r.y0)+EPS&&g.lo<(g.axis===0?r.x1:r.y1)-EPS);if(d)partial.push({g,d,axisName});}
-      if(!domain||roof&&g.construction==='beam_clt')continue;
+      if(!domain)continue;
       if(!roof&&axisName===state.floorAxis)continue;
       if(roof&&!context.roofDomains.some(d=>Math.abs(d.lengthAxis[g.axis])<EPS))continue;
       const start=Math.max(g.lo,g.axis===0?domain.x0:domain.y0),end=Math.min(g.hi,g.axis===0?domain.x1:domain.y1),id=`architecture-${floor.level}-${g.walls.map(w=>w.id).sort().join('-')}`,supportedFloor=roof?'roof':floor.level+1;
@@ -110,39 +107,16 @@ function deriveSupports(project,context,findings){const state=cloneState(project
       catch(error){findings.push(finding(`support-map-${id}`,'Candidate bearing transfer remains unresolved',`The complete line cannot enter panel-bay geometry: ${error.message}. The architectural assembly remains visible with no inferred span reduction.`,g.walls.map(w=>w.id)));}
     }
     joinPartialLines(floor,partial,state,findings,mapped,bindings);
-    deriveWallBeams(project,context,floor,groups,state,mapped,bindings);
   }
   return {state,mapped,bindings};
-}
-/**
- * One path for beams: a load-bearing floor wall built as a beam (on posts, or on CLT ends) that no complete line took
- * becomes the same beam assembly the support engine builds for every other beam, so its members, quantities and support
- * line come from one place. It keeps exactly the size and ends its wall members always had: the beam ends where the wall
- * members would (trimSegment), 6″ wide and up to 12″ deep, with a post at each end up to 6″ along the line. Only single
- * walls on floors are taken this way: a roof beam follows the roof faces and split walls would join into one beam, both
- * of which change what was measured before. One the engine can't place (it would overlap a support) stays as it was.
- */
-function deriveWallBeams(project,context,floor,groups,state,mapped,bindings){
-  if(floor.level>=state.storyHeights.length)return;
-  const A=builderConstructionAssumptions,st=context.stories[floor.level-1];
-  for(const g of groups){if(!['beam_posts','beam_clt'].includes(g.construction)||g.walls.length!==1||mapped.has(g.walls[0].id))continue;
-    const w=g.walls[0],{lo:start,hi:end}=trimSegment(project,context,w,{lo:g.lo,hi:g.hi,axis:g.axis,construction:g.construction,index:0},floor),len=end-start;
-    if(len<=EPS||st.clearTopZ-st.baseZ<=EPS)continue;
-    const id=`architecture-${floor.level}-${w.id}`,axisName=g.axis===0?'length':'width',p=Math.min(A.postWidthIn,len/3),post=(suffix,at)=>({id:`${id}-${suffix}`,at,material:'generic_timber',width:g.axis===0?p:A.postWidthIn,depth:g.axis===0?A.postWidthIn:p});
-    const assembly={id,supportedFloor:floor.level+1,kind:'beam_columns',axis:axisName,position:g.position,start,end,beam:{material:'generic_timber',width:A.beamWidthIn,depth:Math.min(A.beamDepthIn,(st.clearTopZ-st.baseZ)/2)},
-      columns:g.construction==='beam_posts'?[post('a',start+p/2),post('b',end-p/2)]:[]};
-    if(id.length>128||state.supportLayout.assemblies.some(a=>a.id===id))continue;
-    const next=copy(state.supportLayout);next.assemblies.push(assembly);
-    try{validateSupportLayout(next,state);state.supportLayout=next;bindings.set(id,{floor,walls:[w]});mapped.set(w.id,id);}catch{}
-  }
 }
 /**
  * Load-bearing walls that stop short of reaching across the floor still carry the panels above when other supports
  * continue their line wall to wall: a beam the owner drew that ends at the wall, or another wall built another way.
  * Each such wall joins the support layout as its own assembly on that line (support-geometry joins collinear members).
  * Nothing is mapped when the line still has a gap, or when the line already reaches across without it. A stud wall
- * running on under a beam is mapped only where the beam isn't (the beam rests on it there); a CLT wall or a beam wall
- * that would overlap a support already on the line stays as it is.
+ * running on under a beam is mapped only where the beam isn't (the beam rests on it there); a CLT wall that would
+ * overlap a support already on the line stays as it is.
  */
 function joinPartialLines(floor,partial,state,findings,mapped,bindings){
   const lines=[];
@@ -188,9 +162,8 @@ export function buildBuilderProject(input,catalog,joints,{seamModes=null,preview
       return {id:o.id,lo:l,hi:h,z0,z1:z0+o.height,kind:o.kind,glulam,headerDepthIn:glulam?hd.depthIn:builderConstructionAssumptions.partitionHeaderDepthIn,headerWidthIn:glulam?hd.widthIn:undefined,sillIn:builderConstructionAssumptions.plateHeightIn};
     }).filter(Boolean).sort((a,b)=>a.lo-b.lo);
   }
-  function wallDepth(w,at){const s=physicalIntervals(w).find(s=>at>=s.lo-EPS&&at<=s.hi+EPS);return s?.construction==='framed'?3.5:s?.construction==='clt'?context.t:6;}
   const trimInterior=(w,segment,floor)=>trimSegment(project,context,w,segment,floor);
-  for(const floor of project.architecture.floors){for(const w of floor.walls){if(w.source==='exterior'||w.open)continue;const mapped=derived.mapped.has(w.id);if(mapped&&!['beam_clt','framed'].includes(w.construction))continue;for(const raw of physicalIntervals(w)){const segment=trimInterior(w,raw,floor),oldKeys=new Set(members.keys());addAssembly(w,floor.level,context,raw.construction==='framed'?{...segment,frames:framedFrames(w,floor.level,segment.lo,segment.hi)}:segment,members,additionalDomains,frameAreas);if(mapped&&w.construction!=='framed')for(const key of members.keys())if(!oldKeys.has(key))members.delete(key);
+  for(const floor of project.architecture.floors){for(const w of floor.walls){if(w.source==='exterior'||w.open)continue;const mapped=derived.mapped.has(w.id);if(mapped&&w.construction!=='framed')continue;for(const raw of physicalIntervals(w)){const segment=trimInterior(w,raw,floor);addAssembly(w,floor.level,context,raw.construction==='framed'?{...segment,frames:framedFrames(w,floor.level,segment.lo,segment.hi)}:segment,members,additionalDomains,frameAreas);
       if(raw.construction==='framed'){for(const [key,value]of frameAreas)if(value.architecturalId===w.id&&key.includes(`-${segment.index}-${segment.lo}-${segment.hi}`)){value.lengthIn=raw.hi-raw.lo;value.areaIn2=value.lengthIn*context.stories[floor.level-1].clearHeight;}}
     }}
     for(const col of floor.columns){const st=context.stories[floor.level-1],b={x0:col.point[0]-col.width/2,x1:col.point[0]+col.width/2,y0:col.point[1]-col.depth/2,y1:col.point[1]+col.depth/2,z0:st.baseZ,z1:st.clearTopZ},id=`builder-column-${col.id}`;members.set(id,box(id,b,{architecturalId:col.id,architecturalIds:[col.id],architecturalKind:'column',floorLevel:floor.level,storyIndex:floor.level-1,ownerStoryIndex:floor.level-1,construction:'column',memberRole:'post',application:'column',columnId:col.id,supportAssemblyId:id,sectionWidthIn:col.width,sectionDepthIn:col.depth,lengthIn:st.clearHeight}));}

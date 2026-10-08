@@ -16,8 +16,8 @@ import {lookOf} from './builder-look.mjs';
 import {roofWingAt,roofWingOutline} from './builder-roof-wings-ui.mjs';
 const COLORS={stair:'#8a5a2b',beam:'#5d4a8a',wall:'#28776f',exterior:'#826941',room:'#609480',column:'#754f91',zone:'#b17429',selected:'#e1743f',invalid:'#bb4545'};
 // Builder view colours walls by how they are built; the homeowner view never shows construction.
-const CONSTRUCTION_COLORS={framed:'#6f9a63',clt:'#9a6b3d',beam_posts:'#3f6f9e',beam_clt:'#7a4f9a',mixed:'#8a7f3a'};
-const CONSTRUCTION_NAMES={framed:'Stud wall',clt:'CLT wall',beam_posts:'Beam + posts',beam_clt:'Beam + CLT ends',mixed:'Mixed'};
+const CONSTRUCTION_COLORS={framed:'#6f9a63',clt:'#9a6b3d'};
+const CONSTRUCTION_NAMES={framed:'Stud wall',clt:'CLT wall'};
 const clone=value=>structuredClone(value);
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const round=n=>Math.round(n*10000)/10000;
