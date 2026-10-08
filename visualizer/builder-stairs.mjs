@@ -81,6 +81,26 @@ export function stairShapeProblem(shell,level,stair){
   return null;
 }
 
+/**
+ * What a beam under `level`'s ceiling does to the stairs that climb from that floor. rect is the beam's plan
+ * {x0,x1,y0,y1} and depthIn how far it hangs below the ceiling. 'stairwell': it crosses the opening cut in the floor
+ * above, where there is no floor to hold up and the climber passes. 'headroom': over a step it leaves less than 6′8″
+ * between that step and its underside (the stair headers are 12″ deep, which the stairwell is cut for; a deeper beam
+ * just outside the stairwell still hangs in the way). Touching the stairwell's edge is fine. Returns null or
+ * {kind, stairId, openings, footprints, steps}.
+ */
+export function stairBeamConflict(shell,level,stairs,rect,depthIn){
+  const clear=shell.storyHeights[level-1],tol=.5;
+  const hit=r=>Math.min(rect.x1,r.x1)-Math.max(rect.x0,r.x0)>tol&&Math.min(rect.y1,r.y1)-Math.max(rect.y0,r.y0)>tol;
+  for(const stair of stairs??[]){
+    let g;try{g=stairGeometry(shell,level,stair);}catch{continue;}
+    const low=g.steps.filter(st=>hit(st)&&clear-depthIn-st.top<STAIR_RULES.headroomIn-EPS),base={stairId:stair.id,openings:g.openings,footprints:g.footprints,steps:low};
+    if(g.openings.some(hit))return {kind:'stairwell',...base};
+    if(low.length)return {kind:'headroom',...base};
+  }
+  return null;
+}
+
 /** Why a stair cannot go where it is, in plain words, or null when it fits. */
 export function stairProblem(project,level,stair,{ignoreId=stair.id}={}){
   const s=project.shell;

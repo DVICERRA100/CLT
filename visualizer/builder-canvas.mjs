@@ -8,7 +8,7 @@ import {ShapeUtils,Vector2} from './vendor/three.module.js';
 const SVG='http://www.w3.org/2000/svg';
 import {resizeFromWallPush} from './builder-resize.mjs';
 import {stairGeometry,stairBoxes,fitStairNear,stairAt} from './builder-stairs.mjs';
-import {drawnBeam,drawnBeamWords,supportCarries} from './builder-beams.mjs';
+import {drawnBeam,drawnBeamWords,supportCarries,sizedDrawnBeam,beamStairCheck,drawnBeamStairFix} from './builder-beams.mjs';
 import {openingStyle} from './opening-styles.mjs';
 import {styled3D,styledPlan} from './builder-opening-draw.mjs';
 import {lookDisplayParts} from './builder-look-parts.mjs';
@@ -307,7 +307,8 @@ export function builderGestureCommand(project,level,gesture,point){
   // command carries the stroke as drawn; the beam runs wall to wall from it when it is added (drawnBeam).
   if(gesture.kind==='beam'){
     const b=Math.abs(p[0]-a[0])>=Math.abs(p[1]-a[1])?[p[0],a[1]]:[a[0],p[1]],drawn=drawnBeam(project,level,a,b);
-    if(drawn.reason)throw Error(drawn.reason);
+    // Drawn along a stairwell it is refused; the refusal carries the one-click version beside the stairwell.
+    if(drawn.reason){const fix=/stairwell/.test(drawn.reason)?drawnBeamStairFix(project,level,a,b):null,e=Error(fix?'Can’t run through the stairwell · let go to '+fix.label.replace(/^./,c=>c.toLowerCase()):drawn.reason);if(fix)e.stairFix={...fix,message:drawn.reason};throw e;}
     return {type:'addSupport',level,assembly:{...drawn.assembly,start:drawn.drawn[0],end:drawn.drawn[1]}};
   }
   const object=gesture.object;
@@ -333,9 +334,30 @@ export function builderGestureCommand(project,level,gesture,point){
   return null;
 }
 
+/**
+ * A beam drawn, dragged or re-set over a stair: whether it would cross the stairwell or hang into the stair's headroom
+ * (beamStairCheck), checked on the beam as it will actually be added (wall to wall, sized). Null when it is clear.
+ */
+export function beamStairPreview(project,command){
+  const targets=command?.type==='batch'?command.commands:[command],c=targets.find(x=>['addSupport','moveSupport','setSupport'].includes(x?.type));if(!c)return null;
+  if(!(getFloor(project,c.level)?.stairs??[]).length)return null;
+  if(c.type==='addSupport'){const x=c.assembly,al=x.axis==='length'?0:1,pt=u=>{const q=[0,0];q[al]=u;q[1-al]=x.position;return q;},r=sizedDrawnBeam(project,c.level,pt(x.start),pt(x.end));if(!r.command)return null;
+    const trial=applyBuilderCommand(project,r.command),added=trial.shell.supportLayout.assemblies.find(a=>a.id===r.id);return added?beamStairCheck(trial,added,{base:project,id:null}):null;}
+  // The beam where the edit would put it, without the support checks, so a beam over the stairwell is explained in house
+  // words rather than as a support the floor above can't carry.
+  const old=project.shell.supportLayout.assemblies.find(a=>a.id===c.id);if(!old||old.kind!=='beam_columns')return null;
+  const along=old.axis==='length'?0:1,moved=c.type==='moveSupport'?{...old,position:old.position+c.delta[1-along],start:old.start+c.delta[along],end:old.end+c.delta[along],columns:old.columns.map(col=>({...col,at:col.at+c.delta[along]}))}:{...old,...c.patch,beam:{...old.beam,...c.patch?.beam}};
+  const next={...project,shell:{...project.shell,supportLayout:{...project.shell.supportLayout,assemblies:project.shell.supportLayout.assemblies.map(a=>a.id===c.id?moved:a)}}};
+  return beamStairCheck(next,moved,{base:project,id:c.id,edited:true});
+}
 export function builderPreviewCommand(project,command){
   try{
     if(!command)return {valid:false,message:'Drag to define the geometry.'};
+    const original=project;
+    // A beam never crosses a stairwell or hangs into a stair's headroom; the fix rides along to the release.
+    let stair=null;try{stair=beamStairPreview(original,command);}catch{}
+    if(stair){const fix=stair.fixes[0]??null,short=stair.kind==='stairwell'?'Can’t cross the stairwell':'Too low over the stair (6′ 8″ headroom)';
+      return {valid:false,message:fix?short+' · let go to '+fix.label.replace(/^./,c=>c.toLowerCase()):stair.message,stairFix:fix&&{...fix,message:stair.message},stairFixes:stair.fixes};}
     // Supports the app added itself give way to design edits (the app re-solves them), so they never block a drawing.
     const auto=project.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-'));
     if(auto.length&&command.type!=='moveColumn'&&command.type!=='moveSupport')project=applyBuilderCommand(project,{type:'setShell',shell:{...structuredClone(project.shell),supportLayout:{...structuredClone(project.shell.supportLayout),assemblies:project.shell.supportLayout.assemblies.filter(a=>!a.id.startsWith('auto-'))}}});
@@ -857,7 +879,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     try{
       const command=builderGestureCommand(project,g.level,g,endpoint);g.command=command;
       emitPreview({...commandPreview(command,builderPreviewCommand(project,command)),guides:result.guides??[],snapPoint:result.point,altOverride:Boolean(event.altKey)});
-    }catch(e){emitPreview({kind:g.kind,valid:false,message:e.message,points:[],dimensions:{}});}
+    }catch(e){emitPreview({kind:g.kind,valid:false,message:e.message,stairFix:e.stairFix??null,points:[],dimensions:{}});}
     stopEvent(event);
   }
   function move(event){
