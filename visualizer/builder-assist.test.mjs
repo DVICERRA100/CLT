@@ -30,7 +30,9 @@ test('joint panel direction and existing room support alternatives use actual bu
   assert.equal(proposal.project.shell.floorAxis,'width');assert.equal(proposal.signature,result.signature);assert.equal(proposal.requiresApply,true);
   assert.deepEqual(proposal.project.architecture.floors[0].rooms,project.architecture.floors[0].rooms);
   assert.equal(interior(proposal.project).id,interior(project).id);assert.deepEqual(interior(proposal.project).a,interior(project).a);
-  assert.equal(interior(proposal.project).construction,'beam_posts');assert.equal(interior(proposal.project).bearing,'candidate');
+  // The beam is the owner's "Open, beam above": the wall opens and a beam on posts takes its place.
+  const opened=interior(proposal.project),beam=proposal.project.shell.supportLayout.assemblies.find(a=>a.id==='wallbeam-'+opened.id);
+  assert.equal(opened.open,true);assert.equal(beam.kind,'beam_columns');assert.equal(beam.columns.length,2);
   const comparison=compareBuilderProjects(project,proposal.project,catalog,joints),d=comparison.deltas;
   assert.deepEqual(proposal.deltas,d);assert.deepEqual(proposal.changedIds,comparison.changedIds);
   assert.ok(d.bayCount>0);assert.ok(d.maxFloorPanelCutLengthIn<0);assert.equal(d.beamCount,1);assert.equal(d.postCount,2);
@@ -48,16 +50,19 @@ test('connected split room boundaries are proposed together with stable identiti
   project=applyBuilderCommand(project,{type:'splitWall',level:1,id:first,t:.5});
   const walls=getFloor(project,1).walls.filter(wall=>wall.source!=='exterior'),proposal=beamProposal(analyze(project));
   assert.equal(walls.length,2);assert.ok(proposal);assert.equal(proposal.deltas.beamCount,1);assert.equal(proposal.deltas.postCount,2);
-  for(const wall of walls){assert.ok(proposal.changedIds.includes(wall.id));assert.equal(getFloor(proposal.project,1).walls.find(item=>item.id===wall.id).construction,'beam_posts');}
+  for(const wall of walls){assert.ok(proposal.changedIds.includes(wall.id));assert.equal(getFloor(proposal.project,1).walls.find(item=>item.id===wall.id).open,true);}
+  assert.deepEqual(proposal.project.shell.supportLayout.assemblies.map(a=>a.id),['wallbeam-'+walls.map(w=>w.id).sort()[0]]);
   assert.deepEqual(getFloor(proposal.project,1).rooms,getFloor(project,1).rooms);
 });
 
-test('keep-open physical strips reject thicker beam candidates before material scoring',()=>{
+test('keep-open areas keep posts out of the open area; a beam may pass over it',()=>{
   let project=roomProject();project=applyBuilderCommand(project,{type:'addZone',level:1,a:[80,110.5],b:[150,160],name:'Clear circulation'});
-  const result=analyze(project);assert.ok(result.search.rejectedConstraints>=2);assert.equal(beamProposal(result),undefined);
+  // A beam is a beam assembly, so like every beam it may pass over an open area while its posts stay out of it.
+  const result=analyze(project),beam=beamProposal(result);assert.ok(beam);
+  for(const c of beam.project.shell.supportLayout.assemblies.flatMap(a=>a.columns))assert.ok(c.at<80-3||c.at>150+3);
   assert.ok(result.proposals.some(proposal=>proposal.title.startsWith('CLT boundary')));
   for(const proposal of result.proposals){validateBuilderProject(proposal.project);assert.deepEqual(getFloor(proposal.project,1).zones,getFloor(project,1).zones);}
-  const unsafe=copy(project);interior(unsafe).construction='beam_posts';interior(unsafe).bearing='candidate';
+  const unsafe=copy(project);getFloor(unsafe,1).columns.push({id:'column-900',point:[100,130],width:6,depth:6,locked:false});unsafe.architecture.nextId=901;
   assert.throws(()=>compareBuilderProjects(project,unsafe,[],{}),/keep-open/,'constraint rejection happens before invalid catalog/joint evaluation');
 });
 
@@ -253,7 +258,7 @@ test('whole-building uncertainty and complete bearing information do not become 
   assert.equal(general.scope,'global');assert.equal(general.spatial,false);assert.equal(general.actionable,false);
   assert.ok(!first.findings.some(finding=>finding.id.startsWith('builder-engineering-floor-')));
   assert.equal(first.findings.find(finding=>finding.id==='builder-framing').scope,'global');
-  const complete=beamProposal(first),completeFinding=analyze(complete.project).findings.find(finding=>finding.title==='Candidate bearing line affects panel bays');
+  const complete=beamProposal(first),completeFinding=analyze(complete.project).findings.find(finding=>finding.title==='Retained support needs engineering review');
   assert.equal(completeFinding.scope,'informational');assert.equal(completeFinding.spatial,false);
   let partial=autoProject();const wall=interior(partial);partial=applyBuilderCommand(partial,{type:'setWall',level:1,id:wall.id,patch:{construction:'beam_posts',bearing:'candidate'}});
   const local=analyze(partial).findings.find(finding=>finding.objectIds.includes(wall.id)&&finding.title==='Candidate support needs a transfer strategy');
@@ -284,7 +289,8 @@ test('automatic source purchase improvement remains honest about additional cuts
 
 test('automatic orientation is evaluated independently from the three spatial proposal slots and survives module-worker transport',()=>{
   const project=roomProject(),result=analyze(project),proposal=assistance.selectBuilderAutoCorrection(project,result);
-  assert.equal(result.proposals.length,3);assert.ok(proposal);assert.ok(!result.proposals.some(item=>item.id===proposal.id));assert.ok(result.search.builds<=12);
+  // Both room-boundary alternatives keep their slots (the third, a beam on CLT ends, is no longer a construction).
+  assert.equal(result.proposals.length,3);assert.ok(proposal);assert.equal(result.proposals.filter(item=>item.descriptor.kind==='boundary').length,2);assert.ok(result.search.builds<=12);
   const reply=handleBuilderAnalysisMessage({id:77,project,catalog,joints});assert.deepEqual(reply.result.autoCorrection,proposal);
 });
 
