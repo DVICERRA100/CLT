@@ -76,13 +76,16 @@ test('a bigger upper floor overhangs: it builds its walls past the floor below, 
   assert.doesNotThrow(()=>autoBuild(q,catalog,joints,spans));
 });
 
-test('per-floor outlines follow resizes and outline edits, and an outline tile resets every floor to the new shape',()=>{
+test('per-floor outlines follow resizes and outline edits; an outline tile keeps a floor stepped back at an end and resets any other floor shape',()=>{
   const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]),r=resizeHouse(q,{length:400});
   assert.equal(r.shell.length,400);assert.ok(xs(r.shell.floorOutlines[0].vertices)[1]>264&&xs(r.shell.floorOutlines[0].vertices)[1]<400,'floor 2 grows with the house');
   assert.equal(footprintPreset(q.shell,'l').floorOutlines,undefined);
   const pushed=pushFootprintWall(q.shell,'exterior-wall-4',-24);
   assert.deepEqual(xs(pushed.floorOutlines[0].vertices),[24,288],'floors keep their place when the ground floor grows to the front');assert.equal(pushed.length,384);
-  assert.equal(fitShape(q,'l').project.shell.floorOutlines,undefined);
+  // Floor 2 stepped back at the back end is a balcony open to the sky (porch-outlines.mjs): the L keeps it, like a
+  // balcony under the roof. Any other floor shape (here an overhang) goes with the new outline.
+  const l=fitShape(q,'l').project.shell;assert.ok(l.footprint.vertices.length>4);assert.deepEqual(l.floorOutlines.map(f=>f.level),[2]);
+  assert.equal(fitShape(house(rect(0,0,300,216),[[2,rect(0,0,360,216)]]),'l').project.shell.floorOutlines,undefined);
 });
 
 test('an upper floor drawn the same as the ground floor builds exactly as a house without per-floor outlines',()=>{

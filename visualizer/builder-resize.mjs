@@ -9,6 +9,7 @@
 // and re-solved by builder-autobuild. Only explicit locks can refuse a resize.
 import {validateBuilderProject,attachOpenings,reshapeBuilderProject,refitStairs} from './builder-model.mjs';
 import {footprintPreset,effectiveEnclosure,shellAtLevel} from './footprint.mjs';
+import {outlineSetbacks,withOutlineSetbacks} from './porch-outlines.mjs';
 
 const EPS=1e-6;
 const clone=value=>structuredClone(value);
@@ -214,6 +215,9 @@ export function fitShape(project,kind){
  // A box is the plain rectangular plan (no drawn outline), so going back to it after an L or step restores the house
  // exactly as it was built before: porch side walls, gable ends and panel layout included.
  const preset=footprintPreset(base,kind),candidates=kind==='rectangle'?[{...preset,footprint:null}]:shapeVariants(kind,base.length,base.width).map(v=>({...clone(preset),footprint:{...preset.footprint,vertices:v}}));
+ // A balcony open to the sky (floor outlines written by the Porch step) is kept on the new shape.
+ const sky=outlineSetbacks(base),keep=!sky.custom&&(sky.front||sky.back)?{front:sky.front,back:sky.back}:null;
+ const withSky=shell=>{if(!keep)return shell;try{return withOutlineSetbacks(shell,keep);}catch{return shell;}};
  const before=enclosedArea({...base,footprint:null});
  const slight=shell=>{if(kind==='rectangle'||before===null)return false;const after=enclosedArea(shell),cut=base.length*base.width-polyArea(shell.footprint.vertices);return after===null||before-after<.6*cut;};
  let best=null,lastError=null;
@@ -221,7 +225,7 @@ export function fitShape(project,kind){
  // garage door with no wall left, a smaller cut-out (shapeVariants lists four corners per size, biggest first), a lost
  // window, then trimmed room area in square inches.
  for(const [i,shell] of candidates.entries()){
-  let r;try{r=changeShell(project,shell);}catch(e){lastError=e;continue;}
+  let r;try{r=changeShell(project,withSky(shell));}catch(e){lastError=e;continue;}
   const lost=r.lostOpenings??{door:0,window:0,garage_door:0};
   const cost=r.removed.length*1e12+crippled(project,r.project)*1e11+(slight(shell)?1e10:0)+(lost.door+lost.garage_door)*5e8+Math.floor(i/4)*1e8+lost.window*1e7+trimCost(project,r.project);
   if(!best||cost<best.cost)best={...r,cost};
