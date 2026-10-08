@@ -10,7 +10,7 @@ import {applyBuilderCommand,builderSignature,validateBuilderProject,builderSuppo
 import {buildBuilderProject} from './builder-build.mjs';
 import {PANEL_LENGTH_TOLERANCE_IN} from './model.mjs';
 import {recommendSupports} from './support-recommendations.mjs';
-import {WEAK_AXIS_OVERHANG_IN,isPorchSupport} from './support-geometry.mjs';
+import {WEAK_AXIS_OVERHANG_IN,isPorchSupport,lineCoverage,SUPPORT_LINE_TOLERANCE_IN} from './support-geometry.mjs';
 import {recessCutRectangles,effectiveEnclosure as enclosureOf} from './footprint.mjs';
 import {createSupportContext} from './support-context.mjs';
 import {stairGeometry,stairShape,HEADER_DEPTH_IN} from './builder-stairs.mjs';
@@ -170,7 +170,9 @@ export function withSetbackSupports(project){
   const position=end==='front'?spec.depth+t/2:U-spec.depth-t/2;
   const a=spec.segment?spec.segment.start:0,b=spec.segment?a+spec.segment.width:V,start=Math.max(t,a),stop=Math.min(V-t,b);
   const under=floor.walls.filter(w=>w.source!=='exterior'&&!w.open&&Math.abs(w.a[h]-w.b[h])<1e-6&&Math.abs(w.a[h]-position)<=HEADER_REACH_IN&&Math.max(w.a[1-h],w.b[1-h])>start&&Math.min(w.a[1-h],w.b[1-h])<stop);
-  const cover=under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]).sort((x,y)=>x[0]-y[0]);let reach=start;for(const [x,y] of cover)if(x<=reach+1e-6)reach=Math.max(reach,y);
+  // The owner's beams on that line count with the walls (supports on one line count together).
+  const owned=kept.filter(a=>!isAutoSupport(a)&&a.kind==='beam_columns'&&a.supportedFloor===spec.startFloor&&a.axis===axis&&Math.abs(a.position-position)<=SUPPORT_LINE_TOLERANCE_IN).map(a=>[a.start,a.end]);
+  const cover=[...under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]),...owned].sort((x,y)=>x[0]-y[0]);let reach=start;for(const [x,y] of cover)if(x<=reach+1e-6)reach=Math.max(reach,y);
   if(reach>=stop-1e-6){for(const w of under)bearingWalls.push({level:below,id:w.id});continue;}
   const id=SETBACK_PREFIX+end,columns=[];
   if(start>t+1e-6)columns.push({id:id+'-1',at:start+post/2,material:'glulam',width:post,depth:post});
@@ -498,6 +500,12 @@ function jointLines(v0,v1,max,positions,cost,free){
  const out=[];for(let st=end.prev;st&&st.node>0;st=st.prev)if(st.node!==end.node)out.push({at:nodes[st.node].at,m:st.m});
  return out;
 }
+// The owner's beams on a floor line and the walls continuing it ([lo,hi] stretches): together they may already reach
+// across the floor (supports on one line count together), so the line needs no beam of the app's own.
+function ownerLineCarries(owned,target,axis,v,u0,u1,walls){
+ const own=owned.filter(a=>a.supportedFloor===target&&a.axis===axis&&Math.abs(a.position-v)<=SUPPORT_LINE_TOLERANCE_IN&&a.end>u0&&a.start<u1);
+ return own.length>0&&lineCoverage([...own.map(a=>[a.start,a.end]),...walls]).some(([s,e])=>s<=u0+SUPPORT_LINE_TOLERANCE_IN&&e>=u1-SUPPORT_LINE_TOLERANCE_IN);
+}
 export function wallFirstPlans(design,targets,spanTables,catalog){
  const s=design.shell,stories=s.storyHeights.length,loads=loadsFor(design),ctx=createSupportContext(s),t=WALL_T[s.wallPly]??4.125;
  const floorAxisLines=s.floorAxis==='length'?'width':'length',roofLen=ctx.roofDomains[0]?.lengthAxis,roofAxisLines=!roofLen?null:Math.abs(roofLen[0])>Math.abs(roofLen[1])?'width':'length';
@@ -505,6 +513,7 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
  // Roof panels run past the wall to the eave, so a roof bay is also limited by the longest stock panel.
  const stock=Math.max(...catalog.map(c=>c.length_in))-PANEL_LENGTH_TOLERANCE_IN;
  const open=zonesAsKeepOpen(design),plans=[],seen=new Set(),floorOf=level=>design.architecture.floors.find(f=>f.level===level);
+ const owned=s.supportLayout.assemblies.filter(a=>!isAutoSupport(a)&&a.kind==='beam_columns'&&a.supportedFloor!=='roof');
  // Each level carries one target: the floor above it, or the roof from the top floor.
  const levels=targets.map(target=>{const roof=target==='roof',level=roof?stories:target-1,axis=roof?roofAxisLines:floorAxisLines;return {target,roof,level,axis};}).filter(l=>l.axis).sort((a,b)=>a.level-b.level);
  const domainKey=level=>JSON.stringify(ctx.occupiedDomains.filter(d=>d.storyIndex===level-1).map(d=>[d.x0,d.x1,d.y0,d.y1]));
@@ -527,12 +536,16 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
      if(k===g.length-1&&ridges.some(r=>Math.abs(v-r)<MIN_GAP_IN))return Infinity;
      if(L.zones.some(z=>{const a=c===0?z.x:z.y,b=a+(c===0?z.width:z.depth),ua=q===0?z.x:z.y,ub=ua+(q===0?z.width:z.depth);return v>a&&v<b&&ub-ua>=u1-u0-24;}))return Infinity;
      // On a wall of this floor almost free; along a partial wall the posts hide in it; otherwise a new beam.
-     const run=L.runs.find(r=>Math.abs(r.at-v)<1e-6);if(!run)return 1;
+     const run=L.runs.find(r=>Math.abs(r.at-v)<1e-6);
+     // The owner's beam with walls carrying on along its line already reaches across: almost free, like a full wall.
+     if(!L.roof&&!run?.walls.some(w=>w.support)&&ownerLineCarries(owned,L.target,L.axis,v,u0,u1,L.runs.filter(r=>Math.abs(r.at-v)<=SUPPORT_LINE_TOLERANCE_IN).map(r=>[r.lo,r.hi])))return .01;
+     if(!run)return 1;
      // A wall the owner says holds up the floor above is always a line (a negative price, so the search takes it).
      if(run.walls.some(w=>w.support))return -10;if(full(run))return .01;const covered=Math.max(0,Math.min(run.hi,u1)-Math.max(run.lo,u0))/(u1-u0);return .1+.9*(1-covered);};
     const grid=g.length>2?12:6,positions=new Set();
     for(let v=Math.ceil((v0+POST)/grid)*grid;v<v1-POST;v+=grid)positions.add(v);
     for(const L of info)for(const r of L.runs)if(r.at>v0+POST&&r.at<v1-POST)positions.add(r.at);
+    for(const L of info)if(!L.roof)for(const a of owned)if(a.supportedFloor===L.target&&a.axis===L.axis&&a.position>v0+POST&&a.position<v1-POST)positions.add(a.position);
     for(const r of ridges)positions.add(r);
     const picked=jointLines(reach[0],reach[1],max,[...positions].sort((a,b)=>a-b),cost,v=>ridges.some(r=>Math.abs(v-r)<1e-6));if(!picked){failed=true;break;}
     for(const {at,m} of picked)g.forEach((L,k)=>{if(m>>k&1&&!(k===g.length-1&&ridges.some(r=>Math.abs(at-r)<1e-6))){if(!lines.has(L.level))lines.set(L.level,[]);lines.get(L.level).push({...L,v:at,domain:d,q,c});}});
@@ -553,6 +566,10 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
    const floor=floorOf(level),runs=wallRuns(floor).filter(r=>r.q===q),zones=open.filter(z=>z.story===level);
    const u0=q===0?d.x0:d.y0,u1=q===0?d.x1:d.y1,run=runs.find(r=>Math.abs(r.at-v)<1e-6&&r.lo<=u0+1e-6&&r.hi>=u1-1e-6);
    if(run){bearing.push({level,walls:run.walls});continue;}
+   // The owner's beam and the walls continuing its line reach across together: those walls carry, and no beam is added
+   // beside the owner's.
+   if(!roof){const onLine=(floor?.walls??[]).filter(w=>w.source!=='exterior'&&!w.open&&(!w.locked||w.bearing==='candidate')&&Math.abs(w.a[c]-w.b[c])<1e-6&&Math.abs(w.a[c]-v)<=SUPPORT_LINE_TOLERANCE_IN);
+    if(ownerLineCarries(owned,target,axis,v,u0,u1,onLine.map(w=>[Math.min(w.a[q],w.b[q]),Math.max(w.a[q],w.b[q])]))){const mine=onLine.filter(w=>!w.locked);if(mine.length)bearing.push({level,walls:mine});continue;}}
    // Walls of this floor that run under the beam carry it and become load-bearing.
    const under=(floor?.walls??[]).filter(w=>w.source!=='exterior'&&!w.open&&!w.locked&&Math.abs(w.a[c]-w.b[c])<1e-6&&Math.abs(w.a[c]-v)<1e-6&&Math.max(w.a[q],w.b[q])>u0+1e-6&&Math.min(w.a[q],w.b[q])<u1-1e-6);
    if(under.length)bearing.push({level,walls:under});
