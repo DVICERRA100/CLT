@@ -83,29 +83,36 @@ function postPiece(id,[x,y],size,z0,z1,top,wingId){
 }
 
 // ---- The owner's roof posts ---------------------------------------------------------------------------------------
-// A post where roof lines meet stands in a top-floor room. The owner may stand it on a room wall instead (the wall holds
-// up the roof there; it is made load-bearing in the same edit and built as its look), or move it a short way along the
-// ridge it holds up (the ridge then reaches past the post to where the lines meet). Stored as project.roofPosts
-// [{id, wallId?, shiftIn?}] by post id; a choice that no longer fits the house is ignored, so the post is back.
+// A post where roof lines meet stands in a top-floor room. The owner may stand it on a room wall instead: the wall holds
+// up the roof at that point, built as its look (a painted wall is studs, with studs or a post built in under the point;
+// a wood wall is CLT). It carries that point only: the roof panels do not rest on it, so their layout is unchanged. Or
+// the post moves a short way along the ridge it holds up (the ridge then reaches past the post to where the lines meet).
+// Stored as project.roofPosts [{id, wallId?, shiftIn?}] by post id; a choice that no longer fits is ignored, and the
+// post is back.
 export {ROOF_POST_SHIFT_MIN_IN,ROOF_POST_SHIFT_MAX_IN,ROOF_POST_ID};
 const overStair=(openings,p)=>openings.some(o=>p[0]>o.x0-3&&p[0]<o.x1+3&&p[1]>o.y0-3&&p[1]<o.y1+3);
 const roomWall=w=>w.source!=='exterior'&&!w.open;
-const carriesHere=w=>roomWall(w)&&(w.support===true||w.bearing==='candidate');
+// A wall can take a roof point where it is solid there: studs or CLT (not an opening or a beam on posts).
+function solidAt(w,q){
+  if(['framed','clt'].includes(w.construction))return w.construction;if(w.construction!=='mixed')return null;
+  const d=sub(w.b,w.a),L2=d[0]*d[0]+d[1]*d[1],t=L2?((q[0]-w.a[0])*d[0]+(q[1]-w.a[1])*d[1])/L2:0,seg=w.segments?.find(s=>t>=s.t0-1e-9&&t<=s.t1+1e-9);
+  return ['framed','clt'].includes(seg?.construction)?seg.construction:null;
+}
 /** Where a roof post may stand: its point where the lines meet, how far it may move along the ridge, and the walls it can use. */
 function postSite({id,point,along,spanIn,choice,floor,enclosure,openings,size,holds,level}){
   const maxShiftIn=along?Math.max(0,Math.min(ROOF_POST_SHIFT_MAX_IN,Math.floor(spanIn/2-12))):0,walls=(floor?.walls??[]).filter(roomWall);
-  const reach=size/2+2,fits=q=>covered(enclosure,q)&&!overStair(openings,q),under=q=>walls.filter(w=>distanceToSegment(q,w.a,w.b)<=reach).map(w=>w.id);
+  const reach=size/2+2,fits=q=>covered(enclosure,q)&&!overStair(openings,q),under=q=>walls.filter(w=>distanceToSegment(q,w.a,w.b)<=reach&&solidAt(w,q)).map(w=>w.id);
   // Room walls that cross the ridge within the allowed move: the post can go there and the wall take over.
   const along_=[];if(along&&maxShiftIn>=ROOF_POST_SHIFT_MIN_IN)for(const w of walls){const d=sub(w.b,w.a),den=along[0]*d[1]-along[1]*d[0];if(Math.abs(den)<1e-9)continue;
     const s=((w.a[0]-point[0])*d[1]-(w.a[1]-point[1])*d[0])/den,u=((w.a[0]-point[0])*along[1]-(w.a[1]-point[1])*along[0])/den,shiftIn=Math.round(s);
-    if(u<-1e-6||u>1+1e-6||shiftIn<ROOF_POST_SHIFT_MIN_IN||shiftIn>maxShiftIn)continue;const q=add(point,mul(along,shiftIn));if(fits(q)&&distanceToSegment(q,w.a,w.b)<=reach)along_.push({wallId:w.id,shiftIn});}
+    if(u<-1e-6||u>1+1e-6||shiftIn<ROOF_POST_SHIFT_MIN_IN||shiftIn>maxShiftIn)continue;const q=add(point,mul(along,shiftIn));if(fits(q)&&distanceToSegment(q,w.a,w.b)<=reach&&solidAt(w,q))along_.push({wallId:w.id,shiftIn});}
   const roomAt=q=>(floor?.rooms??[]).find(r=>covered(r.polygon,q))?.name??null;
   const site={id,level,at:[...point],point:[...point],room:roomAt(point),holds,sizeIn:size,along:along?[...along]:null,maxShiftIn,shiftIn:0,wallId:null,wallsUnder:under(point),wallsAlong:along_.sort((a,b)=>a.shiftIn-b.shiftIn||(a.wallId<b.wallId?-1:1)),choice:choice?copy(choice):null,ignored:false};
   if(!choice)return site;
   let q=point;
   if(choice.shiftIn!==undefined){if(!along||choice.shiftIn<ROOF_POST_SHIFT_MIN_IN||choice.shiftIn>maxShiftIn+1e-9||!fits(add(point,mul(along,choice.shiftIn))))return {...site,ignored:true};q=add(point,mul(along,choice.shiftIn));}
-  let wall=null;if(choice.wallId!==undefined){wall=walls.find(w=>w.id===choice.wallId&&carriesHere(w)&&distanceToSegment(q,w.a,w.b)<=reach)??null;if(!wall)return {...site,ignored:true};}
-  return {...site,point:q,room:roomAt(q),shiftIn:choice.shiftIn??0,wallId:wall?.id??null,wallConstruction:wall?wall.construction:null,wallsUnder:under(q)};
+  let wall=null;if(choice.wallId!==undefined){wall=walls.find(w=>w.id===choice.wallId&&distanceToSegment(q,w.a,w.b)<=reach&&solidAt(w,q))??null;if(!wall)return {...site,ignored:true};}
+  return {...site,point:q,room:roomAt(q),shiftIn:choice.shiftIn??0,wallId:wall?.id??null,wallConstruction:wall?solidAt(wall,q):null,wallsUnder:under(q)};
 }
 /**
  * The posts where roof lines meet on this house, each with where it may stand: {id, level, at (where the lines meet),

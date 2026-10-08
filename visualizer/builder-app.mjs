@@ -27,6 +27,7 @@ import {ROOM_USES} from './builder-model.mjs';
 import {stairGeometry,autoPlaceStair,fitStairNear,reshapedStair,reversedStair,turnedStair,stairShapeProblem,straightCeilingIn,STAIR_SHAPES} from './builder-stairs.mjs';
 import {applySliderPatch,withSupportsFrom,sliderSpec,sliderSpecs,endLength,withoutAutoSupports} from './builder-sliders.mjs';
 import {roofWingLayout} from './roof-wings.mjs';
+import {roofFramingCardHTML,roofPostWallHTML,roofPostCommand} from './builder-roof-posts-ui.mjs';
 import {roofWingsHTML,roofWingWords,roofWingNote} from './builder-roof-wings-ui.mjs';
 import {sliderGuidance} from './builder-guidance.mjs';
 import {priceTable,estimateBuilt} from './builder-pricing.mjs';
@@ -361,8 +362,13 @@ const endWords={outside:'an outside wall',clt:'a CLT wall',framed:'a stud wall (
 function compoundFramingCheck(h){
  const list=[h.hipCount&&h.hipCount+' hip beam'+(h.hipCount===1?'':'s'),h.valleyCount&&h.valleyCount+' valley beam'+(h.valleyCount===1?'':'s'),h.ridgeCount&&h.ridgeCount+' ridge beam'+(h.ridgeCount===1?'':'s'),(h.postCount||h.wings.length)&&h.postCount+' post'+(h.postCount===1?'':'s')].filter(Boolean).join(', ');
  const rests=(h.wallRests??[]).length?' '+h.wallRests.length+' point'+(h.wallRests.length===1?'':'s')+' where roof lines meet rest'+(h.wallRests.length===1?'s':'')+' on a room wall you chose instead of a post.':'';
- if(!h.wings.length)return 'Valley framing: '+list+' run under the valleys where the wings’ roofs meet, from the outside walls up to the ridge beams. The valley sections'+(h.postCount?' and posts':'')+' are placeholders: their sizes, the connections at the ridge beams and the walls, and the ridge beams’ extra load where the valleys land need design.'+rests+(h.needsDesign.length?' '+h.needsDesign.join(' '):'');
+ if(!h.wings.length)return 'Valley framing: '+list+' run under the valleys where the wings’ roofs meet, from the outside walls up to the ridge beams. The valley sections'+(h.postCount?' and posts':'')+' are placeholders: their sizes and the connections at the ridge beams and the walls need design.'+rests+(h.needsDesign.length?' '+h.needsDesign.join(' '):'');
  return 'Hip roof framing: '+list+' follow the roof’s hips, valleys and ridges over the wings. The hip and valley sections and the posts where roof lines meet are placeholders: their sizes, the connections where they meet and at the walls, the outward push at the corners and what carries the posts need design.'+rests+(h.needsDesign.length?' '+h.needsDesign.join(' '):'');
+}
+// A post where roof lines meet (builder-roof-posts-ui.mjs): a wall takes over, it goes back, or it moves along the ridge.
+function roofPostChoice(spec,postId=null){
+ const [what,id]=String(spec).split(':'),o=postId||id?null:object(),r=roofPostCommand(project(),catalog,postId??id??o?.pieceId??o?.id,what);if(!r)return;
+ editLabel=r.label;command(r.command);if(r.select)selectObject(r.select);
 }
 function beamCardHTML(o,close){
  const p=project(),auto=o.id.startsWith('auto-'),opts=beamOptions(p,o.id,loadsFor(p));
@@ -515,7 +521,7 @@ function objectMenuHTML(){
    body+='<form data-form="moveWall"><div class="field-grid">'+field('dx','Move X by',0)+field('dy','Move Y by',0)+'</div>'+submit('Move wall')+'</form><form data-form="stretch"><div class="field-grid">'+select('end','End',{a:'Start',b:'End'},'b')+field('position','Move that end to '+(o.a[1]===o.b[1]?'X':'Y'),o.a[1]===o.b[1]?o.b[0]:o.b[1])+'</div>'+submit('Stretch')+'</form><form data-form="split" class="inline-form">'+input('split','Split at %',50,'type="number" min="1" max="99" step="any"')+submit('Split')+'</form>';
   }
   if(builderView&&o.construction==='mixed')body+='<form data-form="mixed">'+o.segments.map((sg,i)=>'<div class="mixed-segment">'+input('end'+i,'Section '+(i+1)+' ends at (%)',sg.t1*100,'type="number" min="1" max="100" step="any"')+select('construction'+i,'Built as',Object.fromEntries(Object.entries(types).filter(([k])=>k!=='mixed')),sg.construction)+'</div>').join('')+submit('Apply sections')+'</form>';
-  return '<header><strong>'+esc(o.open?(names.length>1?names.join(' / ')+' · open':'Open edge'):title)+'</strong><small>'+dim(len)+'</small>'+close+'</header>'+pinsHTML(kind)+builder+openChips+carry+note+joins+'<div class="menu-actions">'+(o.open?'':'<button data-action="wall-add:door">'+toolIcons.door+'Door</button><button data-action="wall-add:window">'+toolIcons.window+'Window</button>')+(kind==='exterior'||o.open?'':'<button data-action="split-wall">Split</button>')+(kind==='exterior'?'':deleteButton(kind))+'</div>'+(o.open&&kind!=='exterior'?'':exact(body,kind==='exterior'?'Exact length & position':'Exact position & length'));
+  return '<header><strong>'+esc(o.open?(names.length>1?names.join(' / ')+' · open':'Open edge'):title)+'</strong><small>'+dim(len)+'</small>'+close+'</header>'+pinsHTML(kind)+builder+openChips+carry+roofPostWallHTML({wall:o,kind,project:project(),catalog,esc})+note+joins+'<div class="menu-actions">'+(o.open?'':'<button data-action="wall-add:door">'+toolIcons.door+'Door</button><button data-action="wall-add:window">'+toolIcons.window+'Window</button>')+(kind==='exterior'||o.open?'':'<button data-action="split-wall">Split</button>')+(kind==='exterior'?'':deleteButton(kind))+'</div>'+(o.open&&kind!=='exterior'?'':exact(body,kind==='exterior'?'Exact length & position':'Exact position & length'));
  }
  if(kind==='room'){
   const area=num(polygonAreaFt2(o.polygon),0)+' ft²',xs=o.polygon.map(q=>q[0]),ys=o.polygon.map(q=>q[1]),use=o.use??'other';
@@ -571,6 +577,7 @@ function objectMenuHTML(){
  // A panel of the house: homeowners are pointed to the design step that shapes it.
  const app=o.application,piece=current().built.model.pieces.find(p=>p.id===o.id),s=project().shell;
  if(piece?.exposedAreaId)return openTopCard(piece,close,details);
+ if(o.hipRole)return roofFramingCardHTML({part:o,project:project(),built:current().built,catalog,close,details,dim,esc});
  const step=app==='roof'?['roof','Roof',s.roof[0].toUpperCase()+s.roof.slice(1)+(s.roof==='flat'?'':' · '+pitchText(s.pitch)),'Change the roof']:['floor','balcony'].includes(app)?['floors','Floor','','Change floors']:['beam','column','bearing_wall'].includes(app)?null:['size','Outside wall',dim(s.length)+' × '+dim(s.width),'Change the size'];
  if(!step)return '<header><strong>'+esc(partNames[app]??'Support')+'</strong>'+close+'</header><p class="menu-note">Placed by the app to hold up the house. It moves by itself when you change the house.</p>'+(builderView?'<div class="menu-actions"><span class="push"></span>'+details+'</div>':'');
  return '<header><strong>'+esc(step[1])+'</strong>'+(step[2]?'<small>'+esc(step[2])+'</small>':'')+close+'</header>'+(builderView&&piece?'<div class="builder-line"><strong>'+esc((layups[piece.layup]??'')+' · '+(piece.sku??'no stock panel fits'))+'</strong></div>':'')+'<div class="menu-actions"><button data-category="'+step[0]+'">'+esc(step[3])+'</button><span class="push"></span>'+details+'</div>';
@@ -1660,6 +1667,7 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.beamFit){const o=object();if(!o)return;const fit=b.dataset.beamFit,opts=beamOptions(project(),o.id,loadsFor(project()),{fit}),t=opts?.options.find(x=>x.posts===o.columns.length)??opts?.options.find(x=>x.ok);
   if(!t?.ok){toast(t?.reason??'That fit doesn’t work for this beam.');return;}const at={level:selection.level??level,id:o.id};
   command({type:'batch',commands:[{type:'setSupport',...at,patch:{fit}},{type:'setSupportPosts',...at,columns:t.columns,beam:t.beam}]});return;}
+ if(b.dataset.roofPost){guard(()=>roofPostChoice(b.dataset.roofPost));return;}
  if(b.dataset.beamConnector){const o=object();if(!o)return;command({type:'setSupport',level:selection.level??level,id:o.id,patch:{connector:b.dataset.beamConnector}});return;}
  if(b.dataset.wallSupport){const on=b.dataset.wallSupport==='on';editLabel=on?'Set a wall to hold up the floor above':'Let the app decide what the wall holds up';command({type:'setWall',level:selection.level??level,id:selection.id,patch:{support:on?true:null}});return;}
  if(b.dataset.wallLook){const o=object(),look=b.dataset.wallLook,at={level:selection.level??level,id:selection.id};if(!o)return;
@@ -1736,6 +1744,7 @@ document.addEventListener('change',e=>{
  const t=e.target;
  if(t.dataset.slider){guard(()=>{try{commitDesign({[t.dataset.slider]:Number(t.value)});}finally{if(preview){endPreview();sync({save:false,analyze:false});}}});return;}
  if(t.dataset.openingPosition!==undefined){guard(()=>command({type:'setOpening',level:selection.level??level,id:selection.id,patch:{position:Number(t.value)}}));return;}
+ if(t.dataset.roofPostShift!==undefined){guard(()=>roofPostChoice(t.value,t.dataset.roofPostShift));return;}
  if(t.dataset.postSlide!==undefined){guard(()=>{const o=object();if(!o)return;const ats=o.columns.map((c,i)=>i===Number(t.dataset.postSlide)?Number(t.value):c.at),r=sizeForPosts(project(),o.id,loadsFor(project()),ats);if(!r?.ok)throw Error(r?.reason??'The beam can’t span that far.');command({type:'setSupportPosts',level:selection.level??level,id:o.id,columns:r.columns,beam:r.beam});});return;}
  if(t.dataset.rename!==undefined){const kind=selection?.kind;if(kind==='room')updateObject('setRoom',{name:t.value.trim()||object().name});if(kind==='zone')updateObject('setZone',{name:t.value.trim()||object().name});return;}
  if(t.dataset.keep!==undefined){updateObject('setRoom',{locked:t.checked});announce(t.checked?'This room keeps its size when the house is resized.':'This room resizes with the house.');return;}

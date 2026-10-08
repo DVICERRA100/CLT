@@ -688,6 +688,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
       }
       if(selection?.id===support.id){const p=local(screen);svg('circle',{cx:p[0],cy:p[1],r:9,fill:COLORS.selected,stroke:'#fff9ed','stroke-width':2});label([screen[0],screen[1]-28],supportWords(support),COLORS.selected);screenHandles.push({kind:'support',id:support.id,level:target.selection.level,screen,world:target.point,radius:20});}
     }
+    drawRoofFraming(local,path);
     const markerRadius=rect.width>=760?12:18;
     for(const target of builderSpatialTargets(project,built,findings,{affectedIds})){
       if(inspection==='floor'&&target.selection.level!==level&&!(lowerContext&&target.selection.level<level))continue;
@@ -773,11 +774,31 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     viewer.setOptions({selectedId:selection?.kind==='part'?selection.id:pieces[0]?.id??null,selectedSupportAssemblyId:selection?.kind==='support'?selection.id:pieces.find(p=>p.supportAssemblyId)?.supportAssemblyId??null,selectedExteriorSegmentId:object?.source==='exterior'?object.exteriorId:null});
   }
   function choose(next){setSelection(next);onSelect?.(next?clone(next):null);}
+  // The roof's own framing (hip-framing.mjs: hip, valley and ridge beams, posts where roof lines meet) on the top floor's
+  // plan, drawn like the other overhead beams (dashed, with posts as solid dots) and picked by its line or dot.
+  function drawRoofFraming(local,path){
+    if(inspection!=='floor'||!built||!project||level!==project.architecture.floors.length)return;
+    const z=planeZ(),at=p=>atHeight(p,z);
+    for(const m of built.model.supports?.members??[]){
+      if(!m.hipRole||m.floorLevel!==level)continue;const selected=selection?.id===m.id,color=selected?COLORS.selected:COLORS.beam;
+      if(m.application==='column'){const c=at([(m.bounds.x0+m.bounds.x1)/2,(m.bounds.y0+m.bounds.y1)/2]),p=local(c);
+        svg('circle',{cx:p[0],cy:p[1],r:selected?8:5,fill:color,stroke:'#fff9ed','stroke-width':1.5,'data-roof-framing':m.id});
+        screenObjects.push({kind:'part',roofFraming:'post',id:m.id,level,center:c,point:c});continue;}
+      const f=(m.footprintPolygon??[]).map(at);if(f.length!==4)continue;
+      for(const [a,b] of [[f[0],f[1]],[f[3],f[2]]])path([a,b],{stroke:color,'stroke-width':selected?2.4:1.6,'stroke-dasharray':'7 4','data-roof-framing':m.id});
+      for(const [a,b] of [[f[0],f[3]],[f[1],f[2]]])path([a,b],{stroke:color,'stroke-width':1.6});
+      const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],line=[mid(f[0],f[3]),mid(f[1],f[2])];
+      screenObjects.push({kind:'part',roofFraming:'beam',id:m.id,level,line,center:mid(...line),points:f});
+    }
+  }
   function pickAt(clientX,clientY){
     if(!project)return null;drawOverlay();const point=[clientX,clientY],f=floor();
     const marker=screenFindingGroups.find(m=>distance(point,m.screen)<=m.radius);if(marker)return marker.count>1?{kind:'findingGroup',id:marker.id,level,marker:true}:{...marker.markers[0].selection,marker:marker.markers[0]};
     const handle=screenHandles.find(h=>distance(point,h.screen)<=h.radius);if(handle)return {...selection,handle};
-    // On a floor plan a door or window is picked before anything behind it.
+    // On a floor plan a post where roof lines meet (a small dot, often at a wall beside a door) is picked first when the
+    // pointer is right on it; then a door or window before anything behind it.
+    const roofPost=inspection==='floor'?screenObjects.filter(o=>o.roofFraming==='post').map(o=>({...o,distance:distance(point,o.center)})).sort((a,b)=>a.distance-b.distance)[0]:null;
+    if(roofPost?.distance<=9)return {kind:'part',id:roofPost.id,level:roofPost.level};
     if(inspection==='floor'){const opening=screenObjects.filter(o=>o.kind==='opening').find(o=>builderPointInPolygon(point,o.points)||distance(point,o.center)<=12);if(opening)return {kind:'opening',id:opening.id,level};}
     const physical=viewer.pickDetailsAt(clientX,clientY),physicalSelection=builderPhysicalSelection(project,physical,level);
     if(physicalSelection?.kind==='support'||physicalSelection?.kind==='column')return physicalSelection;
@@ -791,6 +812,8 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     // A dashed beam is picked by its line; a wall right under the pointer wins a tie.
     const beam=screenObjects.filter(o=>o.kind==='support'&&o.line).map(o=>({...o,distance:builderSegmentDistance(point,o.line[0],o.line[1]).distance})).sort((a,b)=>a.distance-b.distance)[0];
     if(beam?.distance<=8&&!(near?.distance<=beam.distance))return {kind:'support',id:beam.id,level:beam.level};
+    const roofBeam=screenObjects.filter(o=>o.roofFraming==='beam').map(o=>({...o,distance:builderSegmentDistance(point,o.line[0],o.line[1]).distance})).sort((a,b)=>a.distance-b.distance)[0];
+    if(roofBeam?.distance<=8&&!(near?.distance<=roofBeam.distance))return {kind:'part',id:roofBeam.id,level:roofBeam.level};
     if(near?.distance<=10)return {kind:near.kind,id:near.id,level};
     if(physical?.architecturalId&&physicalSelection)return physicalSelection;
     if(physical?.exteriorSegmentId){const wall=f.walls.find(w=>w.exteriorId===physical.exteriorSegmentId);if(wall)return selectionFor('wall',wall);}
