@@ -35,13 +35,14 @@ import {priceLineHTML,priceNoteHTML,priceSectionHTML,priceBreakdownHTML,priceCom
 import {lookOf,lookWith,describeLook} from './builder-look.mjs';
 import {lookFeatures,finishQuantities} from './builder-look-parts.mjs';
 import {lookStepHTML,finishesHTML} from './builder-look-ui.mjs';
+import {beamAlongEdge} from './builder-wall-beams.mjs';
 
 // Approximate prices from public online sources (data/pricing-approx.json). If the file is missing the app simply shows no price.
 let priceData=null;
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy=value=>structuredClone(value),num=(n,d=1)=>Number.isFinite(n)?n.toLocaleString(undefined,{maximumFractionDigits:d}):'Unavailable';
-const types={framed:'Stud wall',clt:'CLT wall',beam_posts:'Beam + posts',beam_clt:'Beam + CLT ends',mixed:'Mixed'};
+const types={framed:'Stud wall',clt:'CLT wall'};
 const toolHelp={select:'Click a room or wall to change it · drag walls to move them',house:'Middle-drag to pan · Shift + middle-drag to orbit · scroll to zoom',room:'Drag corner to corner to draw four walls · Esc cancels',wall:'Drag along the floor to draw a wall · a wall across a room splits it',beam:'Drag to draw a beam that holds up the floor or roof above · Esc stops',stair:'Click where the stair should go',column:'Click to place a column',zone:'Drag across the floor to keep an area free of posts and walls',door:'Click a wall to put a door in it',double_door:'Click a wall to put a double door in it',window:'Click a wall to put a window in it',orbit:'Drag to orbit · O again to stop',pan:'Drag to pan · H again to stop'};
 const toolIntro={door:'Point at a wall: the door shows where it will go, how far it is from each end, and which way it swings. The side of the wall you point from is the room it opens into. Click to place it.',double_door:'Point at a wall: the double door shows where it will go and how far it is from each end. Click to place it.',garage_door:'Point at an outside wall on the ground floor: the garage door shows where it will go. Click to place it, then pick its width and height.',window:'Point at a wall: the window shows where it will go and how far it is from each end. Click to place it.',room:'Drag from one corner to the opposite corner to draw four walls at once. Any space your walls close in is a room you can name.',wall:'Drag along the floor to draw a wall. A wall across a room splits it in two.',beam:'Drag where you want a beam. It holds up the floor above (or the roof, on the top floor), stops at the outside walls, and gets posts only where its ends rest on nothing. Panel ends overhead show where support is needed.',column:'Click inside the house to place a column.',zone:'Drag across the floor to mark an area where no posts or walls may go, such as a garage bay.'};
 let catalog,joints,session,canvas,store,storageAvailable=true,selection=null,level=1,tool='select',units='feet',drawer=null;
@@ -443,7 +444,7 @@ function patchHTML(el,html){
  scroller.scrollTop=scroll;if(key)el.querySelector(key)?.focus({preventScroll:true});
 }
 // ---- Edit menu next to the click (game-style); "More…" opens the full editor in the side panel. ----
-const wallWhat=(o,kind)=>{const stories=project().architecture.floors.length,carries=(selection?.level??level)<stories?'the floor above':'the roof';return kind==='exterior'?'CLT outside wall':o.bearing==='candidate'?({clt:'Load-bearing CLT wall',beam_posts:'Beam with posts',beam_clt:'Beam with CLT ends',mixed:'Mixed construction',framed:'Load-bearing stud wall'}[o.construction])+' · carries '+carries:'Stud wall · doesn’t carry the structure';};
+const wallWhat=(o,kind)=>{const stories=project().architecture.floors.length,carries=(selection?.level??level)<stories?'the floor above':'the roof';return kind==='exterior'?'CLT outside wall':o.bearing==='candidate'?({clt:'Load-bearing CLT wall',framed:'Load-bearing stud wall'}[o.construction])+' · carries '+carries:'Stud wall · doesn’t carry the structure';};
 const wallLength=w=>Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]);
 const garageWallFor=room=>floor().walls.filter(w=>w.source==='exterior'&&!w.open&&w.roomIds?.includes(room.id)&&wallLength(w)>=110).sort((a,b)=>wallLength(b)-wallLength(a))[0]??null;
 const openingWallOf=o=>{const f=getFloor(project(),selection?.level??level);return f.walls.find(w=>(Math.abs(w.a[1]-w.b[1])<1e-6?'x':'y')===o.axis&&Math.abs(w.a[o.axis==='x'?1:0]-o.center[o.axis==='x'?1:0])<1e-3&&o.center[o.axis==='x'?0:1]>=Math.min(w.a[o.axis==='x'?0:1],w.b[o.axis==='x'?0:1])-1e-3&&o.center[o.axis==='x'?0:1]<=Math.max(w.a[o.axis==='x'?0:1],w.b[o.axis==='x'?0:1])+1e-3);};
@@ -483,14 +484,15 @@ function objectMenuHTML(){
   // Builders see what the app made this wall and can lock it; homeowners only shape the plan.
   let builder='';
   if(builderView&&kind!=='exterior'&&!o.open){
-   const chips=[['auto','Auto'],['framed','Stud'],['clt','CLT'],['beam_posts','Beam + posts'],['beam_clt','Beam + CLT ends']].map(([v,t])=>v==='auto'?'<button data-action="release-wall" aria-pressed="'+!o.locked+'" title="Let the app choose">Auto</button>':'<button data-construction="'+v+'" aria-pressed="'+(o.locked?o.construction===v:false)+'">'+t+'</button>').join('');
+   // A beam is never a wall construction: a wall becomes a beam through its look ("Open, beam above") and the beam's own card.
+   const chips=[['auto','Auto'],['framed','Stud'],['clt','CLT']].map(([v,t])=>v==='auto'?'<button data-action="release-wall" aria-pressed="'+!o.locked+'" title="Let the app choose">Auto</button>':'<button data-construction="'+v+'" aria-pressed="'+(o.locked?o.construction===v:false)+'">'+t+'</button>').join('');
    builder='<div class="builder-line"><strong>'+esc(wallWhat(o,kind))+'</strong><span>'+(o.locked?'🔒 set by hand':'Auto')+'</span></div><div class="chips" role="group" aria-label="Build it as">'+chips+'</div>';
-  }else if(builderView)builder='<div class="builder-line"><strong>CLT outside wall</strong><span>Auto</span></div>';
+  }else if(builderView&&kind==='exterior')builder='<div class="builder-line"><strong>CLT outside wall</strong><span>Auto</span></div>';
   const title=kind==='exterior'?'Outside wall':names.length>1?names.join(' / '):names[0]?names[0]+' wall':'Wall';
   // How the wall looks is the owner's choice: painted drywall, exposed wood, or open (two rooms, no wall between them,
   // as in an open-plan kitchen). The app builds whatever the look needs; an outside wall chooses its inside face.
-  const look=o.open?'open':wallFinish(o),lookButton=(v,t)=>'<button data-wall-look="'+v+'" aria-pressed="'+(look===v)+'">'+t+'</button>';
-  const openChips=kind==='exterior'?'<p class="mini-label">Inside face</p><div class="segmented card-switch" role="group" aria-label="Inside face">'+lookButton('wood','Wood')+lookButton('painted','Painted')+'</div>':'<div class="segmented card-switch three" role="group" aria-label="How the wall looks">'+lookButton('painted','Painted')+lookButton('wood','Wood')+lookButton('open',o.bearing==='candidate'?'Open, beam above':'Open, no wall')+'</div>';
+  const look=o.open?'open':wallFinish(o),lookButton=(v,t)=>'<button data-wall-look="'+v+'" aria-pressed="'+(look===v)+'">'+t+'</button>',beamAbove=o.open&&kind!=='exterior'?beamAlongEdge(project(),selection?.level??level,o):null;
+  const openChips=kind==='exterior'?'<p class="mini-label">Inside face</p><div class="segmented card-switch" role="group" aria-label="Inside face">'+lookButton('wood','Wood')+lookButton('painted','Painted')+'</div>':'<div class="segmented card-switch three" role="group" aria-label="How the wall looks">'+lookButton('painted','Painted')+lookButton('wood','Wood')+lookButton('open',o.bearing==='candidate'||beamAbove?'Open, beam above':'Open, no wall')+'</div>'+(beamAbove?'<p class="menu-note">A beam above takes the wall’s place. <button data-select="'+esc(beamAbove.id)+'">Show the beam</button></p>':'');
   // Whether this wall holds up the floor above: the app decides, or the owner says it always does. Either way the card
   // says plainly whether panels overhead actually rest on it.
   let carry='';
@@ -620,8 +622,9 @@ function renderInspector(){
  if(o&&!drawing){
   if(kind==='wall'||kind==='exterior'){
    const stories=project().architecture.floors.length,carries=(selection.level??level)<stories?'the floor above':'the roof';
-   const what=kind==='exterior'?'CLT outside wall — part of the shell':o.bearing==='candidate'?({clt:'Load-bearing CLT wall',beam_posts:'Beam with posts',beam_clt:'Beam with CLT ends',mixed:'Mixed construction',framed:'Load-bearing stud wall'}[o.construction])+' — carries '+carries:'Stud wall — doesn’t carry the structure';
-   if(kind!=='exterior')html+='<section class="inspector-section auto-built"><h3>Built as</h3><p><strong>'+esc(what)+'</strong> · '+(o.locked?'🔒 set by hand':'Auto')+'</p><div class="construction-options">'+Object.entries(types).map(([value,label])=>'<button data-construction="'+value+'" aria-pressed="'+(o.locked&&o.construction===value)+'"><span class="construction-dot color-'+value+'"></span>'+label+'</button>').join('')+'</div>'+(o.locked?'<div class="button-row">'+action('release-wall','Unlock · let the app decide')+'</div>':'')+'</section>';
+   const what=kind==='exterior'?'CLT outside wall — part of the shell':o.open?'Open edge — no wall'+(beamAlongEdge(project(),selection.level??level,o)?', a beam above':''):o.bearing==='candidate'?({clt:'Load-bearing CLT wall',framed:'Load-bearing stud wall'}[o.construction])+' — carries '+carries:'Stud wall — doesn’t carry the structure';
+   if(kind!=='exterior'&&o.open)html+='<section class="inspector-section auto-built"><h3>Built as</h3><p><strong>'+esc(what)+'</strong></p></section>';
+   else if(kind!=='exterior')html+='<section class="inspector-section auto-built"><h3>Built as</h3><p><strong>'+esc(what)+'</strong> · '+(o.locked?'🔒 set by hand':'Auto')+'</p><div class="construction-options">'+Object.entries(types).map(([value,label])=>'<button data-construction="'+value+'" aria-pressed="'+(o.locked&&o.construction===value)+'"><span class="construction-dot color-'+value+'"></span>'+label+'</button>').join('')+'</div>'+(o.locked?'<div class="button-row">'+action('release-wall','Unlock · let the app decide')+'</div>':'')+'</section>';
    else html+='<section class="inspector-section auto-built"><p><strong>'+esc(what)+'</strong> · Auto</p></section>';
   }else if(kind==='support')html+=supportHTML(o);
   else if(kind==='part')html+=physicalHTML(o);
@@ -1709,7 +1712,7 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.snooze){attention.snooze(b.dataset.snooze);saveAttention();refreshSpatial();renderRecommendation();announce('Proposal quiet for five minutes. Its review concerns remain visible.');}
  if(b.dataset.askRestore){confirmRestore=b.dataset.askRestore;renderDrawer();return;}
  if(b.dataset.cancelRestore!==undefined){confirmRestore=null;renderDrawer();return;}
- if(b.dataset.restore){const v=store.listVariants().find(x=>x.id===b.dataset.restore);confirmRestore=null;openDrawer(null);selection=null;edited(()=>session.replace(store.restoreVariant(b.dataset.restore)),{label:'Opened “'+(v?.name??'a saved version')+'”'});toast('Opened “'+(v?.name??'the saved version')+'”');}
+ if(b.dataset.restore){const v=store.listVariants().find(x=>x.id===b.dataset.restore);confirmRestore=null;openDrawer(null);selection=null;edited(()=>session.replace(store.restoreVariant(b.dataset.restore),{asSaved:true}),{label:'Opened “'+(v?.name??'a saved version')+'”'});toast('Opened “'+(v?.name??'the saved version')+'”');}
  if(b.dataset.exportVariant)download('sterling-alternative.json',serializeBuilderProject(store.restoreVariant(b.dataset.exportVariant)));
  if(b.dataset.removeVariant){store.removeVariant(b.dataset.removeVariant);try{localStorage.removeItem('sterling-thumb:'+b.dataset.removeVariant);}catch{}renderDrawer();}
 }));
@@ -1798,7 +1801,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('form[data-autosubmit] input:not([type=checkbox]):not([type=radio])')){e.preventDefault();const form=e.target.form;guard(()=>submitForm(form));}});
 $('importFile').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
- try{if(file.size>10_000_000)throw Error('Choose a house JSON file under 10 MB.');const p=parseBuilderProject(await file.text());selection=null;keepSavedConstruction=true;edited(()=>session.replace(p));canvas.fit();announce('Imported house');}catch(err){error(err,'Import could not be completed');}finally{e.target.value='';}
+ try{if(file.size>10_000_000)throw Error('Choose a house JSON file under 10 MB.');const p=parseBuilderProject(await file.text());selection=null;keepSavedConstruction=true;edited(()=>session.replace(p,{asSaved:true}));canvas.fit();announce('Imported house');}catch(err){error(err,'Import could not be completed');}finally{e.target.value='';}
 };
 document.addEventListener('keydown',e=>{
  if(e.target.closest?.('input,select,textarea,[contenteditable]')){if(e.key==='Escape'){if(e.target.closest('#objectMenu')){e.target.blur();selectObject(null);return;}if(e.target.closest('.side-panel,#drawer'))e.target.blur();}return;}

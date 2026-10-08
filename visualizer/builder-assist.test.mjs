@@ -7,6 +7,7 @@ import {buildBuilderProject} from './builder-build.mjs';
 import {analyzeBuilderProject,compareBuilderProjects,validateBuilderAlternative,createRecommendationSession,isBuilderProposalCurrent} from './builder-assist.mjs';
 import {handleBuilderAnalysisMessage} from './builder-assist-worker.mjs';
 import * as assistance from './builder-assist.mjs';
+import {openWithBeam} from './builder-wall-beams.mjs';
 
 const catalog=JSON.parse(fs.readFileSync(new URL('../data/panels.json',import.meta.url))).records;
 const joints=JSON.parse(fs.readFileSync(new URL('./joints.json',import.meta.url)));
@@ -260,7 +261,7 @@ test('whole-building uncertainty and complete bearing information do not become 
   assert.equal(first.findings.find(finding=>finding.id==='builder-framing').scope,'global');
   const complete=beamProposal(first),completeFinding=analyze(complete.project).findings.find(finding=>finding.title==='Retained support needs engineering review');
   assert.equal(completeFinding.scope,'informational');assert.equal(completeFinding.spatial,false);
-  let partial=autoProject();const wall=interior(partial);partial=applyBuilderCommand(partial,{type:'setWall',level:1,id:wall.id,patch:{construction:'beam_posts',bearing:'candidate'}});
+  let partial=autoProject();const wall=interior(partial);partial=applyBuilderCommand(partial,{type:'setWall',level:1,id:wall.id,patch:{construction:'framed',bearing:'candidate'}});
   const local=analyze(partial).findings.find(finding=>finding.objectIds.includes(wall.id)&&finding.title==='Candidate support needs a transfer strategy');
   assert.equal(local.scope,'local');assert.equal(local.spatial,true);assert.equal(local.actionable,true);assert.match(local.presentation.summary,/Design needed/);
 });
@@ -363,11 +364,11 @@ test('framing-only opening swaps stay demand-only and disclose room opening whil
 
 test('panel correction can use an existing complete physical support while retaining all member identities and no capacity claim',()=>{
   let project=roomProject();const wall=interior(project);
-  project=applyBuilderCommand(project,{type:'setWall',level:1,id:wall.id,patch:{construction:'beam_posts',bearing:'candidate'}});
+  project=openWithBeam(project,1,[wall.id]);
   const result=analyze(project),proposal=assistance.selectBuilderAutoCorrection(project,result);assert.ok(proposal);
   assert.deepEqual(proposal.project.architecture,project.architecture);assert.deepEqual(proposal.project.shell.supportLayout,project.shell.supportLayout);
   assert.equal(proposal.deltas.beamCount,0);assert.equal(proposal.deltas.postCount,0);assert.equal(proposal.deltas.supportMemberVolumeIn3,0);
   assert.equal(proposal.deltas.after.unassignedCount,0);assert.equal(proposal.structuralApproval,false);
-  const after=analyze(proposal.project).findings.find(finding=>finding.objectIds.includes(wall.id)&&finding.scope==='informational');
+  const after=analyze(proposal.project).findings.find(finding=>finding.objectIds.includes('wallbeam-'+wall.id)&&finding.scope==='informational');
   assert.ok(after);assert.equal(after.spatial,false);assert.equal(after.actionable,false);assert.equal(after.structuralApproval,false);
 });

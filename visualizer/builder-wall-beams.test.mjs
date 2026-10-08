@@ -5,6 +5,7 @@ import {parseBuilderProject,serializeBuilderProject,getFloor,createBuilderProjec
 import {buildBuilderProject} from './builder-build.mjs';
 import {migrateWallBeams,openWithBeam,hasWallBeams,wallBeamId,LEGACY_BEAM_CONSTRUCTIONS} from './builder-wall-beams.mjs';
 import {defaults} from './model.mjs';
+import {createBuilderSession} from './builder-session.mjs';
 
 const catalog=JSON.parse(fs.readFileSync(new URL('../data/panels.json',import.meta.url))).records;
 const joints=JSON.parse(fs.readFileSync(new URL('./joints.json',import.meta.url)));
@@ -98,4 +99,12 @@ test('opening a line of walls with a beam is the same beam a saved beam wall bec
   assert.equal(getFloor(opened,1).walls.find(x=>x.id===w.id).open,true);assert.deepEqual(opened.shell.supportLayout,saved.shell.supportLayout);
   assert.deepEqual(opened.architecture.floors[0].rooms,p.architecture.floors[0].rooms);
   assert.throws(()=>openWithBeam(opened,1,[w.id]),/open already/);
+});
+
+test('an opened house is taken exactly as saved; its beams adapt from the next edit',()=>{
+  const s=createBuilderSession(createBuilderProject(),catalog,joints),p=load('family-kitchen-wall-posts');
+  s.replace(p,{asSaved:true});assert.deepEqual(s.getState().project.shell.supportLayout,p.shell.supportLayout);same('family-kitchen-wall-posts',s.getState().built);
+  // Like any beam the owner keeps, the next edit re-checks its size (the old wall-built beam was an unsized 6 × 12 placeholder).
+  const room=getFloor(p,1).rooms[0];s.command({type:'setRoom',level:1,id:room.id,patch:{name:'Den'}});
+  assert.equal(s.getState().project.shell.supportLayout.assemblies.find(a=>a.id.startsWith('wallbeam-')).beam.material,'glulam');
 });

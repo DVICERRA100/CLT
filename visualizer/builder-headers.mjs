@@ -15,11 +15,10 @@ const wallAxisName=w=>Math.abs(w.a[1]-w.b[1])<EPS?'length':'width';
 const openingAxisName=o=>o.axis==='x'?'length':'width';
 const inch=v=>Math.round(v*1000)/1000;
 
-/** What an opening sits in: 'clt', 'bearing_stud' (a stud wall that carries load), 'partition' (a stud wall that does not) or 'none' (a beam, not a wall). */
+/** What an opening sits in: 'clt', 'bearing_stud' (a stud wall that carries load) or 'partition' (a stud wall that does not). */
 export function openingHost(project,level,o){
   const floor=getFloor(project,level),wall=openingWall(floor,o);if(!wall)return null;
-  let c=wall.construction;
-  if(c==='mixed'){const q=wall.a[0]!==wall.b[0]?0:1,t=(o.center[q]-wall.a[q])/(wall.b[q]-wall.a[q]),seg=wall.segments.find(s=>t>=s.t0-EPS&&t<=s.t1+EPS)??wall.segments[0];c=seg.construction;}
+  const c=wall.construction;
   const kind=wall.source==='exterior'||c==='clt'?'clt':c==='framed'?(wall.bearing==='candidate'?'bearing_stud':'partition'):'none';
   return {wall,construction:c,kind,exterior:wall.source==='exterior',thicknessIn:kind==='clt'?(T[project.shell.wallPly]??4.125):FRAMED_IN};
 }

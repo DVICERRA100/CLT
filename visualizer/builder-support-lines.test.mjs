@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {applyBuilderCommand} from './builder-model.mjs';
+import {applyBuilderCommand,parseBuilderProject} from './builder-model.mjs';
 import {starterProject} from './builder-starters.mjs';
 import {applySliderPatch} from './builder-sliders.mjs';
 import {autoBuild} from './builder-autobuild.mjs';
@@ -101,29 +101,28 @@ test('line coverage joins touching stretches only',()=>{
   assert.deepEqual(lineCoverage([[0,140],[150,300]]),[[0,140],[150,300]]);
 });
 
-// One system underneath: a load-bearing wall built as a beam is the same kind of beam assembly as any other beam.
+// One system: a beam is always a beam assembly. A wall saved as a beam reads as an open edge with that beam above it.
 const plain=()=>{let p=starterProject('blank');p=applyBuilderCommand(p,{type:'setShell',shell:{...structuredClone(p.shell),storyHeights:[108,108],floorAxis:'length'}});return applySliderPatch(p,{length:360,width:300}).project;};
 const drawWall=(p,a,b)=>{const q=applyBuilderCommand(p,{type:'addWall',level:1,a,b});return [q,q.architecture.floors[0].walls.find(w=>w.source!=='exterior'&&String(w.a)===String(a)&&String(w.b)===String(b)).id];};
 const setWall=(p,id,patch)=>applyBuilderCommand(p,{type:'setWall',level:1,id,patch});
+// An older document whose wall was stored as a load-bearing beam on posts.
+const savedAsBeam=(p,id)=>{const raw=structuredClone(p);Object.assign(raw.architecture.floors[0].walls.find(w=>w.id===id),{construction:'beam_posts',bearing:'candidate'});return parseBuilderProject(JSON.stringify(raw));};
 
-test('a load-bearing wall built as a beam on posts is a derived beam assembly with the same members and quantities',()=>{
-  let [p,id]=drawWall(plain(),[180,24],[180,216]);p=setWall(p,id,{construction:'beam_posts',bearing:'candidate'});
-  const b=build(p),a=b.model.state.supportLayout.assemblies.find(x=>x.id==='architecture-1-'+id);
-  assert.ok(a&&a.kind==='beam_columns','the wall is a beam assembly underneath');assert.deepEqual(p.shell.supportLayout.assemblies.filter(x=>x.supportedFloor===2),[],'derived, never saved');
+test('a wall saved as a beam on posts reads as an open edge and the same beam assembly, members and quantities',()=>{
+  let [p,id]=drawWall(plain(),[180,24],[180,216]);p=savedAsBeam(p,id);
+  const b=build(p),a=p.shell.supportLayout.assemblies.find(x=>x.id==='wallbeam-'+id);
+  assert.ok(a&&a.kind==='beam_columns','the beam is a beam assembly, saved as one');assert.equal(p.architecture.floors[0].walls.find(w=>w.id===id).open,true);
   assert.equal(b.quantities.timber.beamCount,1);assert.equal(b.quantities.timber.postCount,2);
-  const parts=b.solids.parts.filter(x=>x.supportAssemblyId===a.id);assert.equal(parts.length,3);assert.ok(parts.every(x=>x.architecturalId===id&&x.floorLevel===1),'picked as the wall');
+  const parts=b.solids.parts.filter(x=>x.supportAssemblyId===a.id);assert.equal(parts.length,3);assert.ok(parts.every(x=>x.floorLevel===1),'picked as the beam');
   const len=a.end-a.start;assert.ok(Math.abs(b.quantities.timber.volumeIn3-(len*6*12+2*6*6*96))<1e-6);
-  // Alone it doesn't reach across; it says so the way a short beam does.
-  assert.equal(b.relationships.find(r=>r.architecturalId===id).eligibleForPanelBays,false);
-  assert.ok(b.findings.some(f=>f.id==='bearing-'+id&&f.title==='Candidate support needs a transfer strategy'));
-  // Not load-bearing, it stays an ordinary wall-built beam.
-  const n=build(setWall(p,id,{bearing:'nonbearing'}));assert.equal(n.model.state.supportLayout.assemblies.some(x=>x.id==='architecture-1-'+id),false);assert.equal(n.quantities.timber.beamCount,1);
+  // Alone it doesn't reach across, like any short beam.
+  assert.equal(b.relationships.find(r=>r.id==='relationship-'+a.id).eligibleForPanelBays,false);
 });
 
-test('a beam-on-posts wall and a stud wall on one line carry together, like any two supports',()=>{
-  let [p,beamWall]=drawWall(plain(),[180,0],[180,150]);p=setWall(p,beamWall,{construction:'beam_posts',bearing:'candidate'});
+test('a beam above an open edge and a stud wall on one line carry together, like any two supports',()=>{
+  let [p,beamWall]=drawWall(plain(),[180,0],[180,150]);p=savedAsBeam(p,beamWall);
   let [q,stud]=drawWall(p,[180,150],[180,300]);q=setWall(q,stud,{support:true});
-  const b=build(q);
-  for(const id of [beamWall,stud])assert.equal(b.relationships.find(r=>r.architecturalId===id).eligibleForPanelBays,true,id);
-  assert.equal(supportCarries(q,b,{wall:q.architecture.floors[0].walls.find(w=>w.id===beamWall),level:1}).carries,true);
+  const b=build(q),beam=q.shell.supportLayout.assemblies.find(a=>a.id==='wallbeam-'+beamWall);
+  assert.equal(b.relationships.find(r=>r.id==='relationship-'+beam.id).eligibleForPanelBays,true);assert.equal(b.relationships.find(r=>r.architecturalId===stud).eligibleForPanelBays,true);
+  assert.equal(supportCarries(q,b,{assembly:beam}).carries,true);
 });
