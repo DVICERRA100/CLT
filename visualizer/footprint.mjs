@@ -39,6 +39,13 @@ export function footprintEdges(state){const poly=effectiveFootprint(state),ids=i
 export function footprintBounds(state){const b=bounds(effectiveFootprint(state));return {...b,length:b.x1-b.x0,width:b.y1-b.y0};}
 export function rawFootprintAreaIn2(state){return area(effectiveFootprint(state));}
 export function recessCutRectangles(state){const result=[],U=state.ridge==='width'?state.width:state.length,V=state.ridge==='width'?state.length:state.width;for(const end of ['front','back']){const spec=state.recess?.[end];if(!spec)continue;const a=spec.segment===null?0:spec.segment.start,b=spec.segment===null?V:a+spec.segment.width,u0=end==='front'?0:U-spec.depth,u1=end==='front'?spec.depth:U,r=state.ridge==='width'?{x0:a,x1:b,y0:u0,y1:u1}:{x0:u0,x1:u1,y0:a,y1:b};result.push({...r,end,spec,polygon:rectangle(r)});}return result;}
+/**
+ * The shell as one floor sees it: a front or back setback that starts on a higher floor (recess startFloor) leaves this
+ * floor's end where it was. With no such setback this is the shell itself, so every existing house is unchanged.
+ */
+export function shellAtLevel(state,level){const r=state.recess;if(!r||!Number.isInteger(level))return state;
+  const keep=spec=>spec&&(spec.startFloor??1)<=level?spec:null,front=keep(r.front),back=keep(r.back);
+  return front===r.front&&back===r.back?state:{...state,recess:{front,back}};}
 export function effectiveEnclosure(state){const poly=effectiveFootprint(state),cuts=recessCutRectangles(state);if(!cuts.length)return poly;const loops=rectangleBoundaries(rectangleDifference(polygonRectangles(poly),cuts));if(loops.length!==1||area(loops[0])<=EPS)throw Error('Exterior enclosure: setbacks must leave one connected occupied outline without holes');validPolygon(loops[0],'Exterior enclosure',{maximum:256});return loops[0];}
 export function footprintAreaIn2(state){return isCustomFootprint(state)?area(effectiveEnclosure(state)):state.length*state.width;}
 function offsetInward(poly,inset){if(!inset)return poly.map(p=>[...p]);const edges=edgeRecords(poly,poly.map((_,i)=>String(i))),result=poly.map((p,i)=>{const previous=edges[(i+edges.length-1)%edges.length],current=edges[i];return p.map((v,j)=>v+inset*(previous.inwardNormal[j]+current.inwardNormal[j]));});validPolygon(result,'Occupied wall inset',{maximum:256});for(let i=0;i<result.length;i++){const e=edges[i],q=result[(i+1)%result.length],p=result[i];if((q[0]-p[0])*(e.end[0]-e.start[0])+(q[1]-p[1])*(e.end[1]-e.start[1])<=EPS||!pointInside(p,poly))throw Error('Exterior outline: a wing or neck is too narrow for the wall thickness');}return result;}

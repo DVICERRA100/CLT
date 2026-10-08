@@ -4,7 +4,10 @@ import {createBuilderCanvas} from './builder-canvas.mjs';
 import {createBuilderStore} from './builder-store.mjs';
 import {createRecommendationSession,compareBuilderProjects,isBuilderProposalCurrent,selectBuilderAutoCorrection} from './builder-assist.mjs';
 import {formatArchitectural,formatArchitecturalInput,formatFeetInches,parseArchitectural,parseInches} from './units.mjs';
-import {resizeFootprint,footprintPreset,effectiveEnclosure,enclosureEdges,setEnclosureWallLength,addFootprintStep} from './footprint.mjs';
+import {resizeFootprint,footprintPreset,effectiveEnclosure,enclosureEdges,setEnclosureWallLength,addFootprintStep,shellAtLevel} from './footprint.mjs';
+// Floor area of each floor (a setback that starts higher up leaves the floors below it whole), and their total.
+const floorAreaFt2=(s,level)=>polygonAreaFt2(effectiveEnclosure(shellAtLevel(s,level)));
+const totalAreaFt2=s=>s.storyHeights.reduce((n,_,i)=>n+floorAreaFt2(s,i+1),0);
 import {defaults} from './model.mjs';
 import {conciseBuilderFeedback} from './builder-feedback.mjs';
 import {holdsFor,releaseAndRun,describeHold,holdVerb} from './builder-holds.mjs';
@@ -14,7 +17,7 @@ import {autoBuild,defaultLoads,loadsFor,longestPublishedSpanIn} from './builder-
 import {openingStyleTiles} from './builder-opening-card.mjs';
 import {openingsBuilderHTML} from './builder-openings-view.mjs';
 import {styleInfo,styleName,styleShort,openingStyle} from './opening-styles.mjs';
-import {beamOptions,sizeForPosts,freshSupportId,beamWallPlan,sizedDrawnBeam,supportCarries,supportReach,postsClearOfStairs} from './builder-beams.mjs';
+import {beamOptions,sizeForPosts,freshSupportId,beamWallPlan,sizedDrawnBeam,supportCarries,supportReach,postsClearOfStairs,drawnBeamWords,stairwellOnLine} from './builder-beams.mjs';
 import {sizeSupports,BEAM_HEADROOM_IN} from './builder-sizing.mjs';
 import {GLULAM,DEFLECTION} from './beam-sizing.mjs';
 import {resizeHouse,resizeFromWallPush,changeShell,fitShape} from './builder-resize.mjs';
@@ -150,7 +153,7 @@ function floorChip(value){
 // The mode bar says what is going on and how to get out of it.
 function renderModeBar(){
  const bar=$('modeBar'),drawing=session&&!navTools.includes(tool);
- const names={room:'Drawing a box of walls · drag from corner to corner',wall:'Drawing a wall · drag along the floor',beam:'Drawing a beam · drag where it should go; it holds up the floor or roof above',stair:'Placing a stair · click where it should go',zone:'Keeping an area open · drag across the floor',column:'Placing a column · click inside the house',door:'Adding doors · point at a wall, click to place'+(placed?' · '+placed+' added':''),double_door:'Adding double doors · point at a wall, click to place',garage_door:'Adding a garage door · point at an outside wall'+(placed?' · '+placed+' added':''),window:'Adding windows · point at a wall, click to place'+(placed?' · '+placed+' added':'')};
+ const names={room:'Drawing a box of walls · drag from corner to corner',wall:'Drawing a wall · drag along the floor',beam:'Drawing a beam · drag across the arrows to hold up the panels above',stair:'Placing a stair · click where it should go',zone:'Keeping an area open · drag across the floor',column:'Placing a column · click inside the house',door:'Adding doors · point at a wall, click to place'+(placed?' · '+placed+' added':''),double_door:'Adding double doors · point at a wall, click to place',garage_door:'Adding a garage door · point at an outside wall'+(placed?' · '+placed+' added':''),window:'Adding windows · point at a wall, click to place'+(placed?' · '+placed+' added':'')};
  document.body.classList.toggle('drawing',Boolean(drawing));
  if(drawing){$('modeText').textContent=names[tool]+' · Esc to stop';$('exactEntry').hidden=!['room','wall','zone','column'].includes(tool);$('modeDone').textContent='Done';bar.hidden=false;bar.dataset.mode='drawing';}
  else if(comparison){$('modeText').textContent='Previewing a change';$('exactEntry').hidden=true;$('modeDone').textContent='Stop preview';bar.hidden=false;bar.dataset.mode='compare';}
@@ -199,6 +202,15 @@ function sync({save=true,analyze=true}={}){
  $('sizeLabel').textContent=dim(s.project.shell.length)+' × '+dim(s.project.shell.width)+' · '+num(polygonAreaFt2(effectiveEnclosure(s.project.shell)),0)+' ft² footprint';
  updateViewLabel();renderInspector();renderDrawer();renderHouse();renderResults();refreshSpatial();if(save)saveDraft();if(analyze&&builderView)scheduleAnalysis();
  if(!supportsPaused&&!currentSolve()&&pendingSolve?.inputSignature!==builderSignature(s.project))scheduleSolve();
+}
+// While supports wait in Rooms: what is actually waiting, in a sentence or two (or '').
+function supportsWaiting(){
+ const p=project(),built=current().built,limit=spanTables?longestPublishedSpanIn('floor',loadsFor(p),spanTables):null,out=[];
+ const idle=p.shell.supportLayout.assemblies.filter(a=>!a.id.startsWith('auto-')&&a.kind==='beam_columns'&&a.supportedFloor!=='roof'&&!supportCarries(p,built,{assembly:a}).carries).length;
+ const long=Number.isFinite(limit)?(built?.model?.pieces??[]).filter(x=>x.application==='floor'&&Number.isFinite(x.panelClearSpanIn)&&x.panelClearSpanIn>limit+.5).length:0;
+ if(idle)out.push(idle===1?'One of your beams isn’t holding anything up yet.':idle+' of your beams aren’t holding anything up yet.');
+ if(long)out.push((long===1?'A floor panel overhead (in red) reaches':long+' floor panels overhead (in red) reach')+' further than Sterling panels can.');
+ return out.length?' '+out.join(' '):'';
 }
 function edited(operation,{auto=false,label='',nav=false,roomNotes=false}={}){
  $('fixEvidence').hidden=true;movedKeys=[];
@@ -298,8 +310,11 @@ function addAndSelect(c){
  if(c.type==='addSupport'){const x=c.assembly,al=x.axis==='length'?0:1,pt=u=>{const q=[0,0];q[al]=u;q[1-al]=x.position;return q;};
   const r=sizedDrawnBeam(project(),c.level,pt(x.start),pt(x.end));if(r.reason&&!r.command){error(new Error(r.reason));return false;}
   editLabel='Drew a beam';command(r.command);setTool('select');selectObject({kind:'support',id:r.id,level:c.level});
-  const added=project().shell.supportLayout.assemblies.find(a=>a.id===r.id),carry=added&&added.supportedFloor!=='roof'?supportCarries(project(),current().built,{assembly:added}):{carries:true};
-  toast('Added a beam'+(r.posts?' with '+r.posts+' post'+(r.posts===1?'':'s'):' resting on the walls')+(r.replaced.length?'; it takes the place of the app’s beam there':'')+'.'+(r.ok?'':' '+r.reason)+(carry.carries?'':' '+carry.why+(carry.reach?' Its card can run it across.':'')));return;}
+  // The receipt says what the beam does now and, while supports wait in Rooms, offers the step that finishes the job.
+  const waiting=supportsPaused,words=drawnBeamWords(project(),r.drawn,{waiting}),stair=r.replaced.some(id=>id.startsWith('auto-stair-'));
+  const text='Added a beam'+(r.drawn.reached?' across the floor':'')+(r.posts?' on '+r.posts+' post'+(r.posts===1?'':'s'):'')+'; it '+words.text+'.'+(r.ok?'':' '+r.reason)+
+   (r.replaced.length?' It takes the place of the app’s '+(stair?'stair beam':'beam')+' there'+(waiting?'; Plan supports fills in around it.':'.'):'');
+  toast(text,{action:waiting&&(r.replaced.length||words.turns)?{name:'plan-supports',label:'Plan supports'}:null});return;}
  const kind=addedKinds[c.type];if(!kind){command(c);return;}
  const ids=()=>(getFloor(project(),c.level)?.[kind[1]]??[]).map(o=>o.id),before=new Set(ids());
  command(c);const id=ids().find(id=>!before.has(id));
@@ -342,10 +357,23 @@ function beamCardHTML(o,close){
  const name=o.id.startsWith('auto-ridge-')?'Ridge beam':o.id.startsWith('auto-stair-')?'Stair opening beam':o.id.startsWith('auto-porch-')?'Porch beam':'Beam';
  const holds=o.supportedFloor==='roof'?(o.id.startsWith('auto-porch-')?'the porch roof':'the roof'):'the floor above';
  let h='<header><strong>'+name+'</strong><small>'+dim(o.beam.width)+' × '+dim(o.beam.depth)+'</small>'+close+'</header>';
- h+='<p class="menu-note">Holds up '+holds+'. '+(auto?'Placed by the app; drag it on the plan or pick posts below to make it yours.':'Set by you; the app plans the rest around it.')+'</p>';
- // Whether panels overhead actually rest on it; a beam that stops short says so and can reach across in one click.
+ // Whether panels overhead actually rest on it comes first, with the one step that makes it carry.
  const c=o.supportedFloor==='roof'?{carries:true}:supportCarries(p,current().built,{assembly:o});
- if(!c.carries)h+='<div class="stair-fix"><p class="menu-note"><strong>Not carrying anything yet.</strong> '+esc(c.why)+'</p>'+(c.reach?'<button data-action="beam-reach">Reach across the floor ('+dim(c.reach[1]-c.reach[0])+')</button>':'')+'</div>';
+ h+='<p class="menu-note">'+(c.carries?'Holds up '+holds+'. ':'')+(auto?'Placed by the app; drag it on the plan or pick posts below to make it yours.':'Set by you; the app plans the rest around it.')+'</p>';
+ let releaseShown=false;
+ if(!c.carries){
+  // Along the panels it carries once they turn, but only if it reaches across; a stairwell on its line stops that.
+  const lv=selection?.level??level,reach=c.reach??supportReach(p,lv,o.axis,o.position),full=reach&&o.start<=reach[0]+12&&o.end>=reach[1]-12;
+  const blocked=reach&&!full&&stairwellOnLine(p,lv,o.axis,o.position,reach[0],reach[1]),turns=!auto&&o.axis===p.shell.floorAxis&&full;
+  const waiting=supportsPaused&&!currentSolve(),planning=solveBusy&&!supportsPaused;
+  const why=blocked?'It stops at the stairwell, so it doesn’t reach across the floor and the panels above can’t rest on it.':c.why;
+  const next=turns?(waiting?' Plan supports turns the floor panels to rest on it.':planning?' The app is turning the floor panels to rest on it…':' The floor panels can’t turn to rest on it here.'):blocked?' Move it clear of the stair, or let the app place it.':'';
+  h+='<div class="stair-fix" role="status"><p class="menu-note"><strong>Not holding anything up yet.</strong> '+esc(why+next)+'</p><div class="button-row">'+
+   (turns&&waiting?'<button class="primary" data-action="plan-supports">Plan supports</button>':'')+
+   (c.reach&&!blocked?'<button'+(turns&&waiting?'':' class="primary"')+' data-action="beam-reach">Reach across the floor ('+dim(c.reach[1]-c.reach[0])+')</button>':'')+
+   (!auto&&(blocked||!turns||!waiting)?'<button data-action="release-support">Let the app place it</button>':'')+'</div></div>';
+  releaseShown=!auto&&(blocked||!turns||!waiting);
+ }
  // A beam or a wall can hold up the same line: one click puts a wall under it, and Open on that wall brings a beam back.
  const asWall=beamWallPlan(p,o.id);
  h+='<p class="mini-label">Held up by</p><div class="segmented card-switch" role="group" aria-label="Held up by"><button aria-pressed="true">Beam</button><button data-action="beam-to-wall" aria-pressed="false"'+(asWall.reason?' disabled title="'+esc(asWall.reason)+'"':'')+'>Wall</button></div>'+
@@ -357,7 +385,7 @@ function beamCardHTML(o,close){
  if(opts.canFlush)h+='<p class="mini-label">On the wall below</p><div class="segmented card-switch" role="group" aria-label="Fit on the wall"><button data-beam-fit="flush" aria-pressed="'+(opts.fit==='flush')+'" title="No wider than the '+dim(opts.wallThicknessIn)+' wall it sits on">Flush with the wall</button><button data-beam-fit="proud" aria-pressed="'+(opts.fit!=='flush')+'">Wider than the wall</button></div>';
  h+='<p class="mini-label">Ends and posts connect with</p><div class="segmented card-switch" role="group" aria-label="Connection"><button data-beam-connector="hidden" aria-pressed="'+(opts.connector==='hidden')+'">Hidden connectors</button><button data-beam-connector="hanger" aria-pressed="'+(opts.connector==='hanger')+'">Exposed hangers</button></div><p class="menu-note">Sterling’s common connectors (Design Manual p. 23). The exact part and its capacity come from the engineer.</p>';
  if(o.columns.length&&!auto)h+='<p class="mini-label">Slide the posts</p>'+o.columns.map((c,i)=>'<input type="range" data-post-slide="'+i+'" min="'+Math.ceil(o.start)+'" max="'+Math.floor(o.end)+'" step="1" value="'+c.at+'" aria-label="Post '+(i+1)+' along the beam">').join('');
- if(!auto)h+='<div class="menu-actions"><button type="button" class="text-button" data-action="release-support">Let the app place it</button></div>';
+ if(!auto&&!releaseShown)h+='<div class="menu-actions"><button type="button" class="text-button" data-action="release-support">Let the app place it</button></div>';
  return h;
 }
 // Edits to a support the app placed make it the owner's first, in the same Undo step, and the selection follows it.
@@ -672,11 +700,11 @@ const porchIcon=(kind,end)=>{const x=end==='front'?4:28;let d='M4 4h32v18H4z';co
 const balconyIcon=(at,stories)=>{const h=Math.min(4,stories),fh=18/h;let g='<path d="M8 24V'+(24-h*fh)+'h24V24z"/>';for(let i=1;i<h;i++)g+='<path d="M8 '+(24-i*fh)+'h24" class="thin"/>';if(at)g+='<path d="M32 '+(24-(at-1)*fh)+'h5M37 '+(24-(at-1)*fh)+'v-4h-5" class="rail"/>';return '<svg viewBox="0 0 40 26" aria-hidden="true">'+g+'</svg>';};
 const roomTileIcons={living:'<path d="M3 15h18v4H3zM5 15v-4h14v4M7 11V8h10v3"/>',kitchen:'<path d="M4 4h16v16H4zM4 9h16M9 13h.5M15 13h.5"/>',dining:'<path d="M5 9h14M7 9v10M17 9v10M9 5h6"/>',bedroom:'<path d="M3 18v-7h18v7M3 14h18M6 11V8h5v3"/>',bath:'<path d="M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM7 12V6a2 2 0 0 1 4 0"/>',office:'<path d="M4 17h16M6 17V9h12v8M9 13h6"/>',garage:'<path d="M3 20V9l9-5 9 5v11M7 20v-7h10v7M7 16h10"/>',closet:'<path d="M6 3h12v18H6zM12 3v18M10 12h.5M14 12h.5"/>',laundry:'<path d="M5 3h14v18H5zM12 15a3 3 0 1 0 0-.1M8 6h2"/>',other:'<path d="M4 4h16v16H4z"/>'};
 function categoryHTML(){
- const p=project(),s=p.shell,stories=s.storyHeights.length,perFloor=polygonAreaFt2(effectiveEnclosure(s));
+ const p=project(),s=p.shell,stories=s.storyHeights.length,perFloor=floorAreaFt2(s,level),total=totalAreaFt2(s);
  if(category==='build')return '<h2>Build</h2><p class="builder-intro">How the app is building this house. Homeowners never see this step.</p><div class="segmented build-tabs" role="tablist">'+buildTabs.map(([k,t])=>'<button type="button" role="tab" data-build-tab="'+k+'" aria-pressed="'+(buildTab===k)+'">'+t+(k==='overrides'&&overrideCount()?' <small>'+overrideCount()+'</small>':'')+'</button>').join('')+'</div>'+(buildTab==='decisions'?'<div id="recommendation" class="suggestion" aria-label="Suggestion" hidden></div>':'')+'<div id="buildBody"></div>';
  if(category==='size'){
   const verts=s.footprint?.vertices?.length??4,shape=verts===4?'rectangle':verts===6?'l':verts===8?'stepped':'custom';
-  return '<h2>Shape</h2><div class="area-readout"><strong>'+num(perFloor*stories,0)+'</strong><span>ft²'+(stories>1?' on '+stories+' floors':'')+'</span></div>'+
+  return '<h2>Shape</h2><div class="area-readout"><strong>'+num(total,0)+'</strong><span>ft²'+(stories>1?' on '+stories+' floors':'')+'</span></div>'+
    slider('length','Length',s.length,{min:144,max:720,step:3,limits:['12′','60′']})+slider('width','Width',s.width,{min:120,max:480,step:3,limits:['10′','40′']})+
    '<h3>Outline</h3><div class="tiles three">'+[['rectangle','Box'],['l','L-shape'],['stepped','Stepped']].map(([k,t])=>tile('data-shape="'+k+'"',t,shape===k,shapeIcons[k].replace('viewBox="0 0 20 14"','viewBox="0 0 20 14" class="tile-icon"'))).join('')+'</div>';
  }
@@ -703,7 +731,11 @@ function categoryHTML(){
    if(r){
     h+=slider('recessDepth-'+end,'Depth',r.depth,{min:12,max:Math.max(24,Math.min(144,(s.ridge==='length'?s.length:s.width)/2)),step:1});
     if(r.segment)h+=slider('recessStart-'+end,'Starts at',r.segment.start,{min:0,max:Math.max(1,len-24),step:1})+slider('recessWidth-'+end,'Width',r.segment.width,{min:24,max:len,step:1});
-    h+='<p class="mini-label">Balcony above</p>'+(stories>1?'<div class="tiles four">'+tile('data-set="balcony-'+end+':0"','None',!r.balconyFloor,balconyIcon(0,stories))+s.storyHeights.slice(1).map((_,i)=>tile('data-set="balcony-'+end+':'+(i+2)+'"','Floor '+(i+2),r.balconyFloor===i+2,balconyIcon(i+2,stories))).join('')+'</div>':'<p class="note">Add a second floor to put a balcony here.</p>');
+    // Under the setback: an open porch, or rooms below with a balcony over them (box-shaped houses for now).
+    if(stories>1){const enclosed=Boolean(r.startFloor),boxy=!s.footprint;
+     h+='<p class="mini-label">Below it</p><div class="segmented card-switch" role="group" aria-label="Below the setback"><button data-set="below-'+end+':open" aria-pressed="'+!enclosed+'">Open porch</button><button data-set="below-'+end+':enclosed" aria-pressed="'+enclosed+'"'+(boxy||enclosed?'':' disabled title="A balcony over rooms needs a box-shaped house for now"')+'>Rooms, balcony above</button></div>'+
+      (enclosed?'<p class="note">The ground floor keeps this end; floor 2 steps back and its balcony sits on top of the rooms below.</p>':!boxy?'<p class="note">A balcony over rooms needs a box-shaped house for now.</p>':'');}
+    if(!r.startFloor)h+='<p class="mini-label">Balcony above</p>'+(stories>1?'<div class="tiles four">'+tile('data-set="balcony-'+end+':0"','None',!r.balconyFloor,balconyIcon(0,stories))+s.storyHeights.slice(1).map((_,i)=>tile('data-set="balcony-'+end+':'+(i+2)+'"','Floor '+(i+2),r.balconyFloor===i+2,balconyIcon(i+2,stories))).join('')+'</div>':'<p class="note">Add a second floor to put a balcony here.</p>');
    }
    h+='</section>';
   }
@@ -715,8 +747,8 @@ function categoryHTML(){
  const f=floor(),roomArea=f.rooms.reduce((n,r)=>n+polygonAreaFt2(r.polygon),0);
  let h='<h2>Rooms'+(p.architecture.floors.length>1?' · floor '+level:'')+'</h2><p class="rooms-intro">Draw walls on the plan. Every space they close in becomes a room; click it to name it.</p><div class="button-row draw-tools"><button type="button" class="primary" data-tool="wall" aria-pressed="'+(tool==='wall')+'">Draw walls</button><button type="button" data-tool="room" aria-pressed="'+(tool==='room')+'" title="Drag corner to corner for four walls at once">Box of walls</button></div>';
  // Supports wait here until the owner asks: beams drawn by hand stay, and the planner fills in around them on click.
- const stale=supportsPaused&&!currentSolve(),planning=solveBusy&&!supportsPaused;
- h+='<div class="supports-hold"><h3>Supports</h3><p class="menu-note">'+(planning?'Planning the supports…':stale?'On hold while you lay out rooms: your latest changes aren’t planned for yet. A panel overhead in red spans too far; put a wall or beam under it, or plan the supports.':'Planned for this layout. While you’re in Rooms they wait for you, so draw beams where you want them first.')+'</p>'+
+ const stale=supportsPaused&&!currentSolve(),planning=solveBusy&&!supportsPaused,waiting=stale?supportsWaiting():null;
+ h+='<div class="supports-hold"><h3>Supports</h3><p class="menu-note">'+(planning?'Planning the supports…':stale?'Waiting for you: what you change here isn’t planned yet.'+waiting+' Draw beams where you want them, then Plan supports fits the rest around them.':'Planned for this layout. While you’re in Rooms they wait for you, so draw beams where you want them first.')+'</p>'+
   '<div class="button-row"><button type="button" data-tool="beam" aria-pressed="'+(tool==='beam')+'">Draw a beam</button>'+(level<p.architecture.floors.length?'<button type="button" data-tool="stair" aria-pressed="'+(tool==='stair')+'">'+(getFloor(p,level).stairs?.length?'Add a stair':'Place a stair')+'</button>':'')+'<button type="button" data-action="plan-supports"'+(stale?' class="primary"':'')+(planning?' disabled':'')+'>Plan supports</button></div></div>';
  h+='<h3>On this floor</h3>'+(f.rooms.length||f.zones.length?'<div class="item-list">'+f.rooms.map(r=>{const issue=notices().some(n=>n.objectIds.length===1&&n.objectIds[0]===r.id);return '<button data-select="'+esc(r.id)+'" data-kind="room" aria-pressed="'+(selection?.id===r.id)+'"'+(r.locked?' title="Keeps its size when the house changes"':issue?' title="Needs a look"':'')+'><span>'+(issue?issueIcon:r.locked?lockIcon:'')+esc(r.name)+'</span><small>'+num(polygonAreaFt2(r.polygon),0)+' ft²'+(r.use?'':' · pick a type')+'</small></button>';}).join('')+f.zones.map(z=>'<button data-select="'+esc(z.id)+'" data-kind="zone" class="open-item" aria-pressed="'+(selection?.id===z.id)+'"><span>'+esc(z.name)+'</span><small>kept open</small></button>').join('')+'</div><p class="rooms-total"><span>Rooms</span><span>'+num(roomArea,0)+' of '+num(perFloor,0)+' ft²</span></p>':'<p class="empty">Pick a room above, then drag across the plan.</p>');
  return h;
@@ -769,7 +801,11 @@ function tilePatch(spec){
  if(key==='roof')return value==='flat'?{roof:'flat',pitch:0}:{roof:value,pitch:s.pitch||6};
  if(key==='ridge')return {ridge:value};
  const porch=/^porch-(front|back)$/.exec(key);
- if(porch){const end=porch[1],r=s.recess[end],recess={...copy(s.recess)};recess[end]=value==='none'?null:{depth:r?.depth??72,segment:value==='part'?(r?.segment??{start:0,width:Math.round(endLength(s)/2)}):null,balconyFloor:r?.balconyFloor??null,accessRequired:r?.accessRequired??true};return {recess};}
+ if(porch){const end=porch[1],r=s.recess[end],recess={...copy(s.recess)};recess[end]=value==='none'?null:{depth:r?.depth??72,segment:value==='part'?(r?.segment??{start:0,width:Math.round(endLength(s)/2)}):null,balconyFloor:r?.balconyFloor??null,accessRequired:r?.accessRequired??true,...(r?.startFloor?{startFloor:r.startFloor}:{})};return {recess};}
+ // What is under the setback: an open porch through every floor, or the ground floor's rooms with a balcony on top.
+ const below=/^below-(front|back)$/.exec(key);
+ if(below){const end=below[1],recess=copy(s.recess),r=recess[end];if(!r)throw Error('Choose a porch first');
+  if(value==='enclosed'){r.startFloor=2;r.balconyFloor=2;}else{delete r.startFloor;}return {recess};}
  const balcony=/^balcony-(front|back)$/.exec(key);
  if(balcony){const end=balcony[1],recess=copy(s.recess);if(recess[end])recess[end].balconyFloor=Number(value)||null;return {recess};}
  throw Error('Unknown choice '+spec);
@@ -798,7 +834,9 @@ function setStories(n){
  let next=p;
  for(const f of extra){for(const key of ['zones','columns'])for(const o of [...f[key]])next=applyBuilderCommand(next,{type:'remove',level:f.level,id:o.id});for(const w of f.walls.filter(w=>w.source!=='exterior'&&w.open!=='auto'))try{next=applyBuilderCommand(next,{type:'remove',level:f.level,id:w.id});}catch{}}
  const shell=withoutAutoSupports(next.shell);shell.storyHeights=Array.from({length:n},(_,i)=>shell.storyHeights[i]??shell.storyHeights.at(-1));
- for(const end of ['front','back'])if(shell.recess[end]?.balconyFloor>n)shell.recess[end].balconyFloor=null;
+ for(const end of ['front','back']){const r=shell.recess[end];if(!r)continue;
+  // A balcony over rooms needs a floor above them; with one floor left the setback goes back to an open porch.
+  if(r.startFloor>n){delete r.startFloor;r.balconyFloor=null;}else if(r.balconyFloor>n)r.balconyFloor=null;}
  next=applyBuilderCommand(next,{type:'setShell',shell});const before=next;next=addMissingStairs(next);const stairAdded=next!==before;changedKeys=['storyHeights'];if(level>n)level=n;edited(()=>session.replace(next,{allowAutomatic:true}),{auto:true,label:n+(n===1?' floor':' floors')});maybeFit();
  if(stairAdded)toast('Added a stair up to floor '+n+'. Select it to turn or move it.');
  else if(extra.length&&(rooms||extra.some(f=>f.walls.some(w=>w.source!=='exterior'))))toast('Removed floor'+(extra.length>1?'s ':' ')+extra.map(f=>f.level).join(' and ')+(rooms?' and its '+rooms+' room'+(rooms===1?'':'s'):'')+'.');
@@ -991,9 +1029,9 @@ function currentSolve(){return solveResult&&solveResult.signature===builderSigna
 // The right panel answers one question first — can this be built? — then shows how and what to order.
 // The homeowner sees their own numbers; construction appears only in builder view.
 function houseFacts(p=project()){
- const s=p.shell,perFloor=polygonAreaFt2(effectiveEnclosure(s)),floors=s.storyHeights.length,rooms=p.architecture.floors.flatMap(f=>f.rooms),openings=p.architecture.floors.flatMap(f=>f.openings??[]);
+ const s=p.shell,perFloor=floorAreaFt2(s,1),floors=s.storyHeights.length,rooms=p.architecture.floors.flatMap(f=>f.rooms),openings=p.architecture.floors.flatMap(f=>f.openings??[]);
  const count=use=>rooms.filter(r=>r.use===use).length;
- return {perFloor,total:perFloor*floors,floors,rooms:rooms.length,bedrooms:count('bedroom'),baths:count('bath'),doors:openings.filter(o=>o.kind!=='window').length,windows:openings.filter(o=>o.kind==='window').length};
+ return {perFloor,total:totalAreaFt2(s),floors,rooms:rooms.length,bedrooms:count('bedroom'),baths:count('bath'),doors:openings.filter(o=>o.kind!=='window').length,windows:openings.filter(o=>o.kind==='window').length};
 }
 // data-solving lets tests (and assistive tech hints) know when the background construction search is running.
 function renderResults(){if(!session)return;document.body.dataset.solving=String(Boolean(solveBusy));renderSummary();renderBuilderPanel();renderNotices();if(category==='rooms')renderHouse();}
@@ -1455,6 +1493,8 @@ function submitForm(form){
   for(const key of ['roof','ridge','floorAxis','wallPly','floorPly','roofPly','joint'])s[key]=form.elements.namedItem(key).value;
   s.pitch=s.roof==='flat'?0:nValue(form,'pitch');s.eaveOverhang=dValue(form,'eave');s.rakeOverhang=dValue(form,'rake');s.kerf=parseInches(form.elements.kerf.value);s.splinePanelGap=parseInches(form.elements.gap.value);s.splineThickness=form.elements.spline.value.trim()?parseInches(form.elements.spline.value):null;
   for(const end of ['front','back'])s.recess[end]=form.elements.namedItem(end+'Enabled').checked?{depth:dValue(form,end+'Depth'),segment:form.elements.namedItem(end+'Partial').checked?{start:dValue(form,end+'Start'),width:dValue(form,end+'Width')}:null,balconyFloor:Number(form.elements.namedItem(end+'Balcony').value)||null,accessRequired:form.elements.namedItem(end+'Access').checked}:null;
+  // Keep a balcony-over-rooms setback when its balcony floor is unchanged.
+  for(const end of ['front','back']){const was=project().shell.recess[end]?.startFloor;if(was&&s.recess[end]&&s.recess[end].balconyFloor===was&&was<=count)s.recess[end].startFloor=was;}
   s=resizeFootprint(s,{length:dValue(form,'length'),width:dValue(form,'width')});
   // Settings apply on every change, so skip commits that would not change the house.
   const before=project();if(JSON.stringify(s)===JSON.stringify(before.shell)&&Object.entries(r).every(([k,v])=>JSON.stringify(before.requirements[k]??(typeof v==='boolean'?false:undefined))===JSON.stringify(v)))return;

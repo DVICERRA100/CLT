@@ -153,8 +153,36 @@ export function withRidgeBeam(project){
   return {id,supportedFloor:'roof',axis:uAxis,position:at,start:a,end:b,kind:'beam_columns',beam:{...beam},columns:[{id:id+'-a',at:a+post/2,material:'glulam',width:post,depth:post},{id:id+'-b',at:b-post/2,material:'glulam',width:post,depth:post}]};});
  return applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:[...kept,...added]}}});
 }
-const STAIR_PREFIX=AUTO_SUPPORT_PREFIX+'stair-',HEADER_REACH_IN=12;
-const fixedSupport=a=>a.id.startsWith(RIDGE_PREFIX)||a.id.startsWith(PORCH_PREFIX)||a.id.startsWith(STAIR_PREFIX);
+const STAIR_PREFIX=AUTO_SUPPORT_PREFIX+'stair-',HEADER_REACH_IN=12,SETBACK_PREFIX=AUTO_SUPPORT_PREFIX+'setback-';
+/**
+ * A floor that steps back over an enclosed floor (recess startFloor) stands its new end wall on the slab above the
+ * rooms below, so a beam runs under that wall on the floor below, side wall to side wall, with posts only where a
+ * part-width setback ends in a room. The owner's walls under that line carry it instead and become load-bearing.
+ */
+export function withSetbackSupports(project){
+ const s=project.shell,kept=s.supportLayout.assemblies.filter(a=>!a.id.startsWith(SETBACK_PREFIX));
+ const ends=['front','back'].filter(e=>(s.recess?.[e]?.startFloor??1)>1);
+ if(!ends.length&&kept.length===s.supportLayout.assemblies.length)return project;
+ const ridgeX=s.ridge!=='width',U=ridgeX?s.length:s.width,V=ridgeX?s.width:s.length,t=WALL_T[s.wallPly]??4.125,axis=ridgeX?'width':'length',h=ridgeX?0:1;
+ const beam={material:'glulam',width:6,depth:12},post=6,added=[],bearingWalls=[];
+ for(const end of ends){
+  const spec=s.recess[end],below=spec.startFloor-1,floor=project.architecture.floors.find(f=>f.level===below);if(!floor)continue;
+  const position=end==='front'?spec.depth+t/2:U-spec.depth-t/2;
+  const a=spec.segment?spec.segment.start:0,b=spec.segment?a+spec.segment.width:V,start=Math.max(t,a),stop=Math.min(V-t,b);
+  const under=floor.walls.filter(w=>w.source!=='exterior'&&!w.open&&Math.abs(w.a[h]-w.b[h])<1e-6&&Math.abs(w.a[h]-position)<=HEADER_REACH_IN&&Math.max(w.a[1-h],w.b[1-h])>start&&Math.min(w.a[1-h],w.b[1-h])<stop);
+  const cover=under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]).sort((x,y)=>x[0]-y[0]);let reach=start;for(const [x,y] of cover)if(x<=reach+1e-6)reach=Math.max(reach,y);
+  if(reach>=stop-1e-6){for(const w of under)bearingWalls.push({level:below,id:w.id});continue;}
+  const id=SETBACK_PREFIX+end,columns=[];
+  if(start>t+1e-6)columns.push({id:id+'-1',at:start+post/2,material:'glulam',width:post,depth:post});
+  if(stop<V-t-1e-6)columns.push({id:id+'-2',at:stop-post/2,material:'glulam',width:post,depth:post});
+  added.push({id,supportedFloor:spec.startFloor,axis,position,start,end:stop,kind:'beam_columns',beam:{...beam},columns});
+ }
+ let next=applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:[...kept,...added]}}});
+ for(const {level,id} of bearingWalls){const w=next.architecture.floors.find(f=>f.level===level).walls.find(w=>w.id===id);
+  if(w.bearing!=='candidate')next=applyBuilderCommand(next,{type:'setWall',level,id,patch:{...(w.locked?{}:{construction:bearingConstruction(w)}),bearing:'candidate',segments:[]}});}
+ return next;
+}
+const fixedSupport=a=>a.id.startsWith(RIDGE_PREFIX)||a.id.startsWith(PORCH_PREFIX)||a.id.startsWith(STAIR_PREFIX)||a.id.startsWith(SETBACK_PREFIX);
 function withoutFixedSupports(p){const list=p.shell.supportLayout.assemblies,kept=list.filter(a=>!fixedSupport(a));return kept.length===list.length?p:applyBuilderCommand(p,{type:'setShell',shell:{...clone(p.shell),supportLayout:{...clone(p.shell.supportLayout),assemblies:kept}}});}
 /**
  * Where a stairwell's edges cross the floor panels' span: for each line, the stretches of it that have the stairwell on
@@ -206,12 +234,17 @@ export function withStairHeaders(project){
    const [lo,hi]=spanX?[d.y0,d.y1]:[d.x0,d.x1];
    // Walls below that cross the header line: along y (spanX) they run in x, and the reverse.
    const cross=(lower?.walls??[]).filter(w=>!w.open&&Math.abs(w.a[1-h]-w.b[1-h])<1e-6&&Math.min(w.a[h],w.b[h])<at&&Math.max(w.a[h],w.b[h])>at),lines=cross.map(w=>w.a[1-h]);
-   const start=Math.max(lo,stop.down,...lines.filter(v=>v<=o0+1e-6)),end=Math.min(hi,stop.up,...lines.filter(v=>v>=o1-1e-6)),id=STAIR_PREFIX+st.id+'-'+names[i];
+   // The owner's beams on this floor: one crossing the header's line stops it at its face (beams can't cross); one
+   // running along the line within reach carries that stretch of the cut edge, like a wall there.
+   const owned=kept.filter(a=>!isAutoSupport(a)&&a.kind==='beam_columns'&&a.supportedFloor===f.level+1);
+   const across=owned.filter(a=>a.axis!==axis&&a.start<at-1e-6&&a.end>at+1e-6),faces=across.flatMap(a=>[a.position-(a.beam?.width??6)/2,a.position+(a.beam?.width??6)/2]);
+   const start=Math.max(lo,stop.down,...lines.filter(v=>v<=o0+1e-6),...faces.filter(v=>v<=o0+1e-6)),end=Math.min(hi,stop.up,...lines.filter(v=>v>=o1-1e-6),...faces.filter(v=>v>=o1-1e-6)),id=STAIR_PREFIX+st.id+'-'+names[i];
    // A wall or support line just beside this edge already carries the cut panel ends (a short overhang): the person's
    // walls there become load-bearing, and the header only spans what they leave, usually just across the stair.
    const carried=v=>Math.abs(v-at)<=HEADER_REACH_IN;
    const under=(lower?.walls??[]).filter(w=>w.source!=='exterior'&&!w.open&&(!w.locked||w.bearing==='candidate')&&Math.abs(w.a[h]-w.b[h])<1e-6&&carried(w.a[h])&&Math.max(w.a[1-h],w.b[1-h])>start+1e-6&&Math.min(w.a[1-h],w.b[1-h])<end-1e-6);
-   const cover=under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]).sort((a,b)=>a[0]-b[0]);
+   const wallCover=under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]);
+   const cover=[...wallCover,...owned.filter(a=>a.axis===axis&&carried(a.position)&&a.end>start+1e-6&&a.start<end-1e-6).map(a=>[a.start,a.end])].sort((a,b)=>a[0]-b[0]);
    if(kept.some(a=>a.supportedFloor===f.level+1&&a.axis===axis&&carried(a.position)&&a.start<=start+1e-6&&a.end>=end-1e-6))return;
    // Only the stairwell's own edge needs carrying; a header bridges each stretch of it the walls leave, from the
    // nearest wall end (or the original end) on each side.
@@ -220,7 +253,7 @@ export function withStairHeaders(project){
    for(const w of under)bearingWalls.push({level:f.level,id:w.id});
    // A post at an interior wall stands in the wall line, out of the room and the stair; one at the stairwell stands just
    // short of it; an end that rests on one of the person's walls needs none.
-   const onWall=v=>cover.some(([a,b])=>v>=a-1e-6&&v<=b+1e-6);
+   const onWall=v=>wallCover.some(([a,b])=>v>=a-1e-6&&v<=b+1e-6);
    const postAt=(v,dir)=>v===stop[dir]?v-(dir==='up'?1:-1)*post/2:dir==='down'?(v>lo+1e-6?v:v+post/2):(v<hi-1e-6?v:v-post/2);
    // A sliver the walls leave is a short overhang off their ends, not a beam.
    gaps.filter(([g0,g1],k)=>g1-g0>post&&!(k&&Math.abs(gaps[k-1][1]-g1)<1e-6)).forEach(([g0,g1],k)=>{const gid=id+(k?'-'+(k+1):''),columns=[];
@@ -271,6 +304,7 @@ function evaluate(project,catalog,joints,spanTables,locks){
  // The ridge beam, porch posts and stair headers follow from the design; if one cannot be placed it is reported.
  let porchProblem=false,ridgeProblem=false,stairProblem=false;
  try{project=withStairHeaders(project);}catch{stairProblem=true;}
+ try{project=withSetbackSupports(project);}catch{}
  try{project=withRidgeBeam(project);}catch{ridgeProblem=project.shell.roof==='gable';}
  try{project=withPorchSupports(project);}catch{porchProblem=porchesNeedingSupport(project.shell).length>0;}
  project=withoutDuplicatesOfOwned(project);
@@ -307,13 +341,17 @@ function evaluate(project,catalog,joints,spanTables,locks){
 }
 /**
  * Walls the owner says hold up the floor above that the plan does not use as a support line: no line that panels rest
- * on runs along them (the panels run the same way as the wall, or the wall's line was not carried through).
+ * on runs along them (the panels run the same way as the wall, or the wall's line was not carried through). Beams the
+ * owner drew or kept count the same way: a plan that leaves one holding nothing ranks below one that turns the panels to
+ * rest on it.
  */
 export function ignoredSupportWalls(p,built){
  const lines=built?.model?.supports?.bearingLines??[];let n=0;
  for(const f of p.architecture.floors)for(const w of f.walls){if(!w.support||w.open)continue;
   const q=Math.abs(w.a[1]-w.b[1])<1e-6?0:1,axis=q===0?'length':'width',target=f.level<p.shell.storyHeights.length?f.level+1:'roof';
   if(!lines.some(l=>l.eligibleForPanelBays&&l.axis===axis&&l.supportedFloor===target&&Math.abs(l.position-w.a[1-q])<=6))n++;}
+ for(const a of p.shell.supportLayout.assemblies)if(!isAutoSupport(a)&&a.kind==='beam_columns'&&a.supportedFloor!=='roof'&&
+  !lines.some(l=>l.eligibleForPanelBays&&(l.id==='bearing-'+a.id||l.id.startsWith('bearing-'+a.id+'-'))))n++;
  return n;
 }
 function countBearingWalls(p){return p.architecture.floors.reduce((n,f)=>n+f.walls.filter(w=>w.source!=='exterior'&&w.bearing==='candidate').length,0)+p.shell.supportLayout.assemblies.filter(a=>a.kind==='bearing_wall').length;}

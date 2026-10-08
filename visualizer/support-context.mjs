@@ -76,7 +76,9 @@ export function createSupportContext(state,options={}){
       x0:t,x1:s.length-t,y0:t,y1:s.width-t,
       source:{kind:'conceptual_geometry',interpretation:'Interstory slab inside exterior walls; bearing and fasteners unresolved'}}));
   const rectangles=createOccupiedPlanDomains(s,{wallThickness:t});
-  const occupiedDomains=stories.flatMap(st=>rectangles.map((r,i)=>{
+  // Each story's own occupied area: a setback that starts higher up leaves the floors below it whole.
+  const perStory=['front','back'].some(e=>(s.recess?.[e]?.startFloor??1)>1);
+  const occupiedDomains=stories.flatMap(st=>(perStory?createOccupiedPlanDomains(s,{wallThickness:t,storyIndex:st.index}):rectangles).map((r,i)=>{
     const polygon=r.polygon.map(p=>[p[0],p[1],st.baseZ]);
     return {...r,id:`occupied-story-${st.index+1}-${i+1}`,storyIndex:st.index,ownerStoryIndex:st.index,baseZ:st.baseZ,polygon};
   }));

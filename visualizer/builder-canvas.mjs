@@ -1,6 +1,6 @@
 import {createViewer,viewerPieceVisible,viewerOwnerFloorNumber} from './viewer.mjs';
 import {applyBuilderCommand,getFloor,getFloorSupports,builderSupportLevel,snapBuilderPoint,wallFinish,placeOpening,openingDefaults,openingWall} from './builder-model.mjs';
-import {enclosureEdges,pushEnclosureWall,effectiveEnclosure} from './footprint.mjs';
+import {enclosureEdges,pushEnclosureWall,effectiveEnclosure,shellAtLevel} from './footprint.mjs';
 import {formatArchitectural,formatFeetInches} from './units.mjs';
 import {conciseBuilderFeedback} from './builder-feedback.mjs';
 import {ShapeUtils,Vector2} from './vendor/three.module.js';
@@ -8,7 +8,7 @@ import {ShapeUtils,Vector2} from './vendor/three.module.js';
 const SVG='http://www.w3.org/2000/svg';
 import {resizeFromWallPush} from './builder-resize.mjs';
 import {stairGeometry,stairBoxes,fitStairNear,stairAt} from './builder-stairs.mjs';
-import {drawnBeam,supportCarries} from './builder-beams.mjs';
+import {drawnBeam,drawnBeamWords,supportCarries} from './builder-beams.mjs';
 import {openingStyle} from './opening-styles.mjs';
 import {styled3D,styledPlan} from './builder-opening-draw.mjs';
 import {lookDisplayParts} from './builder-look-parts.mjs';
@@ -26,8 +26,8 @@ export function builderPointInPolygon(point,polygon){let inside=false;for(let i=
 export function builderSegmentDistance(point,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],denom=dx*dx+dy*dy,t=denom?Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/denom)):0;return {distance:distance(point,[a[0]+t*dx,a[1]+t*dy]),t};}
 export function builderPolygonArea(polygon){return Math.abs(polygon.reduce((sum,a,i)=>{const b=polygon[(i+1)%polygon.length];return sum+a[0]*b[1]-a[1]*b[0];},0))/2;}
 /** The nearest point of the house outline to p, or p itself when it is inside. */
-export function builderInsideHouse(project,p){
-  const outline=effectiveEnclosure(project.shell);if(builderPointInPolygon(p,outline))return [...p];
+export function builderInsideHouse(project,p,level=null){
+  const outline=effectiveEnclosure(shellAtLevel(project.shell,level));if(builderPointInPolygon(p,outline))return [...p];
   let best=null;
   for(let i=0;i<outline.length;i++){const a=outline[i],b=outline[(i+1)%outline.length],d=[b[0]-a[0],b[1]-a[1]],len2=d[0]*d[0]+d[1]*d[1]||1;
     const t=Math.max(0,Math.min(1,((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1])/len2)),q=[a[0]+d[0]*t,a[1]+d[1]*t],dist=Math.hypot(q[0]-p[0],q[1]-p[1]);
@@ -40,7 +40,7 @@ export function builderInsideHouse(project,p){
  * options.wallTolerance), or failing that to the enabled grid, without letting the grid push it outside again.
  */
 export function builderCanvasSnapPoint(project,level,input,options={}){
-  const inside=builderInsideHouse(project,input);
+  const inside=builderInsideHouse(project,input,level);
   const result=snapBuilderPoint(project,level,inside,options);if(options.enabled===false||options.altKey){result.point=inside;return result;}
   const grid=options.grid??12,tol=Math.max(options.tolerance??6,options.wallTolerance??0),floor=getFloor(project,level);
   for(let q=0;q<2;q++){const axis=q===0?'x':'y';
@@ -53,7 +53,7 @@ export function builderCanvasSnapPoint(project,level,input,options={}){
     if(!guide){result.point[q]=Math.round(inside[q]/grid)*grid;result.guides.push({axis,value:result.point[q],kind:'grid',objectId:null});}
   }
   // The grid may step past the outside wall; the wall wins.
-  const back=builderInsideHouse(project,result.point);
+  const back=builderInsideHouse(project,result.point,level);
   if(back[0]!==result.point[0]||back[1]!==result.point[1]){result.point=back;result.guides=result.guides.filter(g=>g.kind!=='grid');}
   return result;
 }
@@ -303,11 +303,12 @@ export function builderGestureCommand(project,level,gesture,point){
     return {type:'addWall',level,a:[...a],b};
   }
   if(gesture.kind==='column')return {type:'addColumn',level,point:p};
-  // A beam is drawn like a wall, straight along its main direction; it holds up the floor or roof just above.
+  // A beam is drawn like a wall, straight along its main direction; it holds up the floor or roof just above. The
+  // command carries the stroke as drawn; the beam runs wall to wall from it when it is added (drawnBeam).
   if(gesture.kind==='beam'){
     const b=Math.abs(p[0]-a[0])>=Math.abs(p[1]-a[1])?[p[0],a[1]]:[a[0],p[1]],drawn=drawnBeam(project,level,a,b);
     if(drawn.reason)throw Error(drawn.reason);
-    return {type:'addSupport',level,assembly:drawn.assembly};
+    return {type:'addSupport',level,assembly:{...drawn.assembly,start:drawn.drawn[0],end:drawn.drawn[1]}};
   }
   const object=gesture.object;
   if(gesture.kind==='moveSupport')return {type:'moveSupport',level,id:object.id,delta:p.map((v,i)=>round(v-a[i]))};
@@ -410,7 +411,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
   function worldToScreen(point,atLevel=level){return viewer?.projectPoint([point[0],point[1],point[2]??baseZ(atLevel)+.6]).slice(0,2)??null;}
   function screenToWorld(clientX,clientY,atLevel=level){return viewer?.pointOnPlane(clientX,clientY,baseZ(atLevel)+.6)?.slice(0,2)??null;}
   // What a support is for, in house words: never its internal identity.
-  const supportWords=a=>{const what=a.id.startsWith('auto-ridge-')?'Ridge beam':a.id.startsWith('auto-stair-')?'Stair opening beam':a.id.startsWith('auto-porch-')?'Porch posts':a.kind==='bearing_wall'?'Load-bearing wall':(a.columns?.length?'Beam and posts':'Beam');return what+' · holds up '+(a.supportedFloor==='roof'?'the roof':'floor '+a.supportedFloor);};
+  const supportWords=a=>{const what=a.id.startsWith('auto-ridge-')?'Ridge beam':a.id.startsWith('auto-stair-')?'Stair opening beam':a.id.startsWith('auto-porch-')?'Porch posts':a.kind==='bearing_wall'?'Load-bearing wall':(a.columns?.length?'Beam and posts':'Beam');return what+(a.kind==='beam_columns'&&a.supportedFloor!=='roof'&&!a.id.startsWith('auto-stair-')&&!carriesNow(a)?' · not holding anything up yet':' · holds up '+(a.supportedFloor==='roof'?'the roof':'floor '+a.supportedFloor));};
   const atHeight=(point,z)=>viewer.projectPoint([point[0],point[1],z]).slice(0,2);
   const findObject=(id,atLevel=selection?.level??level)=>{const f=project&&getFloor(project,atLevel);return f&&[...f.walls,...f.rooms,...f.columns,...f.zones,...(f.openings??[]),...(f.stairs??[]),...getFloorSupports(project,atLevel)].find(o=>o.id===id);};
   const selectionFor=(kind,object)=>({kind:kind==='wall'&&object.source==='exterior'?'exterior':kind,id:object.id,level});
@@ -496,7 +497,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     for(const room of f.rooms)items.push(polygonAnnotation(room.polygon,planeZ(),COLORS.room,selection?.id===room.id ? .18:.06));
     for(const zone of f.zones)items.push(polygonAnnotation(zone.polygon,planeZ()+.1,COLORS.zone,.16));
     if(snap.enabled){
-      const boundary=effectiveEnclosure(project.shell),xs=boundary.map(p=>p[0]),ys=boundary.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),grid=Math.max(1,snap.grid);
+      const boundary=effectiveEnclosure(shellAtLevel(project.shell,level)),xs=boundary.map(p=>p[0]),ys=boundary.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),grid=Math.max(1,snap.grid);
       // Draw the actual editable-floor grid; cap density for large plans.
       const step=grid*Math.max(1,Math.ceil(Math.max(maxX-minX,maxY-minY)/grid/64));
       for(let x=Math.ceil(minX/step)*step;x<=maxX;x+=step)items.push({points:[[x,minY,planeZ()],[x,maxY,planeZ()]],color:'#7b998d',opacity:.12,depthTest:false});
@@ -563,11 +564,19 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     // Panels overhead: every panel of the floor (or roof) just above, outlined, with its two ends drawn solid, because
     // each end must land on a wall or beam. A floor panel longer than any published Sterling panel can span at these
     // loads is red, with its span, so it is clear where another support is needed.
-    if(inspection==='floor'&&panelsAbove&&built?.model){
+    // While a beam is being drawn or is selected, arrows show which way those panels run: a beam across them holds
+    // them up, one along them does not (until the app turns them).
+    const beamContext=tool==='beam'||selection?.kind==='support';
+    if(inspection==='floor'&&(panelsAbove||beamContext)&&built?.model){
       const top=level>=project.architecture.floors.length,above=built.model.pieces.filter(x=>top?x.application==='roof':x.application==='floor'&&(x.supportedFloor??x.storyIndex+2)===level+1);
       for(const x of above){
         const pts=x.polygon.map(v=>[v[0],v[1]]),l=[x.lengthAxis[0],x.lengthAxis[1]],n=Math.hypot(...l)||1,t=v=>(v[0]*l[0]+v[1]*l[1])/n;
         const ts=pts.map(t),t0=Math.min(...ts),t1=Math.max(...ts),span=x.panelClearSpanIn??(t1-t0),long=!top&&Number.isFinite(span)&&Number.isFinite(panelSpanLimit)&&span>panelSpanLimit+.5;
+        if(beamContext){const mid=pts.reduce((m,v)=>[m[0]+v[0]/pts.length,m[1]+v[1]/pts.length],[0,0]),u=[l[0]/n,l[1]/n],half=Math.min((t1-t0)*.3,42);
+          const a=local(atHeight([mid[0]-u[0]*half,mid[1]-u[1]*half],planeZ())),b=local(atHeight([mid[0]+u[0]*half,mid[1]+u[1]*half],planeZ())),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+          const head=(tip,dir)=>[[tip[0]-dir*8*Math.cos(ang+.5),tip[1]-dir*8*Math.sin(ang+.5)],tip,[tip[0]-dir*8*Math.cos(ang-.5),tip[1]-dir*8*Math.sin(ang-.5)]];
+          const color=long?'#c0392b':'#4f6b5d';svg('path',{d:'M'+a.join(' ')+'L'+b.join(' ')+'M'+head(b,1).map(q=>q.join(' ')).join('L')+'M'+head(a,-1).map(q=>q.join(' ')).join('L'),stroke:color,'stroke-width':1.6,'stroke-opacity':.75,fill:'none','stroke-linecap':'round','class':'panel-direction'});}
+        if(!panelsAbove)continue;
         path(pts.map(P=>atHeight(P,planeZ())),{stroke:long?'#c0392b':'#6f7f75','stroke-width':long?2:1,'stroke-opacity':long?.9:.5,'stroke-dasharray':long?'none':'3 3',fill:long?'#c0392b':'none','fill-opacity':long?.06:0},true);
         for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],end=[t0,t1].find(e=>Math.abs(t(a)-e)<.5&&Math.abs(t(b)-e)<.5);
           if(end!==undefined)path([atHeight(a,planeZ()),atHeight(b,planeZ())],{stroke:long?'#c0392b':'#2f3d35','stroke-width':2.4,'stroke-opacity':.85});}
@@ -721,7 +730,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
       }
     }
     if(preview?.points?.length){
-      const color=preview.valid?COLORS.selected:COLORS.invalid,points=preview.points.map(p=>atHeight(p,planeZ()+1));
+      const color=preview.valid?(preview.tone==='idle'?'#7d7396':COLORS.selected):COLORS.invalid,points=preview.points.map(p=>atHeight(p,planeZ()+1));
       path(points,{stroke:color,'stroke-width':3,'stroke-dasharray':preview.valid?'none':'7 4',fill:points.length>2?color:'none','fill-opacity':.1},points.length>2);
       const center=points.reduce((s,p)=>[s[0]+p[0]/points.length,s[1]+p[1]/points.length],[0,0]);
       const rawText=preview.message||preview.dimensions?.text||'',text=preview.valid===false?conciseBuilderFeedback(rawText,project):rawText;if(text)label([center[0],center[1]+28],text,color,preview.valid?'#fff7e9':'#fff0ef');
@@ -801,7 +810,13 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     const g=gesture;let points=[],dimensions={};
     if(['room','zone'].includes(g.kind)){points=builderRectangle(command.a,command.b);const width=Math.abs(command.a[0]-command.b[0]),depth=Math.abs(command.a[1]-command.b[1]);dimensions={width,depth,areaFt2:width*depth/144,text:`${(width*depth/144).toFixed(1)} ft²`};}
     else if(g.kind==='wall'){points=[command.a,command.b];dimensions={length:distance(...points),text:dimension(distance(...points))};}
-    else if(g.kind==='beam'){const x=command.assembly,al=x.axis==='length'?0:1,pt=u=>{const q=[0,0];q[al]=u;q[1-al]=x.position;return q;};points=[pt(x.start),pt(x.end)];dimensions={length:x.end-x.start,text:'Beam · '+dimension(x.end-x.start)};}
+    else if(g.kind==='beam'){
+      // The beam as it will be added: wall to wall along the stroke, with what it will hold up in words.
+      const x=command.assembly,al=x.axis==='length'?0:1,pt=u=>{const q=[0,0];q[al]=u;q[1-al]=x.position;return q;},d=drawnBeam(project,g.level,pt(x.start),pt(x.end));
+      const run=d.assembly??x,words=d.assembly?drawnBeamWords(project,d):{ok:true,text:''};points=[pt(run.start),pt(run.end)];
+      dimensions={length:run.end-run.start,text:'Beam · '+dimension(run.end-run.start)+(words.text?' · '+words.text:'')};
+      return {kind:g.kind,...result,tone:words.ok?null:'idle',command:clone(command),points,dimensions};
+    }
     else if(g.kind==='moveOpening'){
       // The opening where it would land: on its wall, or the wall it was dragged to.
       let o=null;try{o=getFloor(applyBuilderCommand(project,command),g.level).openings.find(x=>x.id===command.id);}catch{}
