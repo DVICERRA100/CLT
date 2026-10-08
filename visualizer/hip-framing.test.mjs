@@ -7,10 +7,12 @@ import {validateSolid} from './solid.mjs';
 import {createBuilderProject,applyBuilderCommand,getFloor} from './builder-model.mjs';
 import {buildBuilderProject} from './builder-build.mjs';
 import {createSupportContext} from './support-context.mjs';
-import {footprintPreset} from './footprint.mjs';
+import {footprintPreset,effectiveFootprint} from './footprint.mjs';
+import {starterProject} from './builder-starters.mjs';
+import {roofWingLayout} from './roof-wings.mjs';
 import {sizeBeam} from './beam-sizing.mjs';
 import {areaLoads,loadsFor,MAX_RIDGE_DEPTH_IN} from './builder-sizing.mjs';
-import {hipRoofFraming,hipRoofLines,hipRoofWings,HIP_PLACEHOLDER_IN} from './hip-framing.mjs';
+import {hipRoofLines,hipRoofWings,HIP_PLACEHOLDER_IN} from './hip-framing.mjs';
 import {autoBuild} from './builder-autobuild.mjs';
 
 const catalog=JSON.parse(fs.readFileSync(new URL('../data/panels.json',import.meta.url))).records;
@@ -60,26 +62,73 @@ test('hip framing is takeoff: counted with the beams and posts, and the panel ta
   assert.deepEqual(run(createBuilderProject(s)).quantities.timber.hipFraming,h);
 });
 
-test('a stud outside corner gets a post under the hip end; an L outline frames only the hips over the house',()=>{
+test('a stud outside corner gets a post under the hip end',()=>{
   const p=createBuilderProject(shell()),w=getFloor(p,1).walls.find(w=>w.source==='exterior'&&w.a[0]===0&&w.b[0]===0);
   const h=run(applyBuilderCommand(p,{type:'setWall',level:1,id:w.id,patch:{construction:'framed'}})).quantities.timber.hipFraming;
   assert.equal(h.items.filter(x=>x.role==='hip'&&x.rests==='corner_post').length,2);assert.equal(h.items.filter(x=>x.at==='hip_end').length,2);
-  const L=footprintPreset(shell({length:576,width:336}),'l'),b=run(createBuilderProject(L)),poly=L.footprint.vertices;
-  const inside=([x,y])=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)hit=!hit;}return hit;};
-  for(const p of parts(b))if(p.application==='beam'){const c=[0,1].map(i=>(Math.min(...p.vertices.map(v=>v[i]))+Math.max(...p.vertices.map(v=>v[i])))/2);assert.ok(inside(c),p.id+' over the house');assert.ok(validateSolid(p).valid);}
-  assert.ok(b.quantities.timber.hipFraming.items.some(x=>x.role==='hip'&&x.planLengthIn<100),'the hip toward the missing corner stops at the wall it reaches');
 });
 
-test('framing follows each hip roof wing of a compound roof (as roof-wings.mjs supplies them)',()=>{
-  // A compound roof as the combined branch hands it over: a gable main roof and one hip wing.
-  const s=shell({length:400,width:300}),base=createSupportContext(s),k=.5,E=base.eaveZ;
-  const rect={x0:0,x1:200,y0:200,y1:300},planes=[{a:0,b:k,c:E-k*200},{a:0,b:-k,c:E+k*300},{a:k,b:0,c:E-k*0},{a:-k,b:0,c:E+k*200}];
-  const compound={segments:[{id:'main',st:{roof:'gable'},planes:[],rect:{x0:0,x1:400,y0:0,y1:200},ends:{lo:0,hi:400}},{id:'w1',st:{roof:'hip',ridge:'length'},planes,rect,ends:{lo:0,hi:200}}]};
-  const z=(x,y)=>Math.min(...planes.map(p=>p.a*x+p.b*y+p.c)),ctx={...base,compoundRoof:compound,heightAtWorld:(x,y)=>y>=200?z(x,y):E};
-  const wings=hipRoofWings(s,ctx);assert.deepEqual(wings.map(w=>w.id),['w1']);assert.deepEqual(wings[0].box,{x0:0,x1:200,y0:200,y1:300});
-  const f=hipRoofFraming(createBuilderProject(s),ctx);
-  assert.ok(f.members.every(p=>p.roofWingId==='w1'&&p.id.startsWith('hip-framing-w1-')));
-  assert.equal(f.summary.items.filter(x=>x.role==='hip').length,4);assert.equal(f.summary.items.filter(x=>x.role==='ridge').length,1);
+// Compound roofs (roof-wings.mjs): the framing follows the roof's actual lines. Along every framed beam the roof surface is
+// the beam's top line; beside a hip or ridge the roof falls away on both sides, beside a valley it rises on both sides.
+const ranchShell=()=>starterProject('ranch').shell;
+const outlines={
+  L:()=>({...ranchShell(),roof:'hip',pitch:6}),
+  T:()=>shell({roof:'hip',pitch:7,length:480,width:360,footprint:{version:1,vertices:[[0,0],[480,0],[480,192],[336,192],[336,360],[144,360],[144,192],[0,192]],wallIds:['a','b','c','d','e','f','g','h']}}),
+  U:()=>shell({roof:'hip',pitch:7,length:480,width:360,footprint:{version:1,vertices:[[0,0],[480,0],[480,360],[336,360],[336,168],[144,168],[144,360],[0,360]],wallIds:['a','b','c','d','e','f','g','h']}}),
+  stepped:()=>({...footprintPreset(shell({}),'stepped'),roof:'hip',pitch:7}),
+};
+function followsRoof(s,b){
+  const c=createSupportContext(s).compoundRoof,h=b.quantities.timber.hipFraming,poly=effectiveFootprint(s);
+  assert.ok(c&&h.compound,'a compound roof is framed from its own lines');
+  const meets=h.items.flatMap(x=>x.planEnds??[]);
+  for(const x of h.items.filter(x=>x.role!=='post')){
+    const [P,A]=x.planEnds,d=[A[0]-P[0],A[1]-P[1]],L=Math.hypot(...d),n=[-d[1]/L,d[0]/L];
+    for(const f of [.05,.25,.5,.75,.95]){
+      const q=[P[0]+d[0]*f,P[1]+d[1]*f],z=c.heightAt(...q),side=sgn=>c.heightAt(q[0]+n[0]*3*sgn,q[1]+n[1]*3*sgn)-z;
+      if(meets.some(m=>Math.hypot(m[0]-q[0],m[1]-q[1])<6))continue;// where another line meets this one
+      const zLine=c.heightAt(...P)+(c.heightAt(...A)-c.heightAt(...P))*f;near(z,zLine,1e-6,x.id+' lies on the roof');
+      if(x.role==='valley')assert.ok(side(1)>0&&side(-1)>0,x.id+' the roof rises on both sides of a valley');else assert.ok(side(1)<0&&side(-1)<0,x.id+' the roof falls on both sides of a '+x.role);
+      assert.ok(inside(poly,q),x.id+' over the house');
+    }
+    if(x.role==='ridge')near(c.heightAt(...P),c.heightAt(...A),1e-6,'a ridge is level');
+  }
+  for(const p of parts(b)){assert.ok(validateSolid(p).valid,p.id);for(const v of p.vertices)assert.ok(v[2]<=c.heightAt(v[0],v[1])+1e-6||!inside(poly,[v[0],v[1]]),p.id+' stays under the roof');}
+  return h;
+}
+const inside=(poly,[x,y])=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)hit=!hit;}return hit||poly.some((a,i)=>{const b=poly[(i+1)%poly.length],t=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))/((b[0]-a[0])**2+(b[1]-a[1])**2)));return Math.hypot(x-a[0]-t*(b[0]-a[0]),y-a[1]-t*(b[1]-a[1]))<1e-6;});};
+
+test('a hip L is framed along the whole-outline hip roof: hips, a valley from the inside corner, the wing ridge and posts where they meet',()=>{
+  const s=outlines.L(),h=followsRoof(s,run(createBuilderProject(s)));
+  assert.deepEqual([h.hipCount,h.valleyCount,h.ridgeCount,h.postCount],[6,1,1,3]);
+  const valley=h.items.find(x=>x.role==='valley');assert.ok(valley.planEnds.some(p=>Math.hypot(p[0]-345.6,p[1]-201.6)<1e-6),'the valley starts at the inside corner');assert.equal(valley.rests,'outside_wall');
+  // The valley, the wing's ridge and the buried main hip meet at one point, where a post stands.
+  const meet=[244.8,100.8];for(const role of ['valley','ridge'])assert.ok(h.items.find(x=>x.role===role).planEnds.some(p=>Math.hypot(p[0]-meet[0],p[1]-meet[1])<1e-6));
+  assert.ok(h.items.filter(x=>x.role==='hip'&&x.rests==='outside_wall').length===5,'five hips run up from outside corners');
+  assert.equal(h.items.filter(x=>x.role==='post').length,3);assert.ok(h.items.filter(x=>x.role!=='post').every(x=>x.sizeStatus!=='over_limit'));
+});
+
+test('T, U and stepped hip houses follow their roof lines; a wing ridge and valleys meeting a ridge mid-span rest on it',()=>{
+  const counts={};
+  for(const name of ['T','U','stepped']){const s=outlines[name](),h=followsRoof(s,run(createBuilderProject(s)));counts[name]=[h.hipCount,h.valleyCount,h.ridgeCount,h.postCount];
+    assert.ok(h.items.filter(x=>x.role==='valley').every(x=>x.rests==='outside_wall'),name+' valleys start at the inside corners');}
+  assert.deepEqual(counts,{T:[6,2,2,3],U:[8,2,3,6],stepped:[8,2,3,6]});
+  const T=run(createBuilderProject(outlines.T())).quantities.timber.hipFraming,main=T.items.find(x=>x.role==='ridge'&&x.planLengthIn>200);
+  assert.equal(main.sizeStatus,'placeholder','the main ridge carries the wing ridge and valleys part-way along, so its size needs design');
+  assert.ok(T.needsDesign.some(x=>/part-way along/.test(x)));
+});
+
+test('a hip wing on a gable house is framed with its valleys; a gable-only compound roof is left to the ridge beams',()=>{
+  const s=ranchShell(),wing=roofWingLayout(s).segments[1].id,mixed={...s,roof:'gable',pitch:6,roofWings:{[wing]:{roof:'hip',pitch:6,eaveOverhang:12,rakeOverhang:12}}};
+  const h=followsRoof(mixed,run(createBuilderProject(mixed)));
+  assert.deepEqual([h.hipCount,h.valleyCount,h.ridgeCount],[2,2,1]);assert.ok(h.items.filter(x=>x.role!=='post').every(x=>x.wingIds.includes(wing)),'only lines of the hip wing');
+  assert.equal(run(createBuilderProject({...s,roof:'gable',pitch:6})).quantities.timber.hipFraming,null);
+  assert.equal(hipRoofWings(s,createSupportContext({...s,roof:'hip'})).length,0,'the box-hip layout is only for a house with one roof');
+});
+
+test('a hip house with wings says in its decisions what is framed along the roof lines and what needs design',()=>{
+  const r=autoBuild(createBuilderProject(outlines.L()),catalog,joints,spans),d=r.decisions.find(x=>x.title==='Hip roof framing'),w=r.decisions.find(x=>x.title==='Roof wings');
+  assert.match(d.value,/hip beams · 1 valley beam · 1 ridge beam · \d+ posts/);assert.match(d.note,/placeholders/);assert.match(d.note,/engineer/);assert.doesNotMatch(d.value+d.note,/undefined|NaN|hip-framing/);
+  assert.match(w.note,/Hip roofs are framed along their hips, valleys and ridges/);assert.doesNotMatch(w.note,/not modelled/);
 });
 
 test('the decisions say the hip framing is modelled, what is placeholder, and what an engineer designs',()=>{

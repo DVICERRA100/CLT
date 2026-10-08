@@ -171,3 +171,21 @@ test('the Look step rails open tops and balconies over rooms along their open ed
   const b=withSetback(twoFloors(),{}),r=lookGeometry(b,buildBuilderProject(b,catalog,joints)).rails;
   assert.equal(r.length,1);assert.ok(Math.abs(r[0].u-3)<1e-6&&r[0].level===2,'the balcony over rooms is railed along the front wall below');
 });
+
+test('an L-shaped top floor over a box gets its own hip wing roof, framed from the top floor\'s roof lines',()=>{
+  const L=[[0,0],[432,0],[432,168],[264,168],[264,288],[0,288]],q=house(rect(0,0,432,288),[[2,L]],{length:432,width:288});
+  const hip=applyBuilderCommand(q,{type:'setShell',shell:{...structuredClone(q.shell),roof:'hip',pitch:6}});
+  const c=createSupportContext(hip.shell);assert.ok(c.compoundRoof,'the top floor is an L, so its roof has a wing');
+  assert.ok(c.roofDomains.every(d=>d.polygon.every(p=>!(p[0]>264+30&&p[1]>168+30))),'no roof over the open top beyond the L');
+  const h=buildBuilderProject(hip,catalog,joints).quantities.timber.hipFraming;
+  assert.ok(h.compound&&h.valleyCount===1);assert.ok(h.items.find(x=>x.role==='valley').planEnds.some(p=>Math.hypot(p[0]-264,p[1]-168)<1e-6),'the valley starts at the top floor\'s inside corner');
+  assert.equal(autoBuild(hip,catalog,joints,spans).buildable,true);
+});
+
+test('a hip L with a balcony over rooms on floor 2 builds with its wing roof framed',()=>{
+  const p=fitShape(autoBuild(starterProject('family'),catalog,joints,spans).project,'l').project,sh=structuredClone(p.shell);
+  sh.roof='hip';sh.recess.front={...sh.recess.front,startFloor:2,balconyFloor:2};
+  const q=changeShell(p,sh).project,b=buildBuilderProject(q,catalog,joints);
+  assert.ok(b.quantities.timber.hipFraming.compound,'the wing roof is framed');assert.ok(b.model.pieces.some(x=>x.application==='balcony'));
+  assert.equal(autoBuild(q,catalog,joints,spans).buildable,true);
+});

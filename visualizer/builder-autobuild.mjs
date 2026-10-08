@@ -866,7 +866,14 @@ function describe(input,result,sizing=[]){
  for(const {w,f} of bearingWalls)out.push({area:'support',title:{clt:'Load-bearing CLT wall',framed:'Load-bearing stud wall',beam_posts:'Beam with posts',beam_clt:'Beam with CLT ends'}[w.construction]??'Load-bearing wall',value:'Floor '+f.level+' · '+names(f,w)+' wall',note:'Carries the '+(f.level<stories?'floor':'roof')+' above so its panels can span.',objectId:w.id});
  for(const a of p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(RIDGE_PREFIX)))out.push({area:'support',title:'Ridge beam'+(sized.get(a.id)?' · '+sizeText(sized.get(a.id)):''),value:ft(a.end-a.start)+' between the gable walls · '+(a.columns.length>2?a.columns.length+' posts, '+(a.columns.length-2)+' along the way':'posts at both ends'),note:'The roof panels span from the eave walls to the ridge, so the ridge needs a beam to rest on (Sterling measures span between supports). Its size, and whether it needs posts along the way, needs design.',objectId:a.id});
  out.push(...wingDecisions(p));
- if(s.roof==='hip'){const h=result.built?.quantities?.timber?.hipFraming;
+ const hf=result.built?.quantities?.timber?.hipFraming,many=(n,w)=>n+' '+w+(n===1?'':'s');
+ // A house with wings frames its hip roofs along the roof's own lines (hip-framing.mjs compoundRoofFraming).
+ if(hf?.compound&&hf.items.length){const rs=hf.items.filter(x=>x.role==='ridge'),sized=rs.filter(x=>x.sizeStatus==='preliminary');
+  out.push({area:'roof',title:'Hip roof framing',value:[hf.hipCount&&many(hf.hipCount,'hip beam'),hf.valleyCount&&many(hf.valleyCount,'valley beam'),hf.ridgeCount&&many(hf.ridgeCount,'ridge beam'),many(hf.postCount,'post')].filter(Boolean).join(' · '),
+   note:'The roof follows the house’s wings, so its panels end at hips, valleys and ridges: a beam runs under each of them over the house, from the outside walls up to where they meet, with a post where they meet inside the house. '+
+    (sized.length?(sized.length===rs.length?'The ridges are':'Ridges that nothing else lands on are')+' sized for the roof they carry (preliminary). ':'')+
+    'Hips and valleys are '+inch(hf.hipSection.widthIn)+' × '+inch(hf.hipSection.depthIn)+' placeholders, and the posts where lines meet are placeholders too: sizes need design. An engineer sizes them and designs where they meet, at the walls, and what carries the posts.'+(hf.needsDesign.length?' '+hf.needsDesign.join(' '):'')});}
+ else if(s.roof==='hip'){const h=hf;
   // The hip framing is modelled (hip-framing.mjs): the ridge is sized like a gable ridge, hips carry a stated placeholder.
   if(!h?.items?.length)out.push({area:'roof',title:'Hip roof framing',value:'Not placed for this shape',note:'The roof panels rest on beams along the hips and the ridge; none could be placed for this outline, so their layout, size and supports need design.'});
   else{const r=h.items.find(x=>x.role==='ridge'),peaks=h.items.filter(x=>x.role==='post'&&x.at==='peak'),hs=h.hipSection;

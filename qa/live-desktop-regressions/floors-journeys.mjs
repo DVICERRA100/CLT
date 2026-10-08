@@ -128,6 +128,16 @@ await journey('an L house with a hip wing roof and a balcony over rooms on floor
  await step(page,'look');await lookSet(page,'rail:picket');await lookSet(page,'wall.kind:batten');
  await page.waitForTimeout(800);await shot(page,'look-l-hip-wing-balcony-3d');
 });
+await journey('an L hip house with a balcony over rooms on floor 2: hip framing under the wing roof, railing along the balcony',async page=>{
+ await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');
+ await step(page,'size');await page.locator('[data-shape="l"]').click();await settle(page);
+ await step(page,'roof');await set(page,'roof:hip');
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
+ const p=await stored(page);assert.equal(p.shell.roof,'hip');assert.ok(p.shell.footprint);assert.equal(p.shell.recess.front.startFloor,2);
+ await step(page,'look');await lookSet(page,'rail:picket');await page.waitForTimeout(800);await shot(page,'look-l-hip-balcony-3d');
+ // Cut open under floor 2's ceiling: the hip and valley beams over the rooms and the balcony railing.
+ await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(900);await shot(page,'look-l-hip-balcony-cut-3d');
+});
 await journey('with siding: floor 2 dragged in to a low roof, and floor 2 dragged out over posts',async page=>{
  await starter(page,'family');await step(page,'look');await lookSet(page,'wall.kind:batten');
  await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);

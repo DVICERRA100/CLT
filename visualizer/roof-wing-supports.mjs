@@ -1,6 +1,7 @@
 // Supports the app places under a compound roof (roof-wings.mjs): a ridge beam under every gable wing's ridge, and
 // porch beams that follow the wing roof over each open porch. Sizes are placeholders for builder-sizing; the valleys
-// and hips where wings meet are not framed here and are reported as needing design, like hip roofs.
+// and hips where wings meet are not placed here: hip-framing.mjs frames the hips, valleys and ridges of hip roofs, and
+// valleys between gable wings are reported as needing design.
 import {createSupportContext} from './support-context.mjs';
 import {recessCutRectangles} from './footprint.mjs';
 import {WEAK_AXIS_OVERHANG_IN,STRONG_AXIS_OVERHANG_IN} from './support-geometry.mjs';
@@ -68,6 +69,6 @@ export function wingPorchSupports(shell,prefix){
 /** Plain-language construction notes for a compound roof (builder view and the design package). */
 export function wingDecisions(project){
  const c=wingRoofOf(project.shell);if(!c)return [];const wings=c.summary.wings,out=[];
- out.push({area:'roof',title:'Roof wings',value:wings.length+' roofs · '+wings.map(w=>w.roof).join(', '),note:'Each wing has its own roof planes; where wings meet, their roofs meet in valleys. Valley and hip framing (the beams under them), their sizes and supports are not modelled and need design.'});
+ out.push({area:'roof',title:'Roof wings',value:wings.length+' roofs · '+wings.map(w=>w.roof).join(', '),note:'Each wing has its own roof planes; where wings meet, their roofs meet in valleys. '+(wings.some(w=>w.roof==='hip')?'Hip roofs are framed along their hips, valleys and ridges (see Hip roof framing); the sizes of those beams and where they meet need design.'+(wings.filter(w=>w.roof!=='hip').length>1?' Valleys where two roofs that are not hips meet are not framed and need design.':''):'Valley framing (the beams under the valleys), its sizes and supports are not modelled and need design.')});
  return out;
 }
