@@ -9,12 +9,17 @@
 // design. Posts are checked for the roof area around them. None of this is an engineered design.
 // The framing is worked out per hip roof "wing": the one roof over the house, or, where a compound roof gives each
 // wing of an L, T or U house its own roof (context.compoundRoof, roof-wings.mjs), every wing whose roof is a hip. Only
-// the parts of a wing's hips and ridge that are its visible roof are framed; valleys where roofs meet are not.
+// the parts of a wing's hips and ridge that are its visible roof are framed. On a compound roof every valley between
+// two sloped roofs is framed too, including the valleys of a cross-gable (two gable roofs meeting).
+// Owners choose what they see: a post where roof lines meet can stand on a room wall instead (the wall then holds up
+// the roof there and is built as its look) or move a short way along the ridge (project.roofPosts, roofPostSites).
 import {measurePrismVolume} from './solid.mjs';
+import {createSupportContext} from './support-context.mjs';
 import {effectiveFootprint,effectiveEnclosure,shellAtLevel} from './footprint.mjs';
 import {sizeBeam,sizePost} from './beam-sizing.mjs';
 import {areaLoads,loadsFor,MAX_RIDGE_DEPTH_IN} from './builder-sizing.mjs';
 import {stairGeometry} from './builder-stairs.mjs';
+import {ROOF_POST_SHIFT_MIN_IN,ROOF_POST_SHIFT_MAX_IN,ROOF_POST_ID} from './builder-model.mjs';
 
 const EPS=1e-6,copy=v=>structuredClone(v);
 export const HIP_FRAMING_ID='hip-framing';
@@ -77,14 +82,53 @@ function postPiece(id,[x,y],size,z0,z1,top,wingId){
   return member(id,{polygon:[[x-h,y-h,z1],[x+h,y-h,z1],[x+h,y+h,z1],[x-h,y+h,z1]],extrusion:[0,0,z0-z1],widthAxis:[1,0,0],lengthAxis:[0,0,1],thickness:z1-z0,clipPlanes:[],role:'post',application:'column',top,wingId,widthIn:size,depthIn:size,lengthIn:z1-z0,planLengthIn:0});
 }
 
+// ---- The owner's roof posts ---------------------------------------------------------------------------------------
+// A post where roof lines meet stands in a top-floor room. The owner may stand it on a room wall instead (the wall holds
+// up the roof there; it is made load-bearing in the same edit and built as its look), or move it a short way along the
+// ridge it holds up (the ridge then reaches past the post to where the lines meet). Stored as project.roofPosts
+// [{id, wallId?, shiftIn?}] by post id; a choice that no longer fits the house is ignored, so the post is back.
+export {ROOF_POST_SHIFT_MIN_IN,ROOF_POST_SHIFT_MAX_IN,ROOF_POST_ID};
+const overStair=(openings,p)=>openings.some(o=>p[0]>o.x0-3&&p[0]<o.x1+3&&p[1]>o.y0-3&&p[1]<o.y1+3);
+const roomWall=w=>w.source!=='exterior'&&!w.open;
+const carriesHere=w=>roomWall(w)&&(w.support===true||w.bearing==='candidate');
+/** Where a roof post may stand: its point where the lines meet, how far it may move along the ridge, and the walls it can use. */
+function postSite({id,point,along,spanIn,choice,floor,enclosure,openings,size,holds,level}){
+  const maxShiftIn=along?Math.max(0,Math.min(ROOF_POST_SHIFT_MAX_IN,Math.floor(spanIn/2-12))):0,walls=(floor?.walls??[]).filter(roomWall);
+  const reach=size/2+2,fits=q=>covered(enclosure,q)&&!overStair(openings,q),under=q=>walls.filter(w=>distanceToSegment(q,w.a,w.b)<=reach).map(w=>w.id);
+  // Room walls that cross the ridge within the allowed move: the post can go there and the wall take over.
+  const along_=[];if(along&&maxShiftIn>=ROOF_POST_SHIFT_MIN_IN)for(const w of walls){const d=sub(w.b,w.a),den=along[0]*d[1]-along[1]*d[0];if(Math.abs(den)<1e-9)continue;
+    const s=((w.a[0]-point[0])*d[1]-(w.a[1]-point[1])*d[0])/den,u=((w.a[0]-point[0])*along[1]-(w.a[1]-point[1])*along[0])/den,shiftIn=Math.round(s);
+    if(u<-1e-6||u>1+1e-6||shiftIn<ROOF_POST_SHIFT_MIN_IN||shiftIn>maxShiftIn)continue;const q=add(point,mul(along,shiftIn));if(fits(q)&&distanceToSegment(q,w.a,w.b)<=reach)along_.push({wallId:w.id,shiftIn});}
+  const roomAt=q=>(floor?.rooms??[]).find(r=>covered(r.polygon,q))?.name??null;
+  const site={id,level,at:[...point],point:[...point],room:roomAt(point),holds,sizeIn:size,along:along?[...along]:null,maxShiftIn,shiftIn:0,wallId:null,wallsUnder:under(point),wallsAlong:along_.sort((a,b)=>a.shiftIn-b.shiftIn||(a.wallId<b.wallId?-1:1)),choice:choice?copy(choice):null,ignored:false};
+  if(!choice)return site;
+  let q=point;
+  if(choice.shiftIn!==undefined){if(!along||choice.shiftIn<ROOF_POST_SHIFT_MIN_IN||choice.shiftIn>maxShiftIn+1e-9||!fits(add(point,mul(along,choice.shiftIn))))return {...site,ignored:true};q=add(point,mul(along,choice.shiftIn));}
+  let wall=null;if(choice.wallId!==undefined){wall=walls.find(w=>w.id===choice.wallId&&carriesHere(w)&&distanceToSegment(q,w.a,w.b)<=reach)??null;if(!wall)return {...site,ignored:true};}
+  return {...site,point:q,room:roomAt(q),shiftIn:choice.shiftIn??0,wallId:wall?.id??null,wallConstruction:wall?wall.construction:null,wallsUnder:under(q)};
+}
+/**
+ * The posts where roof lines meet on this house, each with where it may stand: {id, level, at (where the lines meet),
+ * point (where it stands now), room, holds (the roof lines it holds up), along/maxShiftIn (the ridge it may move along),
+ * shiftIn, wallId (the room wall holding up the roof there instead), wallsUnder, wallsAlong, choice, ignored}.
+ */
+export function roofPostSites(project,catalog=null){
+  const layupThickness=catalog?Object.fromEntries(catalog.map(p=>[p.layup,p.thickness_in])):null;
+  const context={...createSupportContext(project.shell,layupThickness?{layupThickness}:{}),state:project.shell};
+  return hipRoofFraming(project,context).sites??[];
+}
+const shiftNote='A ridge that reaches past its post to where the roof lines meet carries them at its end; its size and that end need design.';
+const wallNote=(site,level)=>site.wallConstruction==='clt'?'Where roof lines meet on a CLT room wall, the wall carries them'+(level>1?'; what carries that wall down to the ground needs design.':'; the bearing there needs design.'):'Where roof lines meet on a stud wall, studs or a post built into the wall under that point carry them; their size needs design.';
+
 /**
  * The hip roof's framing for this project: {active, members (conceptual solids), summary (takeoff and words)}.
  * context is the build's support context (roof planes, stories, wall thickness).
  */
 export function hipRoofFraming(project,context){
   const s=project.shell;
-  if(context.compoundRoof)return context.compoundRoof.segments?.some(w=>w.st?.roof==='hip')?compoundRoofFraming(project,context):{active:false,members:[],summary:null};
-  const wings=hipRoofWings(s,context);if(!wings.length)return {active:false,members:[],summary:null};
+  if(context.compoundRoof)return compoundRoofFraming(project,context);
+  const wings=hipRoofWings(s,context);if(!wings.length)return {active:false,members:[],summary:null,sites:[]};
+  const choices=new Map((project.roofPosts??[]).map(x=>[x.id,x])),sites=[],wallRests=[];
   const top=context.stories.at(-1),level=top.index+1,t=context.t,topInfo={level,index:top.index};
   let enclosure;try{enclosure=effectiveEnclosure(shellAtLevel(s,level));}catch{enclosure=effectiveFootprint(s);}
   const loads=loadsFor(project),area=areaLoads(s,'roof',loads),floor=project.architecture.floors.find(f=>f.level===level);
@@ -151,11 +195,17 @@ export function hipRoofFraming(project,context){
       if(!covered(enclosure,A)){needsDesign.push('Where a hip roof’s hips meet its ridge is outside the top floor’s walls; a post there needs design.');continue;}
       if(openings.some(o=>A[0]>o.x0-3&&A[0]<o.x1+3&&A[1]>o.y0-3&&A[1]<o.y1+3)){needsDesign.push('Where the hips meet the ridge is over the stairwell, so no post can stand there; that point needs design.');continue;}
       const ridgeShare=ridge?ridge.totalPlf*ridge.lengthIn/2/12:0,hipShare=meeting.length*area.totalPsf*lines.halfSpanIn**2/2/144*2/3,loadLb=ridgeShare+hipShare;
-      const height=zA-depth-top.baseZ,sized=sizePost({loadLb,heightIn:height,kind:'roof'}),size=sized?.widthIn??10.75;
-      const post=postPiece(id,A,size,top.baseZ,zA-depth,topInfo,wing.id);if(!post)continue;members.push(post);
-      const wall=(floor?.walls??[]).find(w=>w.source!=='exterior'&&!w.open&&distanceToSegment(A,w.a,w.b)<=size/2+2);
-      const room=(floor?.rooms??[]).find(r=>covered(r.polygon,A));
-      items.push({id,role:'post',at:'peak',wingId:wing.id,lengthIn:height,widthIn:size,depthIn:size,loadLb,sizeStatus:sized?'preliminary':'over_limit',standsIn:wall?'wall':room?.name??null,standsOn:level>1?'floor':'ground',level});
+      const height0=zA-depth-top.baseZ,sized0=sizePost({loadLb,heightIn:height0,kind:'roof'});
+      // The owner's choice: stand on a room wall, or move a short way along the ridge (postSite).
+      const other=ridge?.ends.find(p=>Math.hypot(...sub(p,A))>=1),span=other?Math.hypot(...sub(other,A)):0;
+      const site=postSite({id,point:A,along:other?mul(sub(other,A),1/span):null,spanIn:span,choice:choices.get(id),floor,enclosure,openings,size:sized0?.widthIn??10.75,holds:[...(ridge?['ridge']:[]),...meeting.map(()=>'hip')],level});sites.push(site);
+      if(site.shiftIn){ridge.sizeStatus='placeholder';ridge.postInsetIn=Math.max(ridge.postInsetIn??0,site.shiftIn);needsDesign.push(shiftNote);}
+      if(site.wallId){wallRests.push({id,wallId:site.wallId,point:[...site.point],construction:site.wallConstruction,loadLb,level});needsDesign.push(wallNote(site,level));continue;}
+      const Q=site.point,zTop=site.shiftIn?z(Q)-ridge.depthIn:zA-depth,height=zTop-top.baseZ,sized=site.shiftIn?sizePost({loadLb,heightIn:height,kind:'roof'}):sized0,size=sized?.widthIn??10.75;
+      const post=postPiece(id,Q,size,top.baseZ,zTop,topInfo,wing.id);if(!post)continue;members.push(post);
+      const wall=(floor?.walls??[]).find(w=>w.source!=='exterior'&&!w.open&&distanceToSegment(Q,w.a,w.b)<=size/2+2);
+      const room=(floor?.rooms??[]).find(r=>covered(r.polygon,Q));
+      items.push({id,role:'post',at:'peak',wingId:wing.id,lengthIn:height,widthIn:size,depthIn:size,loadLb,sizeStatus:sized?'preliminary':'over_limit',standsIn:wall?'wall':room?.name??null,standsOn:level>1?'floor':'ground',level,...(site.shiftIn?{shiftIn:site.shiftIn}:{})});
     }
   }
   for(const x of items)delete x.ends;
@@ -165,8 +215,8 @@ export function hipRoofFraming(project,context){
     beamLengthIn:beams.reduce((n,x)=>n+x.lengthIn,0),hipLengthIn:hips.reduce((n,x)=>n+x.lengthIn,0),ridgeLengthIn:beams.filter(x=>x.role==='ridge').reduce((n,x)=>n+x.lengthIn,0),
     volumeIn3:members.reduce((n,p)=>n+p.volumeIn3,0),hipSection:hips[0]?{widthIn:hips[0].widthIn,depthIn:hips[0].depthIn}:{...HIP_PLACEHOLDER_IN},hipSectionSource:'placeholder',needsDesign:[...new Set(needsDesign)],
     stillNeedsEngineer:['hip beam sizes (load grows toward the peak; sloped beams)','hip-to-ridge and hip-to-wall connections','outward thrust at the wall corners','post bearing and what carries it to the foundation','valleys where roofs meet'],
-    structuralStatus:'NOT_EVALUATED',structuralApproval:false,source:copy(provenance)};
-  return {active:members.length>0,members,summary};
+    structuralStatus:'NOT_EVALUATED',structuralApproval:false,source:copy(provenance),...(wallRests.length?{wallRests}:{})};
+  return {active:members.length>0,members,summary,sites};
 }
 
 // ---- Compound roofs ---------------------------------------------------------------------------------------------
@@ -219,7 +269,10 @@ function compoundRoofFraming(project,context){
   const footprint=effectiveFootprint(shellAtLevel(s,level));let enclosure;try{enclosure=effectiveEnclosure(shellAtLevel(s,level));}catch{enclosure=footprint;}
   const loads=loadsFor(project),area=areaLoads(s,'roof',loads),floor=project.architecture.floors.find(f=>f.level===level);
   const openings=(project.architecture.floors.find(f=>f.level===level-1)?.stairs??[]).flatMap(st=>{try{return stairGeometry(s,level-1,st).openings;}catch{return [];}});
-  const framed=compoundRoofLines(c).filter(l=>l.kind==='ridge'?l.wings.every(hipWing):l.wings.some(hipWing));
+  const lines=compoundRoofLines(c),sloped=p=>Math.hypot(p.a,p.b)>1e-9,choices=new Map((project.roofPosts??[]).map(x=>[x.id,x])),sites=[],wallRests=[];
+  const framed=[...lines.filter(l=>l.kind==='ridge'?l.wings.every(hipWing):l.wings.some(hipWing)),
+    // Valleys where two roofs that are not hips meet (a cross-gable), listed after the hip roofs' lines so those keep their ids.
+    ...lines.filter(l=>l.kind==='valley'&&!l.wings.some(hipWing)&&l.planes.every(sloped)).map(l=>({...l,plain:true}))];
   // The parts over the house only (eaves overhang without framing).
   const runs=[];
   // Ends found where the line leaves the outline are snapped onto the corner they reach (found to 1/100″).
@@ -244,25 +297,34 @@ function compoundRoofFraming(project,context){
   const reflex=p=>{const i=footprint.findIndex(v=>Math.hypot(...sub(v,p))<.5);if(i<0)return false;const a=footprint[(i+footprint.length-1)%footprint.length],b=footprint[(i+1)%footprint.length],cr=(p[0]-a[0])*(b[1]-p[1])-(p[1]-a[1])*(b[0]-p[0]);return Math.sign(cr)===-orientation;};
   const endTrim=p=>reflex(p)?[]:outline.filter(([a,b])=>distanceToSegment(p,a,b)<.5).map(([a,b])=>{const d=sub(b,a),L=Math.hypot(...d),n=[d[1]/L*orientation,-d[0]/L*orientation];return {normal:[n[0],n[1],0],constant:n[0]*a[0]+n[1]*a[1]};});
   // Ends within a foot of each other are one meeting point (a nearly square wing's ridge is shorter than that and is left out).
+  // The app's roof beams (gable ridge beams, roof beams): a cross-gable valley's high end rests against the side of one.
+  const ridgeBeams=s.supportLayout.assemblies.filter(a=>a.supportedFloor==='roof'&&a.kind==='beam_columns').map(a=>({...(a.axis==='length'?{a:[a.start,a.position],b:[a.end,a.position]}:{a:[a.position,a.start],b:[a.position,a.end]}),axis:a.axis,position:a.position,start:a.start,end:a.end,half:(a.beam?.width??6)/2}));
   const ends=[],node=p=>{let v=ends.find(e=>Math.hypot(...sub(e.point,p))<12);if(!v){v={point:p,points:[],lines:[]};ends.push(v);}v.points.push(p);v.point=mul(v.points.reduce((m,q)=>add(m,q),[0,0]),1/v.points.length);return v;};
   for(const r of runs){
     const section=sections.get(r);let P=r.a,A=r.b;const d=mul(sub(A,P),1/Math.hypot(...sub(A,P))),n=[-d[1],d[0]],half=section.widthIn/2;
     // A valley's flat top meets a falling roof past its high end: it stops short there, as far as its top corners need.
+    let faceClip=null;
     if(r.kind==='valley'){const hi=planeZ(r.planes[0],P)>planeZ(r.planes[0],A)?'a':'b',end=hi==='a'?P:A,back=hi==='a'?d:mul(d,-1),z=planeZ(r.planes[0],end);
-      for(let trim=0;trim<=4*half;trim+=.25){const q=add(end,mul(back,trim)),zq=planeZ(r.planes[0],q);if([1,-1].every(sg=>c.heightAt(...add(q,mul(n,sg*half)))>=zq-1e-9)){if(hi==='a')P=q;else A=q;break;}}}
+      // A cross-gable valley runs up to the side of the ridge beam it lands on and is cut square to that side (it hangs
+      // from the beam there); the beam's top is the ridge, above the valley's, so nothing pokes through the roof.
+      const lowEnd=hi==='a'?A:P,at=(b,q)=>b.axis==='length'?q[0]:q[1],across=(b,q)=>b.axis==='length'?q[1]:q[0];
+      const host=r.plain?ridgeBeams.find(b=>distanceToSegment(end,b.a,b.b)<=6&&at(b,end)>b.start+1&&at(b,end)<b.end-1&&Math.abs(across(b,lowEnd)-b.position)>b.half):null;
+      if(host){const mv=host.axis==='length'?[0,1]:[1,0],side=Math.sign(across(host,lowEnd)-host.position),face=host.position+side*host.half,up=mul(back,-1),dm=up[0]*mv[0]+up[1]*mv[1],nn=[-up[1],up[0]];
+        const reach=(face-across(host,lowEnd))/dm+half*Math.abs(nn[0]*mv[0]+nn[1]*mv[1])/Math.abs(dm),E=add(lowEnd,mul(up,reach));
+        if(hi==='a')P=E;else A=E;faceClip={normal:[-side*mv[0],-side*mv[1],0],constant:-side*face};}
+      else for(let trim=0;trim<=4*half;trim+=.25){const q=add(end,mul(back,trim)),zq=planeZ(r.planes[0],q);if([1,-1].every(sg=>c.heightAt(...add(q,mul(n,sg*half)))>=zq-1e-9)){if(hi==='a')P=q;else A=q;break;}}}
     const planLength=Math.hypot(...sub(A,P)),zP=planeZ(r.planes[0],P),zA=planeZ(r.planes[0],A),m=(zA-zP)/planLength,kk=Math.hypot(1,m),dv=section.depthIn*kk,off=mul(n,-half);
     const polygon=[[...add(P,off),zP],[...add(A,off),zA],[...add(A,off),zA-dv],[...add(P,off),zP-dv]],role=r.kind,id=`${HIP_FRAMING_ID}-${role}-${count[role]+1}`;
     // A hip or ridge is backed to the two roof faces over it; a valley's faces rise away from it, so its top stays flat.
-    const clips=[...(r.kind==='valley'?[]:r.planes.map(planeClip)),...endTrim(P),...endTrim(A)];
+    const clips=[...(r.kind==='valley'?[]:r.planes.map(planeClip)),...endTrim(P),...endTrim(A),...(faceClip?[faceClip]:[])];
     const piece=member(id,{polygon,extrusion:[...mul(n,section.widthIn),0],widthAxis:[d[0],d[1],0],lengthAxis:[d[0]/kk,d[1]/kk,m/kk],thickness:section.widthIn,clipPlanes:clips,role,application:'beam',top:topInfo,wingId:r.wings.find(hipWing)??r.wings[0],widthIn:section.widthIn,depthIn:section.depthIn,lengthIn:planLength*kk,planLengthIn:planLength});
     if(!piece)continue;count[role]++;members.push(piece);
     const low=zP<=zA?r.a:r.b;
     items.push({id,role,wingIds:[...new Set(r.wings)],planEnds:[[...r.a],[...r.b]],lengthIn:planLength*kk,planLengthIn:planLength,widthIn:section.widthIn,depthIn:section.depthIn,sizeStatus:section.status,...(role==='ridge'?{}:{pitch:`${Math.round(Math.abs(m)*12*10)/10} in 12`})});
-    for(const p of [r.a,r.b])node(p).lines.push({dv,z:planeZ(r.planes[0],p),id,low:p===low&&role!=='ridge'});
+    for(const p of [r.a,r.b])node(p).lines.push({dv,z:planeZ(r.planes[0],p),id,role,low:p===low&&role!=='ridge',plain:Boolean(r.plain)});
   }
-  // What each end rests on: an outside wall, another of these beams, the app's ridge beam, a porch post, or a post where
-  // the lines meet inside the house.
-  const ridgeBeams=s.supportLayout.assemblies.filter(a=>a.supportedFloor==='roof'&&a.kind==='beam_columns').map(a=>a.axis==='length'?{a:[a.start,a.position],b:[a.end,a.position]}:{a:[a.position,a.start],b:[a.position,a.end]});
+  // What each end rests on: an outside wall, another of these beams, the app's ridge beam, a porch post, a room wall the
+  // owner chose, or a post where the lines meet inside the house.
   const enclosureEdges=enclosure.map((p,i)=>[p,enclosure[(i+1)%enclosure.length]]);let posts=0;
   for(const e of ends){
     const p=e.point,onWalls=enclosureEdges.some(([a,b])=>distanceToSegment(p,a,b)<=t+1);
@@ -273,19 +335,30 @@ function compoundRoofFraming(project,context){
     else if(s.supportLayout.assemblies.some(a=>a.id.startsWith('auto-porch-')&&a.columns.some(col=>Math.hypot(...sub(a.axis==='length'?[col.at,a.position]:[a.position,col.at],p))<=24)))rests='porch_post';
     else if(covered(enclosure,p)){
       if(openings.some(o=>p[0]>o.x0-3&&p[0]<o.x1+3&&p[1]>o.y0-3&&p[1]<o.y1+3))needsDesign.push('Where roof lines meet over the stairwell no post can stand; that point needs design.');
-      else{const z=Math.min(...e.lines.map(x=>x.z)),depth=Math.max(...e.lines.map(x=>x.dv)),id=`${HIP_FRAMING_ID}-post-${posts+1}`,size=POST_PLACEHOLDER_IN,post=postPiece(id,p,size,top.baseZ,z-depth,topInfo,null);
-        if(post){posts++;members.push(post);rests='post';const wall=(floor?.walls??[]).find(w=>w.source!=='exterior'&&!w.open&&distanceToSegment(p,w.a,w.b)<=size/2+2),room=(floor?.rooms??[]).find(r=>covered(r.polygon,p));
-          items.push({id,role:'post',at:'meeting',lengthIn:z-depth-top.baseZ,widthIn:size,depthIn:size,sizeStatus:'placeholder',standsIn:wall?'wall':room?.name??null,standsOn:level>1?'floor':'ground',level,lines:e.lines.length});}}
+      else{const z=Math.min(...e.lines.map(x=>x.z)),depth=Math.max(...e.lines.map(x=>x.dv)),id=`${HIP_FRAMING_ID}-post-${posts+1}`,size=POST_PLACEHOLDER_IN;
+        // The owner's choice: a room wall, or a short way along a ridge that ends here (postSite).
+        const rl=e.lines.find(x=>x.role==='ridge'),ri=rl&&items.find(i=>i.id===rl.id),other=ri?.planEnds.find(q=>Math.hypot(...sub(q,p))>=12),span=other?Math.hypot(...sub(other,p)):0;
+        const site=postSite({id,point:p,along:other?mul(sub(other,p),1/span):null,spanIn:span,choice:choices.get(id),floor,enclosure,openings,size,holds:e.lines.map(x=>x.role),level});sites.push(site);
+        if(site.shiftIn){ri.sizeStatus='placeholder';ri.postInsetIn=Math.max(ri.postInsetIn??0,site.shiftIn);needsDesign.push(shiftNote);}
+        if(site.wallId){posts++;rests='wall';wallRests.push({id,wallId:site.wallId,point:[...site.point],construction:site.wallConstruction,level,lines:e.lines.length});needsDesign.push(wallNote(site,level));}
+        else{const Q=site.point,zTop=site.shiftIn?rl.z-rl.dv:z-depth,post=postPiece(id,Q,size,top.baseZ,zTop,topInfo,null);
+        if(post){posts++;members.push(post);rests='post';const wall=(floor?.walls??[]).find(w=>w.source!=='exterior'&&!w.open&&distanceToSegment(Q,w.a,w.b)<=size/2+2),room=(floor?.rooms??[]).find(r=>covered(r.polygon,Q));
+          items.push({id,role:'post',at:'meeting',lengthIn:zTop-top.baseZ,widthIn:size,depthIn:size,sizeStatus:'placeholder',standsIn:wall?'wall':room?.name??null,standsOn:level>1?'floor':'ground',level,lines:e.lines.length,...(site.shiftIn?{shiftIn:site.shiftIn}:{})});}}}
     }
-    for(const x of e.lines)if(x.low){const item=items.find(i=>i.id===x.id);item.rests=rests;}
+    for(const x of e.lines){const item=items.find(i=>i.id===x.id);if(x.low)item.rests=rests;else if(x.plain)item.restsTop=rests;}
+    if(rests==='ridge_beam'&&e.lines.some(x=>x.plain&&!x.low))needsDesign.push('The ridge beam the valleys land on carries them as point loads, which its sizing does not include; its size needs design.');
     if(!rests)needsDesign.push('One roof line ends over open space with nothing modelled under it; its support needs design.');
   }
   const beams=items.filter(x=>x.role!=='post'),postItems=items.filter(x=>x.role==='post'),of=role=>beams.filter(x=>x.role===role),len=role=>of(role).reduce((n,x)=>n+x.lengthIn,0);
   if(level>1&&postItems.length)needsDesign.push('The posts where roof lines meet stand on the floor '+level+' panels; what carries them down to the ground needs design.');
-  const summary={roof:'hip',compound:true,wings:c.segments.filter(w=>hipWing(w.id)).map(w=>w.id),items,hipCount:of('hip').length,valleyCount:of('valley').length,ridgeCount:of('ridge').length,postCount:postItems.length,
+  const hipWings=c.segments.filter(w=>hipWing(w.id)).map(w=>w.id);
+  // A compound roof with no hip roof is framed only where it has valleys; with none, there is nothing to add.
+  if(!hipWings.length&&!members.length)return {active:false,members:[],summary:null,sites};
+  const summary={roof:hipWings.length?'hip':'valleys',compound:true,wings:hipWings,items,hipCount:of('hip').length,valleyCount:of('valley').length,ridgeCount:of('ridge').length,postCount:postItems.length,
     beamLengthIn:beams.reduce((n,x)=>n+x.lengthIn,0),hipLengthIn:len('hip'),valleyLengthIn:len('valley'),ridgeLengthIn:len('ridge'),volumeIn3:members.reduce((n,p)=>n+p.volumeIn3,0),
     hipSection:{widthIn:slopedSection.widthIn,depthIn:slopedSection.depthIn},hipSectionSource:'placeholder',needsDesign:[...new Set(needsDesign)],
-    stillNeedsEngineer:['hip and valley beam sizes (sloped beams; loads vary along them)','post sizes where roof lines meet','connections where hips, valleys and ridges meet and at the walls','outward thrust at the wall corners','post bearing and what carries it to the foundation'],
-    structuralStatus:'NOT_EVALUATED',structuralApproval:false,source:copy(provenance)};
-  return {active:members.length>0,members,summary};
+    stillNeedsEngineer:hipWings.length?['hip and valley beam sizes (sloped beams; loads vary along them)','post sizes where roof lines meet','connections where hips, valleys and ridges meet and at the walls','outward thrust at the wall corners','post bearing and what carries it to the foundation']:
+      ['valley beam sizes (sloped beams; loads vary along them)','ridge beam sizes where the valleys land on them','connections where the valleys meet the ridge beams and at the walls',...(postItems.length?['post sizes where roof lines meet','post bearing and what carries it to the foundation']:[])],
+    structuralStatus:'NOT_EVALUATED',structuralApproval:false,source:copy(provenance),...(wallRests.length?{wallRests}:{})};
+  return {active:members.length>0,members,summary,sites};
 }

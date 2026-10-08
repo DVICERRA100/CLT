@@ -117,11 +117,12 @@ test('T, U and stepped hip houses follow their roof lines; a wing ridge and vall
   assert.ok(T.needsDesign.some(x=>/part-way along/.test(x)));
 });
 
-test('a hip wing on a gable house is framed with its valleys; a gable-only compound roof is left to the ridge beams',()=>{
+test('a hip wing on a gable house is framed with its valleys; a gable-only compound roof frames its valleys only',()=>{
   const s=ranchShell(),wing=roofWingLayout(s).segments[1].id,mixed={...s,roof:'gable',pitch:6,roofWings:{[wing]:{roof:'hip',pitch:6,eaveOverhang:12,rakeOverhang:12}}};
   const h=followsRoof(mixed,run(createBuilderProject(mixed)));
   assert.deepEqual([h.hipCount,h.valleyCount,h.ridgeCount],[2,2,1]);assert.ok(h.items.filter(x=>x.role!=='post').every(x=>x.wingIds.includes(wing)),'only lines of the hip wing');
-  assert.equal(run(createBuilderProject({...s,roof:'gable',pitch:6})).quantities.timber.hipFraming,null);
+  // A cross-gable has no hips and its ridges are the app's ridge beams: only its valleys are framed (valley-framing.test.mjs).
+  const g=run(createBuilderProject({...s,roof:'gable',pitch:6})).quantities.timber.hipFraming;assert.deepEqual([g.roof,g.hipCount,g.valleyCount,g.ridgeCount],['valleys',0,2,0]);
   assert.equal(hipRoofWings(s,createSupportContext({...s,roof:'hip'})).length,0,'the box-hip layout is only for a house with one roof');
 });
 

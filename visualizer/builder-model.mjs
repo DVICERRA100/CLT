@@ -14,6 +14,17 @@ const TYPES=['framed','clt','beam_posts','beam_clt','mixed'];
 export const ROOM_USES=['living','kitchen','dining','bedroom','bath','office','garage','closet','laundry','other'];
 export const OPEN_ROOM_USES=['living','kitchen','dining','garage'];
 const THICKNESS={TL300S:4.125,TL500S:6.875,TL700S:9.625};
+// The owner's choice for a post where roof lines meet (hip-framing.mjs): stand it on a room wall, or move it a short way
+// along the ridge. project.roofPosts is absent unless the owner chose; entries are sorted by post id.
+export const ROOF_POST_ID=/^hip-framing-post(?:-\d+)?$/,ROOF_POST_SHIFT_MIN_IN=6,ROOF_POST_SHIFT_MAX_IN=36;
+function validateRoofPosts(list){
+  dense(list,'Roof posts');if(!list.length||list.length>64)throw Error('Roof posts: list 1–64 choices, or leave them out');
+  list.forEach((x,i)=>{fields(x,['id'],'Roof post',['wallId','shiftIn']);if(typeof x.id!=='string'||!ROOF_POST_ID.test(x.id))throw Error('Roof post: choose a post where roof lines meet');
+    if(i&&!(list[i-1].id<x.id))throw Error('Roof posts: one choice per post, in order');
+    if(x.wallId===undefined&&x.shiftIn===undefined)throw Error('Roof post: choose a wall or a place along the ridge');
+    if(x.wallId!==undefined)text(x.wallId,'Roof post wall');
+    if(x.shiftIn!==undefined){finite(x.shiftIn,'Roof post move');if(x.shiftIn<ROOF_POST_SHIFT_MIN_IN||x.shiftIn>ROOF_POST_SHIFT_MAX_IN)throw Error(`Roof post move: ${ROOF_POST_SHIFT_MIN_IN}–${ROOF_POST_SHIFT_MAX_IN} inches along the ridge`);}});
+}
 const copy=value=>structuredClone(value);
 const near=(a,b)=>Math.abs(a-b)<EPS;
 const same=(a,b)=>near(a[0],b[0])&&near(a[1],b[1]);
@@ -249,9 +260,10 @@ export function attachOpenings(project,{reach=60}={}){
 }
 export const CONSTRUCTION_LOCKS=['floorAxis','floorPly','roofPly','wallPly','ridge'];
 export function validateBuilderProject(project){
-  fields(project,['version','shell','architecture','requirements'],'Builder project',['legacyMetadata','migrationNotes','construction','look']);if(project.version!==3)throw Error('Unsupported builder project version');validateShell(project.shell);
+  fields(project,['version','shell','architecture','requirements'],'Builder project',['legacyMetadata','migrationNotes','construction','look','roofPosts']);if(project.version!==3)throw Error('Unsupported builder project version');validateShell(project.shell);
   // The owner's exterior look (builder-look.mjs): display only, so it never enters builderSignature or the solver.
   if(project.look!==undefined)validateLook(project.look);
+  if(project.roofPosts!==undefined)validateRoofPosts(project.roofPosts);
   // Optional builder overrides: a locked choice is kept instead of being chosen automatically.
   if(project.construction!==undefined){fields(project.construction,['locks'],'Construction');fields(project.construction.locks,[],'Construction locks',CONSTRUCTION_LOCKS);for(const key of Object.keys(project.construction.locks))boolean(project.construction.locks[key],'Construction lock '+key);}
   if(project.legacyMetadata){fields(project.legacyMetadata,[],'Legacy metadata',['intent','design']);if(project.legacyMetadata.intent)validateIntent(project.legacyMetadata.intent);if(project.legacyMetadata.design)validateDesignMetadata(project.legacyMetadata.design);}
@@ -535,6 +547,12 @@ export function applyBuilderCommand(project,command){
   if(command.type==='setLook'){fields(command,['type','look'],'Look command');const next=copy(project);next.look=validateLook(command.look);return validateBuilderProject(next);}
   const next=copy(project),c=command;let floor;
   if(!['setShell','setRequirements','setConstructionLocks'].includes(c.type))floor=getFloor(next,c.level);
+  // A post where roof lines meet: the owner's choice replaces any earlier one for that post; null puts the post back.
+  if(c.type==='setRoofPost'){fields(c,['type','level','id','choice'],'Roof post command');if(c.level!==next.architecture.floors.length)throw Error('Roof posts stand on the top floor');
+    if(typeof c.id!=='string'||!ROOF_POST_ID.test(c.id))throw Error('Choose a post where roof lines meet');
+    if(c.choice!==null){fields(c.choice,[],'Roof post choice',['wallId','shiftIn']);if(c.choice.wallId!==undefined){const w=floor.walls.find(w=>w.id===c.choice.wallId);if(!w||w.source==='exterior'||w.open)throw Error('Choose a room wall on this floor to hold up the roof');}}
+    const list=(next.roofPosts??[]).filter(x=>x.id!==c.id);if(c.choice)list.push({id:c.id,...copy(c.choice)});list.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+    if(list.length)next.roofPosts=list;else delete next.roofPosts;return validateBuilderProject(next);}
   switch(c.type){
     case 'addRoom':{fields(c,['type','level','a','b'],'Add room command',['name','use']);
       // A room is drawn as its walls; the space they close in takes the room's name and type.

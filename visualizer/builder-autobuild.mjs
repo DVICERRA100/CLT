@@ -852,6 +852,7 @@ export function autoConstruct(input,catalog,joints,spanTables,{locks={},maxBuild
 
 const ft=inches=>{const total=Math.round(inches);const f=Math.floor(total/12),i=total%12;return f+'′'+(i?' '+i+'″':'');};
 const EIGHTHS=['','⅛','¼','⅜','½','⅝','¾','⅞'],inch=v=>{const e=Math.round(v*8);return Math.floor(e/8)+EIGHTHS[e%8]+'″';};
+const valleyTops={ridge_beam:'the ridge beam it hangs from',post:'a post where the valleys meet',wall:'a room wall where the valleys meet',beam:'the beam it meets',outside_wall:'the outside wall',outside_wall_studs:'the outside wall',porch_post:'a porch post'};
 const sizeText=x=>inch(x.widthIn)+' × '+inch(x.depthIn)+' glulam';
 const postText=posts=>{const groups=new Map();for(const q of posts){const k=inch(q.widthIn)+' × '+inch(q.depthIn);groups.set(k,(groups.get(k)??0)+1);}return [...groups].map(([k,n])=>n+' post'+(n===1?'':'s')+' '+k).join(', ');};
 function describe(input,result,sizing=[]){
@@ -867,8 +868,13 @@ function describe(input,result,sizing=[]){
  for(const a of p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(RIDGE_PREFIX)))out.push({area:'support',title:'Ridge beam'+(sized.get(a.id)?' · '+sizeText(sized.get(a.id)):''),value:ft(a.end-a.start)+' between the gable walls · '+(a.columns.length>2?a.columns.length+' posts, '+(a.columns.length-2)+' along the way':'posts at both ends'),note:'The roof panels span from the eave walls to the ridge, so the ridge needs a beam to rest on (Sterling measures span between supports). Its size, and whether it needs posts along the way, needs design.',objectId:a.id});
  out.push(...wingDecisions(p));
  const hf=result.built?.quantities?.timber?.hipFraming,many=(n,w)=>n+' '+w+(n===1?'':'s');
- // A house with wings frames its hip roofs along the roof's own lines (hip-framing.mjs compoundRoofFraming).
- if(hf?.compound&&hf.items.length){const rs=hf.items.filter(x=>x.role==='ridge'),sized=rs.filter(x=>x.sizeStatus==='preliminary');
+ // A house with wings frames its hip roofs along the roof's own lines (hip-framing.mjs compoundRoofFraming); a house whose
+ // wings have no hip roof has beams under its valleys only (a cross-gable).
+ if(hf?.compound&&hf.items.length&&!hf.wings.length){const vs=hf.items.filter(x=>x.role==='valley'),posts=hf.items.filter(x=>x.role==='post'),tops=[...new Set(vs.map(x=>valleyTops[x.restsTop]).filter(Boolean))];
+  out.push({area:'roof',title:'Valley framing',value:[many(hf.valleyCount,'valley beam'),posts.length&&many(posts.length,'post')].filter(Boolean).join(' · '),
+   note:'Where the wings’ roofs meet, their panels end in valleys, so a beam runs under each valley from the outside wall up to '+(tops.join(' or ')||'where they meet')+'. '+
+    'They are '+inch(hf.hipSection.widthIn)+' × '+inch(hf.hipSection.depthIn)+' placeholders: size needs design. An engineer sizes them and designs where they meet the ridge beam and the walls.'+(hf.needsDesign.length?' '+hf.needsDesign.join(' '):'')});}
+ else if(hf?.compound&&hf.items.length){const rs=hf.items.filter(x=>x.role==='ridge'),sized=rs.filter(x=>x.sizeStatus==='preliminary');
   out.push({area:'roof',title:'Hip roof framing',value:[hf.hipCount&&many(hf.hipCount,'hip beam'),hf.valleyCount&&many(hf.valleyCount,'valley beam'),hf.ridgeCount&&many(hf.ridgeCount,'ridge beam'),many(hf.postCount,'post')].filter(Boolean).join(' · '),
    note:'The roof follows the house’s wings, so its panels end at hips, valleys and ridges: a beam runs under each of them over the house, from the outside walls up to where they meet, with a post where they meet inside the house. '+
     (sized.length?(sized.length===rs.length?'The ridges are':'Ridges that nothing else lands on are')+' sized for the roof they carry (preliminary). ':'')+

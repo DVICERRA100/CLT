@@ -1,8 +1,9 @@
 // Supports the app places under a compound roof (roof-wings.mjs): a ridge beam under every gable wing's ridge, and
 // porch beams that follow the wing roof over each open porch. Sizes are placeholders for builder-sizing; the valleys
 // and hips where wings meet are not placed here: hip-framing.mjs frames the hips, valleys and ridges of hip roofs, and
-// valleys between gable wings are reported as needing design.
+// the valleys between any two sloped roofs (a cross-gable's valleys hang from these ridge beams).
 import {createSupportContext} from './support-context.mjs';
+import {compoundRoofLines} from './hip-framing.mjs';
 import {recessCutRectangles} from './footprint.mjs';
 import {WEAK_AXIS_OVERHANG_IN,STRONG_AXIS_OVERHANG_IN} from './support-geometry.mjs';
 const WALL_T={TL300S:4.125,TL500S:6.875,TL700S:9.625},POST=6,beam=()=>({material:'glulam',width:6,depth:12});
@@ -69,6 +70,8 @@ export function wingPorchSupports(shell,prefix){
 /** Plain-language construction notes for a compound roof (builder view and the design package). */
 export function wingDecisions(project){
  const c=wingRoofOf(project.shell);if(!c)return [];const wings=c.summary.wings,out=[];
- out.push({area:'roof',title:'Roof wings',value:wings.length+' roofs · '+wings.map(w=>w.roof).join(', '),note:'Each wing has its own roof planes; where wings meet, their roofs meet in valleys. '+(wings.some(w=>w.roof==='hip')?'Hip roofs are framed along their hips, valleys and ridges (see Hip roof framing); the sizes of those beams and where they meet need design.'+(wings.filter(w=>w.roof!=='hip').length>1?' Valleys where two roofs that are not hips meet are not framed and need design.':''):'Valley framing (the beams under the valleys), its sizes and supports are not modelled and need design.')});
+ // Every valley between two sloped roofs has a beam under it (hip-framing.mjs); one against a flat roof does not.
+ const flatValleys=compoundRoofLines(c).filter(l=>l.kind==='valley'&&l.planes.some(p=>Math.hypot(p.a,p.b)<=1e-9)).length;
+ out.push({area:'roof',title:'Roof wings',value:wings.length+' roofs · '+wings.map(w=>w.roof).join(', '),note:'Each wing has its own roof planes; where wings meet, their roofs meet in valleys. '+(wings.some(w=>w.roof==='hip')?'Hip roofs are framed along their hips, valleys and ridges (see Hip roof framing); the sizes of those beams and where they meet need design.':'A beam runs under each valley, from the outside wall up to the ridge beam (see Valley framing); the sizes of those beams and where they meet need design.')+(flatValleys?' Where a sloped roof meets a flat one, that valley’s framing needs design.':'')});
  return out;
 }
