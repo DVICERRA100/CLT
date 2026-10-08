@@ -96,7 +96,7 @@ await journey('on floor 2\'s plan, its back wall drags in: floor 1 gets a balcon
  await page.locator('[data-view="house"]').click();await page.waitForTimeout(800);await shot(page,'shaped-balcony-3d');
  // Its card, from the deck in 3D: Balcony or Roof.
  const deck=tealCentre(await page.screenshot());assert.ok(deck,'the deck shows in 3D');await page.mouse.click(...deck);await page.waitForTimeout(500);
- assert.match(await page.locator('#objectMenu').innerText(),/^Balcony[\s\S]*on top of floor 1[\s\S]*Roof/,'the open top\'s card offers Balcony / Roof');await shot(page,'shaped-balcony-card');
+ assert.match(await page.locator('#objectMenu').innerText(),/^Balcony[\s\S]*on top of floor 1[\s\S]*Flat roof[\s\S]*Sloped roof/,'the open top\'s card offers Balcony / Flat roof / Sloped roof');await shot(page,'shaped-balcony-card');
  await page.keyboard.press('Escape');
  await step(page,'floors');assert.match(await page.locator('#houseBody').innerText(),/Open top of floor 1/);
  await page.locator('#houseBody [data-open-top$=":roof"]').click();await settle(page);assert.equal(await refused(page),null);
@@ -166,6 +166,28 @@ await journey('with siding: floor 2 dragged in to a low roof, and floor 2 dragge
  at=await planMap(page);await dragOn(page,at,[430,40],[478,40]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
  assert.equal(await refused(page),null);assert.equal(await asking(page),false,'the overhang builds');
  await page.locator('[data-view="house"]').click();await page.waitForTimeout(900);await shot(page,'look-overhang-3d');
+});
+await journey('floor 2 dragged in: its open top becomes a sloped low roof with the Look roofing and trim, and its steepness slides',async page=>{
+ await starter(page,'family');await step(page,'look');await lookSet(page,'roof.kind:metal');
+ await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);
+ const at=await planMap(page);await dragOn(page,at,[430,40],[334,40]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
+ await step(page,'floors');await page.locator('#houseBody [data-open-top$=":sloped"]').click();await settle(page);
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'the sloped low roof builds');
+ let p=await stored(page);const pitch=p.shell.floorOutlines[0].lowRoofPitch;assert.ok(pitch&&Object.values(pitch).every(v=>v===3),'a gentle 3 in 12: '+JSON.stringify(pitch));
+ assert.match(await page.locator('#houseBody').innerText(),/Falls away from floor 2[\s\S]*higher there than at the edge/);
+ await page.locator('[data-view="house"]').click();await page.waitForTimeout(900);await shot(page,'sloped-low-roof-3d');
+ await page.locator('#viewsButton').click();await page.locator('[data-preset="front"]').click();await page.waitForTimeout(900);await shot(page,'sloped-low-roof-side');
+ // Steeper with the slider, one Undo step.
+ const range=page.locator('[data-slider^="lowroof:"]');await range.focus();await page.keyboard.press('End');await page.locator('body').click({position:{x:5,y:5}});await settle(page);
+ p=await stored(page);assert.ok(Object.values(p.shell.floorOutlines[0].lowRoofPitch).every(v=>v===6),'the slider sets its steepness');
+ await page.waitForTimeout(600);await shot(page,'sloped-low-roof-steeper-side');
+ // Flat again from the same switch.
+ await page.locator('#houseBody [data-open-top$=":roof"]').click();await settle(page);p=await stored(page);
+ assert.equal(p.shell.floorOutlines[0].lowRoofPitch,undefined);assert.ok(p.shell.floorOutlines[0].lowRoofs?.length,'a flat low roof');
+ await page.locator('#viewsButton').click();await page.locator('[data-preset="iso"]').click();await page.waitForTimeout(900);await shot(page,'flat-low-roof-look-3d');
+ // Down to one floor: floor 2's own outline goes with it.
+ await set(page,'stories:1');assert.equal(await refused(page),null);p=await stored(page);
+ assert.equal(p.shell.storyHeights.length,1);assert.equal(p.shell.floorOutlines,undefined,'no outline left for a floor that is gone');
 });
 fs.writeFileSync(new URL('results.json',output),JSON.stringify({created:new Date().toISOString(),url,results},null,1));
 await browser.close();

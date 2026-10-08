@@ -229,3 +229,67 @@ test('a floor that reaches past the two floors below carries its overhang posts 
     assert.ok(cols.length&&cols.every(b=>Math.abs(b.bounds.z0)<1e-6),name+': the lowest posts stand on the ground');
   }
 });
+
+const lowRoofHouse=(extra={})=>house(rect(0,0,360,216),[[2,rect(0,0,264,216),extra]]);
+test('a low roof can slope: a gentle shed falling away from the wall above, its side walls rising to meet it',async()=>{
+  const {setLowRoofPitch,LOW_ROOF_PITCH}=await import('./floor-outlines.mjs');
+  const q=lowRoofHouse(),[top]=openTops(q.shell,{wallThickness:4.125});assert.equal(top.slopeable,true);assert.equal(top.pitch,null);
+  const sloped=setExposedUse(q.shell,top.id,'sloped',{wallThickness:4.125});
+  assert.deepEqual(sloped.floorOutlines[0].lowRoofPitch,{'exterior-wall-1':3,'exterior-wall-2':3,'exterior-wall-3':3},'a gentle 3 in 12 by default');
+  assert.doesNotThrow(()=>validate(sloped));assert.equal(openTops(sloped,{wallThickness:4.125})[0].pitch,LOW_ROOF_PITCH.default);
+  const p=applyBuilderCommand(q,{type:'setShell',shell:sloped}),m=buildBuilderProject(p,catalog,joints).model,t=4.125;
+  const z=m.stories[0].floorTopZ,low=pieces(m,'balcony',0).filter(x=>x.exposedUse==='roof'&&x.lowRoofPitch===3);assert.ok(low.length,'sloped CLT panels');
+  const at=x=>Math.max(...low.flatMap(q=>q.polygon.filter(p=>Math.abs(p[0]-x)<1e-6).map(p=>p[2])));
+  assert.ok(Math.abs(at(360-t)-z)<1e-6,'level with the slab at the floor below\'s end wall');assert.ok(Math.abs(at(264)-(z+3/12*(360-t-264)))<1e-6,'higher by 3 in 12 at floor 2\'s wall');
+  assert.ok(low.every(x=>x.lengthAxis[2]>0&&Math.abs(x.lengthAxis[0])>.9),'the panels run down the slope');assert.equal(m.guardOutlines.length,0,'a roof has no railing');
+  // The floor below's side walls rise with it; nothing else of floor 1 is taller than its slab.
+  assert.ok(pieces(m,'wall',0).every(x=>x.polygon.every(p=>p[2]<=z+1e-6)),'the walls below keep their height');
+  const side=pieces(m,'gable',0);
+  assert.ok(side.length&&side.every(x=>x.polygon.every(p=>p[1]===0||p[1]===216)),'a CLT infill on top of the two side walls only');
+  assert.ok(side.every(x=>x.regionId.includes('low-roof-infill')&&Math.min(...x.polygon.map(p=>p[2]))>=z-1e-6));
+  assert.ok(Math.abs(Math.max(...side.flatMap(x=>x.polygon.map(p=>p[2])))-at(264))<1e-6,'they reach the roof at floor 2\'s wall');
+  // Panels stay honest: Sterling CLT, priced as panels; it still builds.
+  assert.ok(low.every(x=>x.layup===p.shell.floorPly));const r=autoBuild(p,catalog,joints,spans);assert.equal(r.buildable,true);
+  // Steeper, flat again, and back to a balcony.
+  const steeper=setLowRoofPitch(sloped,top.id,4.5,{wallThickness:4.125});assert.equal(openTops(steeper,{wallThickness:4.125})[0].pitch,4.5);
+  assert.equal(setLowRoofPitch(sloped,top.id,12,{wallThickness:4.125}).floorOutlines[0].lowRoofPitch['exterior-wall-1'],6,'kept gentle: 6 in 12 at most');
+  const flat=setExposedUse(steeper,top.id,'roof',{wallThickness:4.125});assert.equal(flat.floorOutlines[0].lowRoofPitch,undefined);assert.equal(openTops(flat,{wallThickness:4.125})[0].use,'roof');
+  assert.equal(setExposedUse(flat,top.id,'sloped',{wallThickness:4.125}).floorOutlines[0].lowRoofPitch['exterior-wall-1'],3);
+  assert.equal(setExposedUse(steeper,top.id,'balcony',{wallThickness:4.125}).floorOutlines[0].lowRoofs,undefined);
+  assert.throws(()=>validate({...sloped,floorOutlines:[{...sloped.floorOutlines[0],lowRoofPitch:{'exterior-wall-1':9}}]}),/1 to 6 in 12/);
+});
+
+test('an open top that turns a corner stays flat; a sloped roof needs it along one wall of the floor above',()=>{
+  const q=house(rect(0,0,360,216),[[2,rect(0,0,264,168)]]),[top]=openTops(q.shell,{wallThickness:4.125});
+  assert.equal(top.slopeable,false);assert.throws(()=>setExposedUse(q.shell,top.id,'sloped',{wallThickness:4.125}),/one wall of the floor above/);
+  // A steepness saved on such an area builds flat rather than failing.
+  const roof=setExposedUse(q.shell,top.id,'roof',{wallThickness:4.125});roof.floorOutlines[0].lowRoofPitch=Object.fromEntries(roof.floorOutlines[0].lowRoofs.map(id=>[id,3]));
+  const m=buildBuilderProject(applyBuilderCommand(q,{type:'setShell',shell:roof}),catalog,joints).model;
+  assert.ok(pieces(m,'balcony',0).every(x=>x.polygon.every(p=>Math.abs(p[2]-m.stories[0].floorTopZ)<1e-6)));
+});
+
+test('low roofs wear the Look step\'s roofing and edge trim, not the plain roof colour',async()=>{
+  const {lookDisplayParts}=await import('./builder-look-parts.mjs');
+  const q=lowRoofHouse(),[top]=openTops(q.shell,{wallThickness:4.125});
+  for(const use of ['roof','sloped']){
+    const p=applyBuilderCommand(q,{type:'setShell',shell:setExposedUse(q.shell,top.id,use,{wallThickness:4.125})}),b=buildBuilderProject(p,catalog,joints),g=lookGeometry(p,b);
+    const roofing=g.roofing.filter(r=>r.lowRoof),fascia=g.fascia.filter(f=>f.lowRoof);
+    assert.equal(roofing.length,1,use+': roofing over the low roof');
+    const xs=roofing[0].top.map(v=>v[0]),ys=roofing[0].top.map(v=>v[1]);
+    assert.deepEqual([Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)],[use==='sloped'?264:259.875,360,0,216],use+': carried over the walls below to their outer faces');
+    assert.equal(fascia.length,3,use+': trim along the end and both sides');
+    const shown=lookDisplayParts(b.solids,{project:p,built:b});
+    const lowParts=shown.parts.filter(x=>x.regionId?.startsWith('low-roof')&&!x.displayOnly);assert.ok(lowParts.length&&lowParts.every(x=>x.lookColor!==undefined),use+': the CLT under it takes the roof colour');
+    assert.ok(shown.parts.some(x=>x.lookLayer&&x.id.includes('-roofing-low-')&&x.lookTexture!==undefined),use+': with the roofing material');
+    assert.ok(shown.parts.some(x=>x.id.startsWith('look-fascia-low-')),use+': and its trim');
+  }
+  assert.equal(lookGeometry(q,buildBuilderProject(q,catalog,joints)).roofing.filter(r=>r.lowRoof).length,0,'a balcony has none');
+});
+
+test('the low roof steepness is a slider like the other roof controls, applied in one step',async()=>{
+  const {sliderSpecs,applySliderPatch,shellValue}=await import('./builder-sliders.mjs');
+  const q=lowRoofHouse(),[top]=openTops(q.shell,{wallThickness:4.125}),p=applyBuilderCommand(q,{type:'setShell',shell:setExposedUse(q.shell,top.id,'sloped',{wallThickness:4.125})});
+  assert.equal(sliderSpecs(q.shell).some(x=>x.key.startsWith('lowroof:')),false,'none for a balcony');
+  const spec=sliderSpecs(p.shell).find(x=>x.key.startsWith('lowroof:'));assert.ok(spec&&spec.min===1&&spec.max===6&&spec.value===3&&spec.unit==='pitch');
+  const r=applySliderPatch(p,{[spec.key]:4}).project;assert.equal(shellValue(r.shell,spec.key),4);assert.equal(openTops(r.shell,{wallThickness:4.125})[0].pitch,4);
+});

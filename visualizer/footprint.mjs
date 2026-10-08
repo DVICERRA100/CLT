@@ -66,8 +66,10 @@ export function validateFloorOutlines(state,{wallInsetIn=0}={}){
   let previous=1;
   for(const f of list){
     // lowRoofs (optional): outside walls of the floor below whose open area beside them is a low roof, not a balcony.
-    fields(f,['level','vertices','wallIds',...(Object.hasOwn(f??{},'lowRoofs')?['lowRoofs']:[])],'Floor outline');const label=`Floor ${f.level} outline`;
+    // lowRoofPitch (optional): {wallId: steepness in 12} for low roofs that slope (a shed falling away from the wall above).
+    fields(f,['level','vertices','wallIds',...['lowRoofs','lowRoofPitch'].filter(k=>Object.hasOwn(f??{},k))],'Floor outline');const label=`Floor ${f.level} outline`;
     if(f.lowRoofs!==undefined){dense(f.lowRoofs,label+' low roofs');if(!f.lowRoofs.length||new Set(f.lowRoofs).size!==f.lowRoofs.length||f.lowRoofs.some(id=>typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id)))throw Error(label+': low roofs name each wall below once (or leave them out)');}
+    if(f.lowRoofPitch!==undefined){const p=f.lowRoofPitch;if(!p||typeof p!=='object'||Array.isArray(p)||!Object.keys(p).length||Object.entries(p).some(([id,v])=>!f.lowRoofs?.includes(id)||typeof v!=='number'||!Number.isFinite(v)||v<1||v>6))throw Error(label+': a sloped low roof names its walls below, each 1 to 6 in 12 (or leave it out)');}
     if(!Number.isInteger(f.level)||f.level<=previous||f.level>state.storyHeights.length)throw Error('Floor outlines: one per upper floor (2–'+state.storyHeights.length+'), in order');previous=f.level;
     validPolygon(f.vertices,label);dense(f.wallIds,label+' wall IDs');
     if(f.wallIds.length!==f.vertices.length||new Set(f.wallIds).size!==f.wallIds.length||f.wallIds.some(id=>typeof id!=='string'||!id.length||id.length>128||!/^[A-Za-z0-9_-]+$/.test(id)))throw Error(label+': each outside wall needs one unique stable ID');

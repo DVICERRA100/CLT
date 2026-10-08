@@ -4,8 +4,12 @@
 import {resizeHouse,changeShell,resizeMaps,carrySupports} from './builder-resize.mjs';
 import {resizeFootprint} from './footprint.mjs';
 import {WING_KEY,withRoofWingSetting,roofWingLayout,roofWingSettings,roofWingValue} from './roof-wings.mjs';
-/** A slider's current value on a shell, including a roof wing's own ('wing:<id>:<field>'). */
-export const shellValue=(shell,key)=>WING_KEY.test(key)?roofWingValue(shell,key):shell[key];
+import {openTops,setLowRoofPitch,LOW_ROOF_PITCH} from './floor-outlines.mjs';
+// A sloped low roof's steepness over an open top (floor-outlines.mjs): 'lowroof:<open area id>:pitch'.
+export const LOW_ROOF_KEY=/^lowroof:(.+):pitch$/;
+const WALL_T={TL300S:4.125,TL500S:6.875,TL700S:9.625},lowRoofs=shell=>{try{return openTops(shell,{wallThickness:WALL_T[shell.wallPly]??4.125}).filter(a=>a.pitch!==null);}catch{return [];}};
+/** A slider's current value on a shell, including a roof wing's own ('wing:<id>:<field>') and a sloped low roof's. */
+export const shellValue=(shell,key)=>WING_KEY.test(key)?roofWingValue(shell,key):LOW_ROOF_KEY.test(key)?lowRoofs(shell).find(a=>a.id===LOW_ROOF_KEY.exec(key)[1])?.pitch:shell[key];
 
 const copy=value=>structuredClone(value);
 export const endLength=s=>s.ridge==='length'?s.width:s.length;
@@ -28,6 +32,7 @@ export function sliderSpecs(shell){
  // Wings of a compound roof that have their own look get their own steepness and overhang sliders.
  for(const seg of roofWingLayout(s)?.segments??[]){const st=roofWingSettings(s,seg);if(st.match)continue;const key=f=>'wing:'+seg.id+':'+f;
   if(st.roof!=='flat')add(key('pitch'),st.pitch,1,18,.5,{grow:false,reach:6,unit:'pitch'});add(key('eaveOverhang'),st.eaveOverhang,0,60,1);if(st.roof!=='hip')add(key('rakeOverhang'),st.rakeOverhang,0,36,1);}
+ for(const a of lowRoofs(s))add('lowroof:'+a.id+':pitch',a.pitch,LOW_ROOF_PITCH.min,LOW_ROOF_PITCH.max,LOW_ROOF_PITCH.step,{grow:false,reach:3,unit:'pitch'});
  for(const end of ['front','back']){
   const r=s.recess?.[end];if(!r)continue;const len=endLength(s);
   add('recessDepth-'+end,r.depth,12,Math.max(24,Math.min(144,(s.ridge==='length'?s.length:s.width)/2)),1);
@@ -47,6 +52,7 @@ export function designShell(patch,base,notes=[]){
   if(m){const r=s.recess[m[2]];if(!r)continue;if(m[1]==='Depth')r.depth=v;else{r.segment??={start:0,width:endLength(s)/2};r.segment[m[1]==='Start'?'start':'width']=v;}continue;}
   // A roof wing's own setting (roof-wings.mjs): 'wing:<id>:<field>', or every wing's at once as 'roofWings'.
   if(k==='roofWings'||WING_KEY.test(k)){s=withRoofWingSetting(s,k,v,notes);continue;}
+  if(LOW_ROOF_KEY.test(k)){s=setLowRoofPitch(s,LOW_ROOF_KEY.exec(k)[1],v,{wallThickness:WALL_T[s.wallPly]??4.125});continue;}
   s[k]=v;
  }
  if('length' in patch||'width' in patch)s=resizeFootprint(s,{length:patch.length??s.length,width:patch.width??s.width});

@@ -820,8 +820,20 @@ function floorOutlinesHTML(){
  const s=project().shell;if(s.storyHeights.length<2)return '';
  return '<h3>Floor outlines</h3><p class="note">On the plan, drag an outside wall of floor 2 or above in or out to make that floor smaller or bigger than the floor below.</p>'+
   (s.floorOutlines??[]).map(f=>'<div class="button-row"><span class="mini-label">Floor '+f.level+' has its own outline</span><button type="button" data-floor-match="'+f.level+'">Match floor 1</button></div>').join('')+
-  openTops(s,{wallThickness:WALL_IN[s.wallPly]??4.125}).map(a=>'<p class="mini-label">Open top of floor '+a.level+' · '+Math.round(a.areaIn2/144)+' ft²</p><div class="segmented card-switch" role="group" aria-label="Open top of floor '+a.level+'">'+
-   '<button data-open-top="'+esc(a.id)+':balcony" aria-pressed="'+(a.use==='balcony')+'">Balcony</button><button data-open-top="'+esc(a.id)+':roof" aria-pressed="'+(a.use==='roof')+'">Roof</button></div>').join('');
+  openTops(s,{wallThickness:WALL_IN[s.wallPly]??4.125}).map(a=>'<p class="mini-label">Open top of floor '+a.level+' · '+Math.round(a.areaIn2/144)+' ft²</p>'+openTopSwitch(a)+
+   (a.pitch!==null?slider('lowroof:'+a.id+':pitch','Steepness',a.pitch,{min:1,max:6,step:.5,fmt:pitchText,limits:['Gentle','Steeper']}):'')+openTopNote(a)).join('');
+}
+// An open top is a balcony, a flat roof or a sloped roof (a shed falling away from the floor above); a slope needs the
+// open top to lie along one wall of the floor above.
+function openTopSwitch(a){
+ const use=a.use==='balcony'?'balcony':a.pitch!==null?'sloped':'roof',b=(v,label,extra='')=>'<button data-open-top="'+esc(a.id)+':'+v+'" aria-pressed="'+(use===v)+'"'+extra+'>'+label+'</button>';
+ return '<div class="segmented card-switch" role="group" aria-label="Open top of floor '+a.level+'">'+b('balcony','Balcony')+b('roof','Flat roof')+
+  b('sloped','Sloped roof',a.slopeable?'':' disabled title="A sloped roof needs the open top along one wall of the floor above"')+'</div>';
+}
+function openTopNote(a){
+ if(a.use==='balcony')return '<p class="note">Floor '+(a.level+1)+' opens onto it; it has a railing along its open edges.</p>';
+ if(a.pitch===null)return '<p class="note">A flat roof over floor '+a.level+(a.slopeable?'.':'; a sloped one needs the open top along one wall of floor '+(a.level+1)+'.')+'</p>';
+ return '<p class="note">Falls away from floor '+(a.level+1)+'’s wall, '+dim(a.slope.riseIn)+' higher there than at the edge; floor '+a.level+'’s walls rise to meet it.</p>';
 }
 function reshapeWith(shell,label){
  const r=changeShell(project(),shell);lastReshape={trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};changedKeys=['floorOutlines'];
@@ -830,14 +842,14 @@ function reshapeWith(shell,label){
 function floorOutlineDrag(c){reshapeWith(footprintAPI.pushFloorOutlineWall(withoutAutoSupports(project().shell),c.level,c.id,c.offsetIn),'Floor '+c.level+' outline');}
 function matchFloor(level){reshapeWith(footprintAPI.matchGroundOutline(withoutAutoSupports(project().shell),level),'Floor '+level+' → match floor 1');}
 function openTopCard(piece,close,details){
- const roof=piece.exposedUse==='roof',id=piece.exposedAreaId,below=Number(/^open-floor-(\d+)/.exec(id)?.[1]??1);
+ const id=piece.exposedAreaId,s=project().shell,a=openTops(s,{wallThickness:WALL_IN[s.wallPly]??4.125}).find(x=>x.id===id);
+ const below=Number(/^open-floor-(\d+)/.exec(id)?.[1]??1),roof=a?a.use==='roof':piece.exposedUse==='roof';
  return '<header><strong>'+(roof?'Low roof':'Balcony')+'</strong><small>on top of floor '+below+'</small>'+close+'</header>'+
-  '<div class="segmented card-switch" role="group" aria-label="Open top"><button data-open-top="'+esc(id)+':balcony" aria-pressed="'+!roof+'">Balcony</button><button data-open-top="'+esc(id)+':roof" aria-pressed="'+roof+'">Roof</button></div>'+
-  '<p class="menu-note">'+(roof?'A flat roof over floor '+below+'.':'Floor '+(below+1)+' opens onto it; it has a railing along its open edges.')+'</p>'+(builderView?'<div class="menu-actions"><span class="push"></span>'+details+'</div>':'');
+  (a?openTopSwitch(a)+openTopNote(a).replace('class="note"','class="menu-note"'):'')+(builderView?'<div class="menu-actions"><span class="push"></span>'+details+'</div>':'');
 }
 function setOpenTop(spec){
  const at=spec.lastIndexOf(':'),id=spec.slice(0,at),use=spec.slice(at+1),s=project().shell,shell=setExposedUse(s,id,use,{wallThickness:WALL_IN[s.wallPly]??4.125});if(shell===s)return;
- changedKeys=['floorOutlines'];edited(()=>session.replace(applyBuilderCommand(project(),{type:'setShell',shell}),{allowAutomatic:true}),{auto:true,label:use==='roof'?'Open top → Roof':'Open top → Balcony'});
+ changedKeys=['floorOutlines'];edited(()=>session.replace(applyBuilderCommand(project(),{type:'setShell',shell}),{allowAutomatic:true}),{auto:true,label:'Open top → '+({roof:'Flat roof',sloped:'Sloped roof'}[use]??'Balcony')});
 }
 // Turn a design patch into a full shell, keeping every other value.
 function tilePatch(spec){
@@ -882,12 +894,15 @@ function setStories(n){
  const p=project(),extra=p.architecture.floors.filter(f=>f.level>n),rooms=extra.reduce((k,f)=>k+f.rooms.filter(r=>r.use||!/^Room \d+$/.test(r.name)).length,0);
  let next=p;
  for(const f of extra){for(const key of ['zones','columns'])for(const o of [...f[key]])next=applyBuilderCommand(next,{type:'remove',level:f.level,id:o.id});for(const w of f.walls.filter(w=>w.source!=='exterior'&&w.open!=='auto'))try{next=applyBuilderCommand(next,{type:'remove',level:f.level,id:w.id});}catch{}}
- const shell=withoutAutoSupports(next.shell);shell.storyHeights=Array.from({length:n},(_,i)=>shell.storyHeights[i]??shell.storyHeights.at(-1));
+ // Floors that go away take their own outlines with them (the house is back to one outline when none is left).
+ let shell=withoutAutoSupports(next.shell);for(const l of (shell.floorOutlines??[]).map(f=>f.level).filter(l=>l>n).reverse())shell=footprintAPI.matchGroundOutline(shell,l);
+ shell.storyHeights=Array.from({length:n},(_,i)=>shell.storyHeights[i]??shell.storyHeights.at(-1));
  for(const end of ['front','back']){const r=shell.recess[end];if(!r)continue;
   // A balcony over rooms needs a floor above them: it moves down to the new top floor, and with one floor left the
   // setback goes back to an open porch.
   if(r.startFloor>n){if(n>1)r.startFloor=r.balconyFloor=n;else{delete r.startFloor;r.balconyFloor=null;}}else if(r.balconyFloor>n)r.balconyFloor=null;}
- next=applyBuilderCommand(next,{type:'setShell',shell});const before=next;next=addMissingStairs(next);const stairAdded=next!==before;changedKeys=['storyHeights'];if(level>n)level=n;edited(()=>session.replace(next,{allowAutomatic:true}),{auto:true,label:n+(n===1?' floor':' floors')});maybeFit();
+ const reshaped=(next.shell.floorOutlines??[]).length!==(shell.floorOutlines??[]).length;
+ next=reshaped?changeShell(next,shell).project:applyBuilderCommand(next,{type:'setShell',shell});const before=next;next=addMissingStairs(next);const stairAdded=next!==before;changedKeys=['storyHeights'];if(level>n)level=n;edited(()=>session.replace(next,{allowAutomatic:true}),{auto:true,label:n+(n===1?' floor':' floors')});maybeFit();
  if(stairAdded)toast('Added a stair up to floor '+n+'. Select it to turn or move it.');
  else if(extra.length&&(rooms||extra.some(f=>f.walls.some(w=>w.source!=='exterior'))))toast('Removed floor'+(extra.length>1?'s ':' ')+extra.map(f=>f.level).join(' and ')+(rooms?' and its '+rooms+' room'+(rooms===1?'':'s'):'')+'.');
 }
@@ -898,6 +913,7 @@ function describePatch(patch){
  const k=Object.keys(patch),v=patch[k[0]];
  if(k.includes('length')&&k.includes('width'))return 'Size → '+dim(patch.length)+' × '+dim(patch.width);
  const wing=roofWingWords(project().shell,k[0],v,{pitchText,dim});if(wing)return wing;
+ if(k[0].startsWith('lowroof:'))return 'Low roof steepness → '+pitchText(v);
  const words={length:'Length',width:'Width',pitch:'Steepness',eaveOverhang:'Eaves',rakeOverhang:'Gable ends'};
  if(words[k[0]])return words[k[0]]+' → '+(k[0]==='pitch'?pitchText(v):dim(v));
  if(k[0]==='roof')return 'Roof → '+v[0].toUpperCase()+v.slice(1);
@@ -1245,7 +1261,7 @@ const canonical=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Arr
 let guidancePending=false;
 function renderGuidance(){if(document.activeElement?.matches?.('input,select,textarea')){guidancePending=true;return;}guidancePending=false;renderHouse();}
 document.addEventListener('focusout',()=>{if(guidancePending)setTimeout(()=>{if(guidancePending)renderGuidance();},0);});
-const categoryKeys={size:k=>k==='length'||k==='width',floors:k=>/^height\d+$/.test(k),roof:k=>['pitch','eaveOverhang','rakeOverhang'].includes(k)||k.startsWith('wing:'),porch:k=>/^recess/.test(k)};
+const categoryKeys={size:k=>k==='length'||k==='width',floors:k=>/^height\d+$/.test(k)||k.startsWith('lowroof:'),roof:k=>['pitch','eaveOverhang','rakeOverhang'].includes(k)||k.startsWith('wing:'),porch:k=>/^recess/.test(k)};
 function requestSweeps(){
  sweepWorker?.terminate();sweepWorker=null;const p=project(),signature=builderSignature(p),id=++sweepId;
  const rank=k=>changedKeys.includes(k)||movedKeys.includes(k)?0:categoryKeys[category]?.(k)?1:2;

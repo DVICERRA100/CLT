@@ -2,8 +2,8 @@
 // construction. Cladding over each outside wall (cut around doors and windows), roofing over each roof panel, corner
 // boards, fascia, door and window casings, styled porch posts and non-structural railings along open porch and balcony
 // edges. Quantities (finishQuantities) come from this same geometry. Nothing here enters the takeoff or the solver.
-import {recessCutRectangles,effectiveEnclosure,polygonRectangles,shellAtLevel} from './footprint.mjs';
-import {openTops} from './floor-outlines.mjs';
+import {recessCutRectangles,effectiveEnclosure,polygonRectangles,shellAtLevel,hasFloorOutlines} from './footprint.mjs';
+import {openTops,lowRoofHeight} from './floor-outlines.mjs';
 import {isPorchSupport} from './support-geometry.mjs';
 import {lookOf} from './builder-look.mjs';
 
@@ -124,9 +124,22 @@ export function lookGeometry(project,built,look=lookOf(project)){
    }
   });
  }
+ // Low roofs over the open top of a floor (floor-outlines.mjs): the same roofing, carried over the tops of the walls
+ // below to their outer faces, and fascia along those open edges (sloping along the sides of a shed).
+ for(const r of lowRoofLayers(model,shell)){
+  out.roofing.push({pieceId:r.pieceId,storyIndex:r.storyIndex,top:r.top,offset:[0,0,ROOFING_IN],areaIn2:polygonArea3(r.top),lowRoof:true});
+  for(const e of r.edges)out.fascia.push({solid:prism([add(e.p,[0,0,ROOFING_IN]),add(e.q,[0,0,ROOFING_IN]),sub(e.q,[0,0,FASCIA_DROP_IN]),sub(e.p,[0,0,FASCIA_DROP_IN])],mul(e.outward,FASCIA_IN)),lengthIn:Math.hypot(e.q[0]-e.p[0],e.q[1]-e.p[1]),storyIndex:r.storyIndex,lowRoof:true});
+ }
  // Corner boards where two outside walls meet, one per storey.
  const outline=effectiveEnclosure(shell),wallTop=i=>stories[i]?.wallTopZ??baseZ(i+1)+shell.storyHeights[i];
- outline.forEach((v,i)=>{
+ // With per-floor outlines each storey has its own corners (no board floats where an upper floor stepped in).
+ if(hasFloorOutlines(shell))for(let st=0;st<shell.storyHeights.length;st++){const own=effectiveEnclosure(shellAtLevel(shell,st+1));own.forEach((v,i)=>{
+  const p=own[(i+own.length-1)%own.length],q=own[(i+1)%own.length],d1=unit([v[0]-p[0],v[1]-p[1]]),d2=unit([q[0]-v[0],q[1]-v[1]]);
+  const n1=[d1[1],-d1[0]],n2=[d2[1],-d2[0]],w=[(n1[0]+n2[0])*CORNER_IN,(n1[1]+n2[1])*CORNER_IN];if(Math.abs(w[0])<1e-6||Math.abs(w[1])<1e-6)return;
+  // A board beside a sloped low roof starts on top of it.
+  const shed=(model.lowRoofs??[]).find(a=>a.slope&&a.level===st&&v[0]>=a.slope.rect.x0-CORNER_IN-1&&v[0]<=a.slope.rect.x1+CORNER_IN+1&&v[1]>=a.slope.rect.y0-CORNER_IN-1&&v[1]<=a.slope.rect.y1+CORNER_IN+1);
+  const z0=Math.max(baseZ(st+1),shed?lowRoofHeight(shed.slope,shed.slope.z,v)+ROOFING_IN:-Infinity),z1=wallTop(st);if(z1-z0<1)return;out.corners.push({floorLevel:st+1,solid:box(Math.min(v[0],v[0]+w[0]),Math.max(v[0],v[0]+w[0]),Math.min(v[1],v[1]+w[1]),Math.max(v[1],v[1]+w[1]),z0,z1),lengthIn:z1-z0});});}
+ else outline.forEach((v,i)=>{
   const p=outline[(i+outline.length-1)%outline.length],q=outline[(i+1)%outline.length],d1=unit([v[0]-p[0],v[1]-p[1]]),d2=unit([q[0]-v[0],q[1]-v[1]]);
   const n1=[d1[1],-d1[0]],n2=[d2[1],-d2[0]],w=[(n1[0]+n2[0])*CORNER_IN,(n1[1]+n2[1])*CORNER_IN];
   if(Math.abs(w[0])<1e-6||Math.abs(w[1])<1e-6)return;
@@ -143,6 +156,28 @@ export function lookGeometry(project,built,look=lookOf(project)){
   else if(part.application==='beam')out.porchBeams.push(part.id);
  }
  out.rails=railGeometry(project,built,look.rail,baseZ);
+ return out;
+}
+// ---- Low roofs: the top of each low roof (model.lowRoofs) carried out over the tops of the walls below to their outer
+// faces along its open edges, and those edges as lines on the outer faces at the roof's height, where the fascia goes. ----
+function lowRoofLayers(model,shell){
+ const t=THICK[shell.wallPly]??4.125,out=[];
+ for(const a of model.lowRoofs??[]){
+  const s=a.slope,storyIndex=a.level-1,height=p=>s?lowRoofHeight(s,s.z,p):a.z,edges=a.edges??[];
+  const pieceId=model.pieces.find(p=>p.exposedAreaId===a.id&&(!s||p.lowRoofPitch))?.id??model.pieces.find(p=>p.exposedAreaId===a.id)?.id;if(!pieceId)continue;
+  const rects=(s?[s.rect]:a.rects).map(r0=>{const r={...r0};
+   for(const e of edges){const q=e.axis==='length'?0:1,inner=e.position-e.outwardNormal[1-q]*t,[lo,hi]=q===0?[r.x0,r.x1]:[r.y0,r.y1];
+    if(Math.min(hi,e.end)-Math.max(lo,e.start)<=1)continue;
+    for(const key of q===0?['y0','y1']:['x0','x1'])if(Math.abs(r[key]-inner)<1e-3)r[key]=e.position;}
+   return r;});
+  const box={x0:Math.min(...rects.map(r=>r.x0)),x1:Math.max(...rects.map(r=>r.x1)),y0:Math.min(...rects.map(r=>r.y0)),y1:Math.max(...rects.map(r=>r.y1))};
+  rects.forEach(r=>out.push({pieceId,storyIndex,top:[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]].map(p=>[...p,height(p)]),edges:[]}));
+  // An edge stops a wall's thickness short of the corner; it runs on to the outer corner where the roofing does.
+  const last=out.at(-1);
+  if(last)for(const e of edges){const q=e.axis==='length'?0:1,[lo,hi]=q===0?[box.x0,box.x1]:[box.y0,box.y1],a0=Math.abs(e.start-lo)<=t+1e-3?lo:e.start,a1=Math.abs(e.end-hi)<=t+1e-3?hi:e.end;
+   const point=v=>{const p=[0,0];p[q]=v;p[1-q]=e.position;return [...p,height(p)];};
+   last.edges.push({p:point(a0),q:point(a1),outward:[e.outwardNormal[0],e.outwardNormal[1],0]});}
+ }
  return out;
 }
 // ---- Porch posts: the structural post's footprint and height, drawn square, round or tapered. ----
@@ -249,7 +284,7 @@ export function lookDisplayParts(solids,{project,built,look=lookOf(project)}){
  for(const part of solids.parts){
   if(posts.has(part.id)){const p=posts.get(part.id);parts.push({...part,...p.solid,volumeIn3:part.volumeIn3,lookColor:trim,lookPost:p.style});continue;}
   if(porchBeams.has(part.id)){parts.push({...part,lookColor:trim});continue;}
-  parts.push(part.application==='roof'&&!part.displayOnly?{...part,lookColor:roofShade}:part);
+  parts.push((part.application==='roof'||part.application==='balcony'&&part.regionId?.startsWith('low-roof'))&&!part.displayOnly?{...part,lookColor:roofShade}:part);
  }
  const layer=(id,base,solid,extra)=>parts.push({...base,...solid,id,pieceId:extra.pieceId??id,material:'look',displayOnly:true,volumeIn3:0,lookLayer:true,...extra});
  const wallTex=TEXTURES[look.wall.kind],roofTex=TEXTURES[look.roof.kind],wallColor=hexNum(look.wall.color),roofColor=hexNum(look.roof.color);
@@ -259,13 +294,15 @@ export function lookDisplayParts(solids,{project,built,look=lookOf(project)}){
   c.polys.forEach((poly,i)=>layer(c.pieceId+'-clad-'+i,base,prism(poly,c.offset),wall));
   c.inner.forEach((poly,i)=>layer(c.pieceId+'-clad-in-'+i,base,prism(poly,c.innerOffset),wall));
  }
- for(const r of g.roofing){
+ g.roofing.forEach((r,i)=>{
   const base=strip(metaFor.get(r.pieceId)??{application:'roof',storyIndex:r.storyIndex});
-  layer(r.pieceId+'-roofing',base,prism(inflate(r.top,.3),r.offset),{pieceId:r.pieceId,application:'roof',lookColor:roofColor,lookTexture:roofTex.texture,lookTile:roofTex.tile});
- }
+  // A low roof's roofing is cut away with its floor like the low roof itself.
+  layer(r.pieceId+'-roofing'+(r.lowRoof?'-low-'+i:''),base,prism(r.lowRoof?r.top:inflate(r.top,.3),r.offset),{pieceId:r.pieceId,application:r.lowRoof?base.application??'balcony':'roof',lookColor:roofColor,lookTexture:roofTex.texture,lookTile:roofTex.tile});
+ });
  const trimMeta=(floorLevel,application='wall')=>({application,floorLevel,storyIndex:floorLevel-1,structuralStatus:'NOT_EVALUATED'});
  g.corners.forEach((c,i)=>layer('look-corner-'+i,trimMeta(c.floorLevel),c.solid,{lookColor:trim,noPick:true}));
- g.fascia.length&&layer('look-fascia',trimMeta(project.shell.storyHeights.length,'roof'),merge(g.fascia.map(f=>f.solid)),{lookColor:trim,noPick:true});
+ const mainFascia=g.fascia.filter(f=>!f.lowRoof);mainFascia.length&&layer('look-fascia',trimMeta(project.shell.storyHeights.length,'roof'),merge(mainFascia.map(f=>f.solid)),{lookColor:trim,noPick:true});
+ for(const st of [...new Set(g.fascia.filter(f=>f.lowRoof).map(f=>f.storyIndex))])layer('look-fascia-low-'+st,{application:'balcony',floorLevel:st+2,storyIndex:st,structuralStatus:'NOT_EVALUATED'},merge(g.fascia.filter(f=>f.lowRoof&&f.storyIndex===st).map(f=>f.solid)),{lookColor:trim,noPick:true});
  for(const f of g.frames)layer('look-frame-'+f.openingId,trimMeta(f.floorLevel),merge(f.solids),{lookColor:f.kind==='window'?hexNum(look.windowFrame):trim,noPick:true});
  g.rails.forEach((r,i)=>layer('look-rail-'+i,trimMeta(r.level,'railing'),r.solid,{lookColor:trim,noPick:true,floorLevel:r.level}));
  return {...solids,parts};
