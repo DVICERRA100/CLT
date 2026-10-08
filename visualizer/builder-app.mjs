@@ -1469,8 +1469,8 @@ function handleAction(name){
  if(name==='reset-locks'){const p=project(),commands=[{type:'setConstructionLocks',locks:{}}];for(const f of p.architecture.floors)for(const w of f.walls)if(w.locked&&w.source!=='exterior')commands.push({type:'setWall',level:f.level,id:w.id,patch:{locked:false}},{type:'setWall',level:f.level,id:w.id,patch:{construction:'framed',bearing:'nonbearing',segments:[]}});changedKeys=[];command({type:'batch',commands});toast('Every construction choice is automatic again.');return;}
  if(name==='toggle-builder'){setBuilderView(!builderView);return;}
  if(name==='plan-supports'){supportsPaused=false;solveAsStep=true;pendingSolve=null;scheduleSolve();renderHouse();return;}
- if(name==='beam-reach'){const o=object();if(!o)return;const lv=selection.level??level,reach=supportReach(project(),lv,o.axis,o.position);if(!reach)return;
-  // Run it wall to wall, then give it the fewest posts a beam within the headroom needs over the longer span.
+ if(name==='beam-reach'){const o=object();if(!o)return;const lv=selection.level??level,reach=supportReach(project(),lv,o.axis,o.position,{start:o.start,end:o.end,except:o.id});if(!reach)return;
+  // Run it wall to wall (or to the load-bearing wall carrying on along its line), then give it the fewest posts a beam within the headroom needs over the longer span.
   let trial;try{trial=applyBuilderCommand(project(),{type:'setSupport',level:lv,id:o.id,patch:{start:reach[0],end:reach[1],columns:o.columns.filter(c=>c.at>reach[0]&&c.at<reach[1])}});}catch(e){error(e);return;}
   const opts=beamOptions(trial,o.id,loadsFor(trial));let pick=opts?.options.find(x=>x.ok&&x.posts>=o.columns.length)??opts?.options.find(x=>x.ok);
   // Posts never stand on a stair.

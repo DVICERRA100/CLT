@@ -6,6 +6,7 @@ import {sizeBeam,sizePost,beamChecks,postUtilization,GLULAM,BEAM_WIDTHS_IN,FLUSH
 import {builderSupportLevel,getFloor,applyBuilderCommand} from './builder-model.mjs';
 import {stairGeometry} from './builder-stairs.mjs';
 import {createSupportContext} from './support-context.mjs';
+import {lineCoverage,SUPPORT_LINE_TOLERANCE_IN} from './support-geometry.mjs';
 
 const EPS=1e-6,T={TL300S:4.125,TL500S:6.875,TL700S:9.625},FRAMED_IN=3.5;
 export const MAX_POSTS=4;
@@ -26,8 +27,23 @@ export function beamEndRest(project,a,end,level=builderSupportLevel(project,a)){
   const ctx=createSupportContext(project.shell),domains=ctx.occupiedDomains.filter(d=>d.storyIndex===level-1);
   for(const d of domains){const lo=q===0?d.x0:d.y0,hi=q===0?d.x1:d.y1,pLo=c===0?d.x0:d.y0,pHi=c===0?d.x1:d.y1;
     if(a.position>=pLo-EPS&&a.position<=pHi+EPS&&(Math.abs(at-lo)<=t+1||Math.abs(at-hi)<=t+1))return 'outside';}
-  const wall=getFloor(project,level).walls.find(w=>!w.open&&w.source!=='exterior'&&Math.abs(w.a[q]-w.b[q])<EPS&&Math.abs(w.a[q]-at)<=wallThickness(project,w)/2+1&&Math.min(w.a[c],w.b[c])<=a.position+EPS&&Math.max(w.a[c],w.b[c])>=a.position-EPS);
+  const wall=getFloor(project,level).walls.find(w=>!w.open&&w.source!=='exterior'&&Math.abs(w.a[q]-w.b[q])<EPS&&Math.abs(w.a[q]-at)<=wallThickness(project,w)/2+1&&Math.min(w.a[c],w.b[c])<=a.position+EPS&&Math.max(w.a[c],w.b[c])>=a.position-EPS)??continuingWall(project,a,end,level);
   return wall?(wall.construction==='framed'?'framed':'clt'):null;
+}
+/** A load-bearing wall that carries on along the beam's own line from this end: the end rests on the wall's end. */
+function continuingWall(project,a,end,level){
+  const q=along(a),c=1-q,at=end==='start'?a.start:a.end;
+  return getFloor(project,level).walls.find(w=>!w.open&&w.source!=='exterior'&&w.bearing==='candidate'&&Math.abs(w.a[c]-w.b[c])<EPS&&Math.abs(w.a[c]-a.position)<=LINE_IN&&
+    (end==='start'?Math.abs(Math.max(w.a[q],w.b[q])-at)<=LINE_IN:Math.abs(Math.min(w.a[q],w.b[q])-at)<=LINE_IN))??null;
+}
+// Supports within this distance of one line, and gaps along it no longer than this, count as one line (support-geometry).
+const LINE_IN=SUPPORT_LINE_TOLERANCE_IN;
+/** [start,end] stretches along a line held by load-bearing walls and other supports on it, except the support `except`. */
+function lineSupports(project,level,axis,position,except=null){
+  const q=axis==='length'?0:1,c=1-q,s=project.shell,target=level<s.storyHeights.length?level+1:'roof';
+  const walls=(getFloor(project,level)?.walls??[]).filter(w=>w.id!==except&&!w.open&&w.source!=='exterior'&&w.bearing==='candidate'&&Math.abs(w.a[c]-w.b[c])<EPS&&Math.abs(w.a[c]-position)<=LINE_IN).map(w=>[Math.min(w.a[q],w.b[q]),Math.max(w.a[q],w.b[q])]);
+  const supports=s.supportLayout.assemblies.filter(x=>x.id!==except&&x.supportedFloor===target&&x.axis===axis&&Math.abs(x.position-position)<=LINE_IN).map(x=>[x.start,x.end]);
+  return lineCoverage([...walls,...supports]);
 }
 
 /**
@@ -206,7 +222,8 @@ export function beamWallPlan(project,id){
  * A beam the owner draws on a floor plan, from a to b, holding up the floor above (or the roof from the top floor).
  * The stroke says where the beam goes and which way it runs; the beam then runs the whole way across the floor along
  * that line, wall to wall, because panels only rest on a line that reaches across (supportCarries). It stops at a
- * stairwell rather than run through the opening above the stair. Returns {assembly, drawn:[start,end], reached}
+ * stairwell rather than run through the opening above the stair, and at a load-bearing wall carrying on along its line
+ * (the two reach across together). Returns {assembly, drawn:[start,end], reached}
  * without sizing; sizedDrawnBeam picks its posts and section.
  */
 export function drawnBeam(project,level,a,b){
@@ -235,9 +252,16 @@ export function drawnBeam(project,level,a,b){
     if(o.id.startsWith('auto-')||o.kind!=='beam_columns'||o.supportedFloor!==supportedFloor||(o.axis==='length'?0:1)===q||!(o.start<position-EPS&&o.end>position+EPS))continue;
     const w=(o.beam?.width??6)/2+6,f0=o.position-w,f1=o.position+w;
     if(f1<=drawn[0]+EPS&&f1>start+EPS){start=f1;beamStop=true;}else if(f0>=drawn[1]-EPS&&f0<end-EPS){end=f0;beamStop=true;}}
+  // A load-bearing wall carrying on along the same line: the run stops at the wall's end and rests on it, since the beam
+  // and the wall together reach across (supports on one line count together). A stroke drawn over the wall runs over it.
+  let wallStop=false;
+  if(supportedFloor!=='roof')for(const w of getFloor(project,level)?.walls??[]){
+    if(w.open||w.source==='exterior'||w.bearing!=='candidate'||Math.abs(w.a[c]-w.b[c])>EPS||Math.abs(w.a[c]-position)>LINE_IN)continue;
+    const w0=Math.min(w.a[q],w.b[q]),w1=Math.max(w.a[q],w.b[q]);
+    if(w1<=drawn[0]+EPS&&w1>start+EPS){start=w1;wallStop=true;}else if(w0>=drawn[1]-EPS&&w0<end-EPS){end=w0;wallStop=true;}}
   if(end-start<24)return {reason:'There isn’t room for a beam there: draw it where it has at least 2′ to run.'};
   return {assembly:{id:freshSupportId(project),supportedFloor,axis:q===0?'length':'width',position,start,end,kind:'beam_columns',
-    beam:{material:'glulam',width:5.125,depth:12},columns:[]},drawn,reached:start<drawn[0]-12||end>drawn[1]+12,stairStop,beamStop};
+    beam:{material:'glulam',width:5.125,depth:12},columns:[]},drawn,reached:start<drawn[0]-12||end>drawn[1]+12,stairStop,beamStop,wallStop};
 }
 /** What a drawn beam will do, in words for the drag preview and the receipt (see beamDirection). */
 export function drawnBeamWords(project,drawn,{waiting=false}={}){
@@ -286,11 +310,18 @@ export function stairwellOnLine(project,level,axis,position,start,end){
   return (getFloor(project,level)?.stairs??[]).some(st=>stairGeometry(project.shell,level,st).openings.some(o=>{const [o0,o1]=q===0?[o.x0,o.x1]:[o.y0,o.y1],[k0,k1]=q===0?[o.y0,o.y1]:[o.x0,o.x1];
     return position>k0-STAIRWELL_CLEAR_IN+EPS&&position<k1+STAIRWELL_CLEAR_IN-EPS&&o1+STAIRWELL_CLEAR_IN>start+EPS&&o0-STAIRWELL_CLEAR_IN<end-EPS;}));
 }
-/** The stretch a support line at `position` must cover on the floor below `level`'s ceiling to carry panel ends. */
-export function supportReach(project,level,axis,position){
+/**
+ * The stretch a support line at `position` must cover on the floor below `level`'s ceiling to carry panel ends. Given
+ * the beam's own {start,end} (and its id as `except`), the stretch stops where load-bearing walls or other supports on
+ * the same line already carry on to the outside wall, since supports on one line count together.
+ */
+export function supportReach(project,level,axis,position,{start=null,end=null,except=null}={}){
   const q=axis==='length'?0:1;
   const d=createSupportContext(project.shell).occupiedDomains.filter(x=>x.storyIndex===level-1).map(x=>q===0?[x.x0,x.x1,x.y0,x.y1]:[x.y0,x.y1,x.x0,x.x1]).find(x=>position>x[2]+EPS&&position<x[3]-EPS);
-  return d?[d[0],d[1]]:null;
+  if(!d)return null;
+  if(start===null||end===null||level>=project.shell.storyHeights.length)return [d[0],d[1]];
+  const runs=lineSupports(project,level,axis,position,except),left=runs.find(([s])=>s<=d[0]+LINE_IN),right=runs.find(([,e])=>e>=d[1]-LINE_IN);
+  return [left?Math.min(start,left[1]):d[0],right?Math.max(end,right[0]):d[1]];
 }
 /**
  * Whether a beam or wall actually carries panel ends overhead, and if not why, in words: panels rest only on a line
@@ -306,8 +337,9 @@ export function supportCarries(project,built,{wall=null,level=null,assembly=null
     if(lines.some(l=>l.eligibleForPanelBays&&l.axis===axis&&l.supportedFloor===target&&Math.abs(l.position-position)<=6))return {carries:true,why:null,reach:null};}
   if(target==='roof')return {carries:false,why:'The roof panels above don’t rest on it.',reach:null};
   if(axis===project.shell.floorAxis)return {carries:false,why:'It runs the same way as the floor panels above, so they can’t rest on it.',reach:null};
-  const reach=supportReach(project,lvl,axis,position);
-  if(reach&&(start>reach[0]+1||end<reach[1]-1))return {carries:false,why:'It doesn’t reach across the floor, so the panels above can’t rest on it yet.',reach};
+  // What it still has to reach, counting load-bearing walls and supports that carry on along its line.
+  const reach=supportReach(project,lvl,axis,position,{start,end,except:assembly?.id??wall?.id??null}),full=supportReach(project,lvl,axis,position),joined=reach&&full&&(reach[0]>full[0]+1||reach[1]<full[1]-1);
+  if(reach&&(start>reach[0]+1||end<reach[1]-1))return {carries:false,why:joined?'It doesn’t meet the wall or beam that carries on along its line, so the panels above can’t rest on it yet.':'It doesn’t reach across the floor, so the panels above can’t rest on it yet.',reach};
   return {carries:false,why:wall&&wall.bearing!=='candidate'?'It’s an ordinary wall; panels rest on it only when it’s load-bearing.':'The panels above don’t rest on it yet.',reach};
 }
 
