@@ -125,7 +125,7 @@ export function roofPostSites(project,catalog=null){
   return hipRoofFraming(project,context).sites??[];
 }
 const shiftNote='A ridge that reaches past its post to where the roof lines meet carries them at its end; its size and that end need design.';
-const wallNote=(site,level)=>site.wallConstruction==='clt'?'Where roof lines meet on a CLT room wall, the wall carries them'+(level>1?'; what carries that wall down to the ground needs design.':'; the bearing there needs design.'):'Where roof lines meet on a stud wall, studs or a post built into the wall under that point carry them; their size needs design.';
+const wallNote=(site,level)=>(site.wallConstruction==='clt'?'Where roof lines meet on a CLT room wall, the wall carries them; the bearing there needs design.':'Where roof lines meet on a stud wall, studs or a post built into the wall under that point carry them; their size needs design.')+(level>1?' What carries that wall’s load down to the ground needs design.':'');
 
 /**
  * The hip roof's framing for this project: {active, members (conceptual solids), summary (takeoff and words)}.

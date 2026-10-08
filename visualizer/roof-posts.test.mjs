@@ -12,6 +12,8 @@ import {createBuilderSession} from './builder-session.mjs';
 import {createSupportContext} from './support-context.mjs';
 import {starterProject} from './builder-starters.mjs';
 import {roofPostSites,ROOF_POST_SHIFT_MAX_IN} from './hip-framing.mjs';
+import {roofFramingCardHTML,roofPostCommand,holdsWords,roofPostWallHTML} from './builder-roof-posts-ui.mjs';
+import {autoBuild} from './builder-autobuild.mjs';
 
 const catalog=JSON.parse(fs.readFileSync(new URL('../data/panels.json',import.meta.url))).records;
 const joints=JSON.parse(fs.readFileSync(new URL('./joints.json',import.meta.url)));
@@ -104,4 +106,23 @@ test('compound roofs: a post where lines meet takes the same choices; houses wit
   assert.equal(h2.postCount,h.postCount);assert.ok(h2.items.some(x=>x.role==='ridge'&&x.sizeStatus==='placeholder'&&x.postInsetIn===6));
   const c=createSupportContext(q.shell).compoundRoof;for(const v of moved.vertices)assert.ok(v[2]<=c.heightAt(v[0],v[1])+1e-6,'under the roof');
   assert.deepEqual(run(createBuilderProject(s)).quantities.timber.hipFraming,h,'no choice, same framing');
+});
+
+test('the post card says what it holds up in words, offers the wall only when one is there, and its commands are one step each',()=>{
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),dim=n=>Math.round(n)+'in',words=html=>html.replace(/<[^>]*>/g,' ');
+  assert.equal(holdsWords(['ridge','hip','hip']),'the ridge and two hips');assert.equal(holdsWords(['valley','ridge','hip']),'the ridge, a hip and a valley');
+  const card=p=>{const b=run(p),part=b.model.supports.members.find(m=>m.id==='hip-framing-post-1');return roofFramingCardHTML({part,project:p,built:b,catalog,dim,esc});};
+  const bare=card(hipBox());assert.match(words(bare),/Roof post/);assert.match(words(bare),/Holds up the ridge and two hips where they meet/);assert.match(bare,/data-roof-post="wall" aria-pressed="false" disabled/);
+  assert.match(bare,/data-roof-post-shift="hip-framing-post-1" min="0" max="36"/);assert.doesNotMatch(words(bare),/hip-framing|wall-\d|undefined|NaN|null/);
+  const {p,w}=withWall(),offered=card(p);assert.doesNotMatch(offered,/data-roof-post="wall"[^>]*disabled/);assert.match(words(offered),/standing in Room 1\. .*The Room 1 \/ Room 2 wall runs under it: pick Wall/s);
+  assert.deepEqual(roofPostCommand(p,catalog,'hip-framing-post-1','wall').command,{type:'setRoofPost',level:1,id:'hip-framing-post-1',choice:{wallId:w.id}});
+  assert.deepEqual(roofPostCommand(p,catalog,'hip-framing-post-1','24').command,{type:'setRoofPost',level:1,id:'hip-framing-post-1',choice:{shiftIn:24}});
+  assert.equal(roofPostCommand(p,catalog,'hip-framing-post-1','3'),null,'under 6″ at the peak is no change');
+  const q=applyBuilderCommand(p,roofPostCommand(p,catalog,'hip-framing-post-1','wall').command);
+  assert.match(words(roofPostWallHTML({wall:getFloor(q,1).walls.find(x=>x.id===w.id),kind:'wall',project:q,catalog,esc})),/Also holds up the roof where its lines meet/);
+  assert.deepEqual(roofPostCommand(q,catalog,'hip-framing-post-1','reset').command,{type:'setRoofPost',level:1,id:'hip-framing-post-1',choice:null});
+  // A valley's card says what it hangs from.
+  const spans=JSON.parse(fs.readFileSync(new URL('../data/span_tables.json',import.meta.url))),L=autoBuild(createBuilderProject({...starterProject('ranch').shell,roof:'gable',pitch:6}),catalog,joints,spans);
+  const v=L.built.model.supports.members.find(m=>m.hipRole==='valley');
+  assert.match(words(roofFramingCardHTML({part:v,project:L.project,built:L.built,catalog,dim,esc})),/Valley beam[\s\S]*ridge beam it hangs from/);
 });
