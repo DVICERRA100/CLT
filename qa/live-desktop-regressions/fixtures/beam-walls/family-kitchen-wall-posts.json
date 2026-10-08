@@ -1,0 +1,1126 @@
+{
+  "format": "sterling-house-builder-v3",
+  "units": "inches",
+  "project": {
+    "version": 3,
+    "shell": {
+      "length": 432,
+      "width": 288,
+      "storyHeights": [
+        108,
+        99
+      ],
+      "floorPly": "TL500S",
+      "floorAxis": "width",
+      "roof": "gable",
+      "pitch": 7,
+      "eaveOverhang": 12,
+      "rakeOverhang": 12,
+      "ridge": "length",
+      "wallPly": "TL300S",
+      "roofPly": "TL500S",
+      "kerf": 0.125,
+      "joint": "recessed_spline",
+      "splineThickness": 0.75,
+      "splinePanelGap": 0.125,
+      "recess": {
+        "front": {
+          "depth": 72,
+          "segment": null,
+          "balconyFloor": null,
+          "accessRequired": true
+        },
+        "back": null
+      },
+      "supportLayout": {
+        "assemblies": [],
+        "keepOpenZones": [],
+        "manualTargetBayIn": 96,
+        "loads": {
+          "livePsf": null,
+          "superimposedDeadPsf": null,
+          "snowPsf": null
+        }
+      },
+      "footprint": null
+    },
+    "architecture": {
+      "version": 1,
+      "nextId": 77,
+      "floors": [
+        {
+          "id": "floor-1",
+          "level": 1,
+          "rooms": [
+            {
+              "id": "room-5",
+              "name": "Office",
+              "polygon": [
+                [
+                  340,
+                  170
+                ],
+                [
+                  432,
+                  170
+                ],
+                [
+                  432,
+                  288
+                ],
+                [
+                  340,
+                  288
+                ]
+              ],
+              "minAreaFt2": 0,
+              "locked": false,
+              "use": "office"
+            },
+            {
+              "id": "room-17",
+              "name": "Living",
+              "polygon": [
+                [
+                  72,
+                  0
+                ],
+                [
+                  260,
+                  0
+                ],
+                [
+                  260,
+                  288
+                ],
+                [
+                  72,
+                  288
+                ]
+              ],
+              "minAreaFt2": 0,
+              "locked": false,
+              "use": "living"
+            },
+            {
+              "id": "room-24",
+              "name": "Kitchen",
+              "polygon": [
+                [
+                  260,
+                  0
+                ],
+                [
+                  432,
+                  0
+                ],
+                [
+                  432,
+                  170
+                ],
+                [
+                  260,
+                  170
+                ]
+              ],
+              "minAreaFt2": 0,
+              "locked": false,
+              "use": "kitchen"
+            },
+            {
+              "id": "room-31",
+              "name": "Bath",
+              "polygon": [
+                [
+                  260,
+                  170
+                ],
+                [
+                  340,
+                  170
+                ],
+                [
+                  340,
+                  288
+                ],
+                [
+                  260,
+                  288
+                ]
+              ],
+              "minAreaFt2": 0,
+              "locked": false,
+              "use": "bath"
+            }
+          ],
+          "walls": [
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-17"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-1",
+              "segments": [],
+              "id": "wall-1",
+              "a": [
+                72,
+                0
+              ],
+              "b": [
+                260,
+                0
+              ]
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-24"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-1",
+              "segments": [],
+              "id": "wall-15",
+              "a": [
+                260,
+                0
+              ],
+              "b": [
+                432,
+                0
+              ],
+              "lineage": {
+                "parentId": "wall-1",
+                "t0": 0.5222222222222223,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-24"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-2",
+              "segments": [],
+              "id": "wall-2",
+              "a": [
+                432,
+                0
+              ],
+              "b": [
+                432,
+                170
+              ]
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-5"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-2",
+              "segments": [],
+              "id": "wall-22",
+              "a": [
+                432,
+                170
+              ],
+              "b": [
+                432,
+                288
+              ],
+              "lineage": {
+                "parentId": "wall-2",
+                "t0": 0.5902777777777778,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-5"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-3",
+              "segments": [],
+              "id": "wall-3",
+              "a": [
+                432,
+                288
+              ],
+              "b": [
+                340,
+                288
+              ]
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-31"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-3",
+              "segments": [],
+              "id": "wall-29",
+              "a": [
+                340,
+                288
+              ],
+              "b": [
+                260,
+                288
+              ],
+              "lineage": {
+                "parentId": "wall-3",
+                "t0": 0.5348837209302325,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-17"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-3",
+              "segments": [],
+              "id": "wall-16",
+              "a": [
+                260,
+                288
+              ],
+              "b": [
+                72,
+                288
+              ],
+              "lineage": {
+                "parentId": "wall-3",
+                "t0": 0.4777777777777778,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-17"
+              ],
+              "source": "exterior",
+              "exteriorId": "recess-front-facade-1",
+              "segments": [],
+              "id": "wall-4",
+              "a": [
+                72,
+                288
+              ],
+              "b": [
+                72,
+                0
+              ]
+            },
+            {
+              "construction": "beam_posts",
+              "bearing": "candidate",
+              "locked": true,
+              "roomIds": [
+                "room-17",
+                "room-24"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-12",
+              "a": [
+                260,
+                0
+              ],
+              "b": [
+                260,
+                170
+              ]
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-17",
+                "room-31"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-23",
+              "a": [
+                260,
+                170
+              ],
+              "b": [
+                260,
+                288
+              ],
+              "lineage": {
+                "parentId": "wall-12",
+                "t0": 0.5902777777777778,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-24",
+                "room-5"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-20",
+              "a": [
+                432,
+                170
+              ],
+              "b": [
+                340,
+                170
+              ]
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-24",
+                "room-31"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-30",
+              "a": [
+                340,
+                170
+              ],
+              "b": [
+                260,
+                170
+              ],
+              "lineage": {
+                "parentId": "wall-20",
+                "t0": 0.5348837209302325,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-31",
+                "room-5"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-26",
+              "a": [
+                340,
+                170
+              ],
+              "b": [
+                340,
+                288
+              ]
+            }
+          ],
+          "columns": [],
+          "zones": [],
+          "openings": [
+            {
+              "id": "opening-66",
+              "kind": "door",
+              "center": [
+                72,
+                144
+              ],
+              "axis": "y",
+              "width": 36,
+              "height": 80,
+              "sill": 0,
+              "hinge": "left",
+              "swing": "in"
+            },
+            {
+              "id": "opening-67",
+              "kind": "window",
+              "center": [
+                166,
+                0
+              ],
+              "axis": "x",
+              "width": 36,
+              "height": 48,
+              "sill": 36,
+              "hinge": "left",
+              "swing": "in"
+            },
+            {
+              "id": "opening-68",
+              "kind": "window",
+              "center": [
+                166,
+                288
+              ],
+              "axis": "x",
+              "width": 36,
+              "height": 48,
+              "sill": 36,
+              "hinge": "left",
+              "swing": "in"
+            },
+            {
+              "id": "opening-69",
+              "kind": "window",
+              "center": [
+                346,
+                0
+              ],
+              "axis": "x",
+              "width": 36,
+              "height": 48,
+              "sill": 36,
+              "hinge": "left",
+              "swing": "in"
+            },
+            {
+              "id": "opening-70",
+              "kind": "window",
+              "center": [
+                432,
+                229
+              ],
+              "axis": "y",
+              "width": 36,
+              "height": 48,
+              "sill": 36,
+              "hinge": "left",
+              "swing": "in"
+            }
+          ],
+          "stairs": [
+            {
+              "id": "stair-76",
+              "point": [
+                240,
+                100.125
+              ],
+              "axis": "y",
+              "dir": 1,
+              "width": 36
+            }
+          ]
+        },
+        {
+          "id": "floor-2",
+          "level": 2,
+          "rooms": [
+            {
+              "id": "room-10",
+              "name": "Main bedroom",
+              "polygon": [
+                [
+                  300,
+                  0
+                ],
+                [
+                  432,
+                  0
+                ],
+                [
+                  432,
+                  288
+                ],
+                [
+                  300,
+                  288
+                ]
+              ],
+              "minAreaFt2": 0,
+              "locked": false,
+              "use": "bedroom"
+            },
+            {
+              "id": "room-42",
+              "name": "Bedroom",
+              "polygon": [
+                [
+                  72,
+                  0
+                ],
+                [
+                  220,
+                  0
+                ],
+                [
+                  220,
+                  150
+                ],
+                [
+                  72,
+                  150
+                ]
+              ],
+              "minAreaFt2": 0,
+              "locked": false,
+              "use": "bedroom"
+            },
+            {
+              "id": "room-48",
+              "name": "Bedroom 2",
+              "polygon": [
+                [
+                  72,
+                  150
+                ],
+                [
+                  220,
+                  150
+                ],
+                [
+                  220,
+                  288
+                ],
+                [
+                  72,
+                  288
+                ]
+              ],
+              "minAreaFt2": 0,
+              "locked": false,
+              "use": "bedroom"
+            },
+            {
+              "id": "room-55",
+              "name": "Bath 2",
+              "polygon": [
+                [
+                  220,
+                  0
+                ],
+                [
+                  300,
+                  0
+                ],
+                [
+                  300,
+                  120
+                ],
+                [
+                  220,
+                  120
+                ]
+              ],
+              "minAreaFt2": 0,
+              "locked": false,
+              "use": "bath"
+            },
+            {
+              "id": "room-61",
+              "name": "Hall",
+              "polygon": [
+                [
+                  220,
+                  120
+                ],
+                [
+                  300,
+                  120
+                ],
+                [
+                  300,
+                  288
+                ],
+                [
+                  220,
+                  288
+                ]
+              ],
+              "minAreaFt2": 0,
+              "locked": false,
+              "use": "other"
+            }
+          ],
+          "walls": [
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-42"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-1",
+              "segments": [],
+              "id": "wall-6",
+              "a": [
+                72,
+                0
+              ],
+              "b": [
+                220,
+                0
+              ]
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-55"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-1",
+              "segments": [],
+              "id": "wall-40",
+              "a": [
+                220,
+                0
+              ],
+              "b": [
+                300,
+                0
+              ],
+              "lineage": {
+                "parentId": "wall-6",
+                "t0": 0.4111111111111111,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-10"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-1",
+              "segments": [],
+              "id": "wall-53",
+              "a": [
+                300,
+                0
+              ],
+              "b": [
+                432,
+                0
+              ],
+              "lineage": {
+                "parentId": "wall-40",
+                "t0": 0.37735849056603776,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-10"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-2",
+              "segments": [],
+              "id": "wall-7",
+              "a": [
+                432,
+                0
+              ],
+              "b": [
+                432,
+                288
+              ]
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-10"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-3",
+              "segments": [],
+              "id": "wall-8",
+              "a": [
+                432,
+                288
+              ],
+              "b": [
+                300,
+                288
+              ]
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-61"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-3",
+              "segments": [],
+              "id": "wall-60",
+              "a": [
+                300,
+                288
+              ],
+              "b": [
+                220,
+                288
+              ],
+              "lineage": {
+                "parentId": "wall-8",
+                "t0": 0.6226415094339622,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-48"
+              ],
+              "source": "exterior",
+              "exteriorId": "exterior-wall-3",
+              "segments": [],
+              "id": "wall-47",
+              "a": [
+                220,
+                288
+              ],
+              "b": [
+                72,
+                288
+              ],
+              "lineage": {
+                "parentId": "wall-8",
+                "t0": 0.5888888888888889,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-48"
+              ],
+              "source": "exterior",
+              "exteriorId": "recess-front-facade-1",
+              "segments": [],
+              "id": "wall-9",
+              "a": [
+                72,
+                288
+              ],
+              "b": [
+                72,
+                150
+              ]
+            },
+            {
+              "construction": "clt",
+              "bearing": "candidate",
+              "locked": false,
+              "roomIds": [
+                "room-42"
+              ],
+              "source": "exterior",
+              "exteriorId": "recess-front-facade-1",
+              "segments": [],
+              "id": "wall-41",
+              "a": [
+                72,
+                150
+              ],
+              "b": [
+                72,
+                0
+              ],
+              "lineage": {
+                "parentId": "wall-9",
+                "t0": 0.4791666666666667,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-42",
+                "room-55"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-37",
+              "a": [
+                220,
+                0
+              ],
+              "b": [
+                220,
+                120
+              ]
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-42",
+                "room-61"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-54",
+              "a": [
+                220,
+                120
+              ],
+              "b": [
+                220,
+                150
+              ],
+              "lineage": {
+                "parentId": "wall-37",
+                "t0": 0.8,
+                "t1": 1
+              }
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-42",
+                "room-48"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-38",
+              "a": [
+                220,
+                150
+              ],
+              "b": [
+                72,
+                150
+              ]
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-48",
+                "room-61"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-44",
+              "a": [
+                220,
+                150
+              ],
+              "b": [
+                220,
+                288
+              ]
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-10",
+                "room-55"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-50",
+              "a": [
+                300,
+                0
+              ],
+              "b": [
+                300,
+                120
+              ]
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-55",
+                "room-61"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-51",
+              "a": [
+                300,
+                120
+              ],
+              "b": [
+                220,
+                120
+              ]
+            },
+            {
+              "construction": "framed",
+              "bearing": "nonbearing",
+              "locked": false,
+              "roomIds": [
+                "room-10",
+                "room-61"
+              ],
+              "source": "room",
+              "exteriorId": null,
+              "segments": [],
+              "id": "wall-57",
+              "a": [
+                300,
+                120
+              ],
+              "b": [
+                300,
+                288
+              ]
+            }
+          ],
+          "columns": [],
+          "zones": [],
+          "openings": [
+            {
+              "id": "opening-71",
+              "kind": "window",
+              "center": [
+                146,
+                0
+              ],
+              "axis": "x",
+              "width": 36,
+              "height": 48,
+              "sill": 36,
+              "hinge": "left",
+              "swing": "in"
+            },
+            {
+              "id": "opening-72",
+              "kind": "window",
+              "center": [
+                146,
+                288
+              ],
+              "axis": "x",
+              "width": 36,
+              "height": 48,
+              "sill": 36,
+              "hinge": "left",
+              "swing": "in"
+            },
+            {
+              "id": "opening-73",
+              "kind": "window",
+              "center": [
+                366,
+                0
+              ],
+              "axis": "x",
+              "width": 36,
+              "height": 48,
+              "sill": 36,
+              "hinge": "left",
+              "swing": "in"
+            },
+            {
+              "id": "opening-74",
+              "kind": "window",
+              "center": [
+                366,
+                288
+              ],
+              "axis": "x",
+              "width": 36,
+              "height": 48,
+              "sill": 36,
+              "hinge": "left",
+              "swing": "in"
+            },
+            {
+              "id": "opening-75",
+              "kind": "window",
+              "center": [
+                432,
+                144
+              ],
+              "axis": "y",
+              "width": 36,
+              "height": 48,
+              "sill": 36,
+              "hinge": "left",
+              "swing": "in"
+            }
+          ]
+        }
+      ]
+    },
+    "requirements": {
+      "minAreaFt2": 0,
+      "lockFootprint": false
+    },
+    "look": {
+      "wall": {
+        "kind": "batten",
+        "color": "#f2eee4"
+      },
+      "roof": {
+        "kind": "shingle",
+        "color": "#3f464a"
+      },
+      "trim": "#3a3f44",
+      "door": "#244a63",
+      "windowFrame": "#3a3f44",
+      "post": "tapered",
+      "rail": "picket"
+    }
+  }
+}

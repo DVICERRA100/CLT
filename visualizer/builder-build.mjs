@@ -9,6 +9,7 @@ import {validateBuilderProject,builderSupportLevel,openingWall} from './builder-
 import {planHeaders,openingCutouts,headerGeometry,openingHost,HEADER_BEARING_IN} from './builder-headers.mjs';
 import {stairGeometry} from './builder-stairs.mjs';
 import {hipRoofFraming} from './hip-framing.mjs';
+import {beamAlongEdge} from './builder-wall-beams.mjs';
 const EPS=1e-7,copy=v=>structuredClone(v),sum=(xs,f)=>xs.reduce((n,x)=>n+f(x),0);
 export const builderConstructionAssumptions=Object.freeze({framingDepthIn:3.5,studWidthIn:1.5,studSpacingIn:16,plateHeightIn:1.5,partitionHeaderDepthIn:3.5,headerBearingIn:HEADER_BEARING_IN,beamWidthIn:6,beamDepthIn:12,postWidthIn:6,cltPierWidthIn:24});
 const axisOf=w=>Math.abs(w.b[0]-w.a[0])>EPS?0:1;
@@ -78,7 +79,9 @@ function addAssembly(w,level,context,segment,members,domains,frameAreas,{positio
 // wall members and the beam assemblies derived from walls, so both end at the same place).
 function wallDepthAt(context,w,at){const s=physicalIntervals(w).find(s=>at>=s.lo-EPS&&at<=s.hi+EPS);return s?.construction==='framed'?3.5:s?.construction==='clt'?context.t:6;}
 function trimSegment(project,context,w,segment,floor){let {lo,hi,axis}=segment;const pos=w.a[1-axis],rects=occupiedRectangles(shellAtLevel(project.shell,floor.level),{wallInsetIn:context.t}),domain=rects.find(r=>pos>=(axis===0?r.y0:r.x0)-EPS&&pos<=(axis===0?r.y1:r.x1)+EPS&&lo<(axis===0?r.x1:r.y1)-EPS&&hi>(axis===0?r.x0:r.y0)+EPS);if(domain){lo=Math.max(lo,axis===0?domain.x0:domain.y0);hi=Math.min(hi,axis===0?domain.x1:domain.y1);}
-    for(const other of floor.walls){if(other.id===w.id||other.source==='exterior'||other.open||axisOf(other)===axis)continue;const cross=other.a[axis],q0=Math.min(other.a[1-axis],other.b[1-axis]),q1=Math.max(other.a[1-axis],other.b[1-axis]);if(pos<q0-EPS||pos>q1+EPS)continue;const continuing=pos>q0+EPS&&pos<q1-EPS,owns=continuing||axis===1;if(!owns)continue;const half=wallDepthAt(context,other,pos)/2;if(Math.abs(lo-cross)<EPS)lo+=half;if(Math.abs(hi-cross)<EPS)hi-=half;}
+    for(const other of floor.walls){if(other.id===w.id||other.source==='exterior'||axisOf(other)===axis)continue;const cross=other.a[axis],q0=Math.min(other.a[1-axis],other.b[1-axis]),q1=Math.max(other.a[1-axis],other.b[1-axis]);if(pos<q0-EPS||pos>q1+EPS)continue;const continuing=pos>q0+EPS&&pos<q1-EPS,owns=continuing||axis===1;if(!owns)continue;
+      // An open edge has no wall in it, but a beam above it stands in for one: a wall that runs into it stops at the beam's face.
+      const depth=other.open?beamAlongEdge(project,floor.level,other,pos)?.beam.width:wallDepthAt(context,other,pos);if(!depth)continue;const half=depth/2;if(Math.abs(lo-cross)<EPS)lo+=half;if(Math.abs(hi-cross)<EPS)hi-=half;}
     return {...segment,lo,hi};}
 // The support assembly a run of load-bearing walls stands for: one representation (support-geometry assemblies) for
 // every support line, whether the owner drew it as a wall or a beam. A stud or CLT wall is a bearing wall; a wall built

@@ -7,6 +7,7 @@ import {stairProblem,autoPlaceStair,STAIR_RULES,STAIR_SHAPES} from './builder-st
 import {createSupportContext} from './support-context.mjs';
 import {styleFits,OPENING_STYLES,DEFAULT_STYLE} from './opening-styles.mjs';
 import {validateLook} from './builder-look.mjs';
+import {migrateWallBeams} from './builder-wall-beams.mjs';
 
 const EPS=1e-7,FORMAT='sterling-house-builder-v3';
 const TYPES=['framed','clt','beam_posts','beam_clt','mixed'];
@@ -248,7 +249,7 @@ export function attachOpenings(project,{reach=60}={}){
   return project;
 }
 export const CONSTRUCTION_LOCKS=['floorAxis','floorPly','roofPly','wallPly','ridge'];
-export function validateBuilderProject(project){
+export function validateBuilderProject(project,{legacy=false}={}){
   fields(project,['version','shell','architecture','requirements'],'Builder project',['legacyMetadata','migrationNotes','construction','look']);if(project.version!==3)throw Error('Unsupported builder project version');validateShell(project.shell);
   // The owner's exterior look (builder-look.mjs): display only, so it never enters builderSignature or the solver.
   if(project.look!==undefined)validateLook(project.look);
@@ -667,8 +668,10 @@ export function snapBuilderPoint(project,level,input,{grid=12,enabled=true,altKe
 export function serializeBuilderProject(project){validateBuilderProject(project);return JSON.stringify({format:FORMAT,units:'inches',project},null,2);}
 export function parseBuilderProject(text){
   if(typeof text!=='string')throw Error('Import a JSON design document');const value=JSON.parse(text);
-  if(value?.format===FORMAT){fields(value,['format','units','project'],'Builder document');if(value.units!=='inches')throw Error('Builder documents use inches');return copy(validateBuilderProject(value.project));}
-  if(value?.version===3)return copy(validateBuilderProject(value));
+  // Beams have one stored form (builder-wall-beams.mjs): a wall saved as a beam is converted here, once, as it is read.
+  const current=project=>{validateBuilderProject(project,{legacy:true});return copy(validateBuilderProject(migrateWallBeams(project).project));};
+  if(value?.format===FORMAT){fields(value,['format','units','project'],'Builder document');if(value.units!=='inches')throw Error('Builder documents use inches');return current(value.project);}
+  if(value?.version===3)return current(value);
   const notices=[],shell=loadState(text,{onMigration:note=>notices.push(note)}),project=createBuilderProject(shell);
   if(value.intent||value.design)project.legacyMetadata={...(value.intent?{intent:copy(value.intent)}:{}),...(value.design?{design:copy(value.design)}:{})};
   // The legacy minimum is gross footprint area; this builder measures occupied
