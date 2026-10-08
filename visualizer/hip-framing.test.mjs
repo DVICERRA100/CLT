@@ -28,6 +28,7 @@ test('a hip roof gets a beam under every hip, a ridge beam between the peaks and
   near(ridge.lengthIn,360-216,1e-6,'ridge runs between the peaks');
   for(const x of hips){near(x.planLengthIn,108*Math.SQRT2,1e-6,'corner to peak');near(x.lengthIn,Math.hypot(108*Math.SQRT2,108*k),1e-6,'along the slope');assert.equal(x.rests,'outside_wall');assert.equal(x.sizeStatus,'placeholder');}
   // Every member is a closed solid that stays under the roof panels and inside the house.
+  assert.equal(parts(b).length,7,'4 hips, the ridge and 2 posts are solids');
   for(const p of parts(b)){assert.ok(validateSolid(p).valid,p.id);for(const v of p.vertices){assert.ok(v[2]<=ctx.heightAtWorld(v[0],v[1])+1e-6,p.id+' under the roof');assert.ok(v[0]>=-1e-6&&v[0]<=360+1e-6&&v[1]>=-1e-6&&v[1]<=216+1e-6);}}
   // Posts stand on the floor and reach the beams' underside where the hips meet.
   for(const p of parts(b).filter(p=>p.application==='column'))near(Math.min(...p.vertices.map(v=>v[2])),0,1e-6,'post on the ground floor');

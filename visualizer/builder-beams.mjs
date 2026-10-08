@@ -374,7 +374,10 @@ export function beamStairCheck(project,a,{base=project,id=a?.id,edited=false}={}
   a={...a,id:id&&/^support-\d+$/.test(id)?id:freshSupportId(base)};
   const level=c.level,q=along(a),w=a.beam?.width??6,fixes=[];
   const message=c.kind==='stairwell'?'This beam would cross the stairwell, where the floor above is open and people climb through.':'This beam would hang into the stair’s headroom: the stair needs 6′ 8″ clear above every step.';
-  const add=(label,fixed)=>{if(!fixed||beamStairConflict(withAssembly(room,fixed),fixed))return false;const r=replaceCommand(base,level,id,fixed);if(r)fixes.push({label,level,assembly:fixed,...r});return Boolean(r);};
+  // A dragged beam that also slid past a wall along its line is kept within the stretch it had before the drag.
+  const orig=id?base.shell.supportLayout.assemblies.find(x=>x.id===id):null;
+  const within=f=>{if(!orig)return null;const start=Math.max(f.start,orig.start),end=Math.min(f.end,orig.end);return end-start>=24?{...f,start,end,columns:f.columns.filter(col=>col.at>=start-1e-6&&col.at<=end+1e-6)}:null;};
+  const add=(label,fixed)=>{for(const f of [fixed,fixed&&within(fixed)]){if(!f||beamStairConflict(withAssembly(room,f),f))continue;const r=replaceCommand(base,level,id,f);if(r){fixes.push({label,level,assembly:f,...r});return true;}}return false;};
   const across=r=>q===0?[r.y0,r.y1]:[r.x0,r.x1],spanAlong=r=>q===0?[r.x0,r.x1]:[r.y0,r.y1];
   // Sideways: past the stretch where the beam is in the way, re-checked at its new place (a deeper beam needs more room).
   const sideways=[];

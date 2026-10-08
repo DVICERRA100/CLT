@@ -1269,7 +1269,7 @@ function openPackage({keepReceipt=false}={}){
   'Panel-to-panel seams in walls, floors and roof ('+({recessed_spline:'plywood splines',half_lap:'half-laps',butt:'butt joints'}[s.joint]??'panel joints')+') and their screws.',
   'Floor-to-wall supports: ledgers or brackets where floor panels meet the walls.',
   'Wall straps, which Sterling says “are required at wall applications”, and angles anchoring each wall to the curb or foundation (Design Manual p23).',
-  ...(posts?['Post bases and post-to-beam connections for the '+posts+' post'+(posts===1?'':'s')+'.']:[]),
+  ...((n=>n?['Post bases and post-to-beam connections for the '+n+' post'+(n===1?'':'s')+(q.timber?.hipFraming?.postCount?', the hip roof’s posts included':'')+'.']:[])(posts+(q.timber?.hipFraming?.postCount??0))),
   'Roof-to-wall connections, including resistance to uplift.',
   'The floors and roof working as diaphragms and the walls as shear walls, carrying wind and earthquake loads to the foundation.'].map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>';
  h+='<section><h2>Assumptions</h2><ul class="checklist">'+designAssumptions(p).map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>';

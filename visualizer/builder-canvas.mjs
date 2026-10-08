@@ -310,21 +310,26 @@ export function beamStairPreview(project,command){
   if(!(getFloor(project,c.level)?.stairs??[]).length)return null;
   if(c.type==='addSupport'){const x=c.assembly,al=x.axis==='length'?0:1,pt=u=>{const q=[0,0];q[al]=u;q[1-al]=x.position;return q;},r=sizedDrawnBeam(project,c.level,pt(x.start),pt(x.end));if(!r.command)return null;
     const trial=applyBuilderCommand(project,r.command),added=trial.shell.supportLayout.assemblies.find(a=>a.id===r.id);return added?beamStairCheck(trial,added,{base:project,id:null}):null;}
-  const next=applyBuilderCommand(project,command),moved=next.shell.supportLayout.assemblies.find(a=>a.id===c.id);
-  return moved?beamStairCheck(next,moved,{base:project,id:c.id,edited:true}):null;
+  // The beam where the edit would put it, without the support checks, so a beam over the stairwell is explained in house
+  // words rather than as a support the floor above can't carry.
+  const old=project.shell.supportLayout.assemblies.find(a=>a.id===c.id);if(!old||old.kind!=='beam_columns')return null;
+  const along=old.axis==='length'?0:1,moved=c.type==='moveSupport'?{...old,position:old.position+c.delta[1-along],start:old.start+c.delta[along],end:old.end+c.delta[along],columns:old.columns.map(col=>({...col,at:col.at+c.delta[along]}))}:{...old,...c.patch,beam:{...old.beam,...c.patch?.beam}};
+  const next={...project,shell:{...project.shell,supportLayout:{...project.shell.supportLayout,assemblies:project.shell.supportLayout.assemblies.map(a=>a.id===c.id?moved:a)}}};
+  return beamStairCheck(next,moved,{base:project,id:c.id,edited:true});
 }
 export function builderPreviewCommand(project,command){
   try{
     if(!command)return {valid:false,message:'Drag to define the geometry.'};
     const original=project;
+    // A beam never crosses a stairwell or hangs into a stair's headroom; the fix rides along to the release.
+    let stair=null;try{stair=beamStairPreview(original,command);}catch{}
+    if(stair){const fix=stair.fixes[0]??null,short=stair.kind==='stairwell'?'Can’t cross the stairwell':'Too low over the stair (6′ 8″ headroom)';
+      return {valid:false,message:fix?short+' · let go to '+fix.label.replace(/^./,c=>c.toLowerCase()):stair.message,stairFix:fix&&{...fix,message:stair.message},stairFixes:stair.fixes};}
     // Supports the app added itself give way to design edits (the app re-solves them), so they never block a drawing.
     const auto=project.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-'));
     if(auto.length&&command.type!=='moveColumn'&&command.type!=='moveSupport')project=applyBuilderCommand(project,{type:'setShell',shell:{...structuredClone(project.shell),supportLayout:{...structuredClone(project.shell.supportLayout),assemblies:project.shell.supportLayout.assemblies.filter(a=>!a.id.startsWith('auto-'))}}});
     if(command.type==='moveExterior'){if(!resizeFromWallPush(project,command))applyBuilderCommand(project,{type:'setShell',shell:pushEnclosureWall(project.shell,command.id,command.offsetIn)});}
     else applyBuilderCommand(project,command);
-    // A beam never crosses a stairwell or hangs into a stair's headroom; the fix rides along to the release.
-    const stair=beamStairPreview(original,command);if(stair){const fix=stair.fixes[0]??null,short=stair.kind==='stairwell'?'Can’t cross the stairwell':'Too low over the stair (6′ 8″ headroom)';
-      return {valid:false,message:fix?short+' · let go to '+fix.label.replace(/^./,c=>c.toLowerCase()):stair.message,stairFix:fix&&{...fix,message:stair.message},stairFixes:stair.fixes};}
     return {valid:true,message:''};
   }catch(error){return {valid:false,message:error.message};}
 }
