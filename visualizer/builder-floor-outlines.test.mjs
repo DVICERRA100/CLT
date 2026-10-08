@@ -114,12 +114,12 @@ test('the owner can make an open top a low roof instead: same panels, no railing
   assert.throws(()=>validate({...q.shell,floorOutlines:[{...q.shell.floorOutlines[0],lowRoofs:[]}]}),/low roofs/);
 });
 
-test('an overhang gets a beam under each of its open edges and a post at each outer corner, and builds',()=>{
+test('an overhang gets a beam under each of its open edges, a post at each outer corner and one under the ridge post, and builds',()=>{
   const q=house(rect(0,0,300,216),[[2,rect(0,0,360,216)]]),r=autoBuild(q,catalog,joints,spans),list=r.project.shell.supportLayout.assemblies;
   assert.equal(r.buildable,true);
   const edge=list.filter(a=>a.id.startsWith('auto-setback-overhang-f2'));assert.equal(edge.length,3,'both sides and the end');
   const posts=edge.flatMap(a=>a.columns.map(c=>a.axis==='length'?[c.at,a.position]:[a.position,c.at]));
-  assert.deepEqual(posts.map(p=>p.map(Math.round)).sort(),[[357,213],[357,3]].sort(),'one post at each outer corner');
+  assert.deepEqual(posts.map(p=>p.map(Math.round)).sort(),[[357,213],[357,3],[357,108]].sort(),'a post at each outer corner, and under the ridge post on the gable wall above');
   assert.ok(edge.every(a=>a.supportedFloor===2));assert.ok(!list.some(a=>a.id.endsWith('-below')),'nothing stacked into thin air');
   const m=r.built.model;assert.ok(pieces(m,'floor',0).some(x=>span([x],0)[1]>=360-1e-6),'the slab reaches the overhang\'s outer face');
 });
@@ -188,4 +188,44 @@ test('a hip L with a balcony over rooms on floor 2 builds with its wing roof fra
   const q=changeShell(p,sh).project,b=buildBuilderProject(q,catalog,joints);
   assert.ok(b.quantities.timber.hipFraming.compound,'the wing roof is framed');assert.ok(b.model.pieces.some(x=>x.application==='balcony'));
   assert.equal(autoBuild(q,catalog,joints,spans).buildable,true);
+});
+
+const overhangBeams=r=>r.project.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-'));
+test('overhang beams are sized for the floor and the wall they carry, with posts along the way only where no beam within the headroom can span',async()=>{
+  const {sizeSupports,loadsFor,areaLoads,maxDepthFor}=await import('./builder-sizing.mjs'),{overhangSpanLimitIn}=await import('./overhang-loads.mjs');
+  // A 4 ft overhang along the whole 40 ft side of a house.
+  const q=house(rect(0,0,480,240),[[2,rect(0,0,480,288)]],{length:480,width:288}),r=autoBuild(q,catalog,joints,spans);assert.equal(r.buildable,true);
+  const {report}=sizeSupports(r.project,loadsFor(r.project)),long=overhangBeams(r).find(a=>a.axis==='length'),x=report.find(x=>x.id===long.id);
+  assert.ok(x.overhang&&x.ok,'sized and within its limits');assert.ok(x.wallPlf>0&&x.carriedPlf>0,'it carries the wall above and the roof on that wall');
+  assert.ok(x.totalPlf>areaLoads(r.project.shell,2,loadsFor(r.project)).totalPsf*x.tributaryIn/12+x.wallPlf,'more than the floor strip alone');
+  const limit=overhangSpanLimitIn({totalPlf:x.totalPlf,livePlf:x.livePlf,kind:'floor',maxDepthIn:maxDepthFor(r.project,long,1)});
+  assert.ok(limit<long.end-long.start,'no beam within the headroom spans the whole 40 ft side');
+  assert.ok(long.columns.some(c=>/-span-\d+$/.test(c.id)),'so posts stand along the way');assert.ok(x.spanIn<=limit,'and every span is within reach');
+  assert.equal(x.widthIn,5.125,'the beam stays in the band under the wall: deeper, not wider');assert.ok(x.posts.every(p=>Math.min(p.widthIn,p.depthIn)===5.125));
+  // The short ends need none, and the receipt says so in words.
+  assert.ok(overhangBeams(r).filter(a=>a!==long).every(a=>!a.columns.some(c=>/-span-/.test(c.id))));
+  const d=r.decisions.find(d=>d.title.startsWith('Overhang beams and posts'));assert.ok(d&&/Floor 2 overhang · 3 beams/.test(d.value)&&/along the way/.test(d.note),'a plain receipt');
+});
+
+test('posts along an overhang keep clear of a door in the wall beside it',()=>{
+  const q=house(rect(0,0,480,240),[[2,rect(0,0,480,288)]],{length:480,width:288}),plain=autoBuild(q,catalog,joints,spans);
+  const at=overhangBeams(plain).find(a=>a.axis==='length').columns.find(c=>/-span-/.test(c.id)).at;
+  const door=applyBuilderCommand(q,{type:'addOpening',level:1,kind:'door',point:[at,240]}),r=autoBuild(door,catalog,joints,spans),o=getFloor(r.project,1).openings.find(o=>o.kind==='door'&&Math.abs(o.center[1]-240)<1);
+  assert.ok(o,'the door is in the wall under the overhang');assert.equal(r.buildable,true);
+  const posts=overhangBeams(r).find(a=>a.axis==='length').columns.filter(c=>/-span-/.test(c.id));
+  assert.ok(posts.length&&posts.every(c=>Math.abs(c.at-o.center[0])>=o.width/2+18-1e-6),'a walkway is left in front of the door');
+  assert.ok(!overhangBeams(r).some(a=>a.columns.some(c=>/-mid-/.test(c.id))),'the posts placed along the way are enough on their own');
+});
+
+test('a floor that reaches past the two floors below carries its overhang posts down to the ground',()=>{
+  for(const [name,q] of [['floor 3 past floors 1 and 2',house(rect(0,0,300,216),[[2,rect(0,0,300,216)],[3,rect(0,0,360,216)]],{n:3})],
+    ['floor 2 and floor 3 each reaching further',house(rect(0,0,300,216),[[2,rect(0,0,330,216)],[3,rect(0,0,360,216)]],{n:3})]]){
+    const r=autoBuild(q,catalog,joints,spans),list=overhangBeams(r);assert.equal(r.buildable,true,name);
+    const top=list.filter(a=>a.supportedFloor===3&&a.columns.length),ties=list.filter(a=>/-down-1$/.test(a.id));
+    assert.ok(top.length&&ties.length===top.length,name+': each floor 3 overhang beam with posts has a tie on the ground floor under it');
+    for(const a of top){const tie=ties.find(b=>b.id===a.id+'-down-1');assert.ok(tie&&tie.supportedFloor===2&&tie.position===a.position,name);
+      assert.deepEqual(tie.columns.map(c=>c.at),a.columns.map(c=>c.at),name+': its posts stand on posts of their own');}
+    const m=r.built.model,cols=m.supports.members.filter(b=>b.kind==='column'&&b.assemblyId.includes('-down-1'));
+    assert.ok(cols.length&&cols.every(b=>Math.abs(b.bounds.z0)<1e-6),name+': the lowest posts stand on the ground');
+  }
 });

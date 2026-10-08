@@ -71,6 +71,22 @@ export function overhangs(state,{wallThickness:t}){
   }
   return out;
 }
+/**
+ * Open air further down: on a house of three or more floors a floor can reach past both floors below it (floor 3 past
+ * floors 1 and 2). Under it, below the storey its overhang beams stand in, there is nothing until the ground, so the
+ * posts of those beams carry on down through it. For each storey: the part under some floor two or more levels up that
+ * is outside this storey's own walls and outside the storey directly above (that part is covered()).
+ */
+export function openAirBelow(state){
+  const out=[],n=state.storyHeights.length;if(!hasFloorOutlines(state)||n<3)return out;
+  const enclosure=level=>polygonRectangles(effectiveEnclosure(shellAtLevel(state,level)));
+  for(let level=1;level<=n-2;level++){
+    const above=[];for(let j=level+2;j<=n;j++)above.push(...enclosure(j));
+    const rects=rectangleDifference(above,[...enclosure(level),...enclosure(level+1)]).map(r=>({x0:r.x0,x1:r.x1,y0:r.y0,y1:r.y1}));
+    if(rects.length)out.push({level,storyIndex:level-1,rects});
+  }
+  return out;
+}
 
 /**
  * The owner's choice for one open top: 'balcony' (deck and railing) or 'roof' (a low flat roof). It is stored on the

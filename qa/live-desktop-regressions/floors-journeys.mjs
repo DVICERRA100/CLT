@@ -110,9 +110,25 @@ await journey('on floor 2\'s plan, its back wall drags out: it overhangs with po
  const at=await planMap(page);await dragOn(page,at,[430,40],[478,40]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
  assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
  const p=await stored(page);assert.ok(p.shell.length>440,'the house is longer overall: '+p.shell.length);
- const edge=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-f2'));assert.ok(edge.length>=3&&edge.reduce((n,a)=>n+a.columns.length,0)===2,'beams under the overhang, a post at each outer corner');
+ const edge=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-f2'));assert.ok(edge.length>=3,'beams under the overhang');
+ const corners=edge.flatMap(a=>a.columns.filter(c=>/-\d+$/.test(c.id)&&!/-(carry|span)-/.test(c.id)));assert.equal(corners.length,2,'a post at each outer corner');
+ assert.ok(edge.every(a=>a.columns.every(c=>/-(carry|span)-|-\d+$/.test(c.id))),'and only posts the overhang needs');
  await shot(page,'overhang-floor2-plan');await page.locator('#floorStack [data-level="1"]').click();await page.waitForTimeout(500);await shot(page,'overhang-floor1-plan');
  await page.locator('[data-view="house"]').click();await page.waitForTimeout(800);await shot(page,'overhang-3d');
+});
+await journey('floor 2 dragged out along the long side overhangs on posts along the way, sized for what it carries',async page=>{
+ // A 50 ft house: a 44 ft overhang is longer than the deepest beam the 9 ft ceiling below allows can span.
+ await starter(page,'family');await step(page,'size');await page.locator('[data-edit="length"]').click();await page.keyboard.type("50'");await page.keyboard.press('Enter');await settle(page);
+ await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);
+ const at=await planMap(page,72,600,288);await dragOn(page,at,[330,286],[330,334]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
+ const p=await stored(page);assert.ok(p.shell.width>320,'the house is wider overall: '+p.shell.width);
+ const edge=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-f2')),long=edge.reduce((m,a)=>!m||a.end-a.start>m.end-m.start?a:m,null);
+ assert.ok(long.end-long.start>300,'a beam under the whole long side');assert.ok(long.columns.some(c=>/-span-/.test(c.id)),'posts along the way under the long side');
+ assert.ok(long.beam.width===5.125&&long.beam.depth>=9,'sized: '+JSON.stringify(long.beam));
+ await shot(page,'overhang-long-floor2-plan');await page.locator('#floorStack [data-level="1"]').click();await page.waitForTimeout(500);await shot(page,'overhang-long-floor1-plan');
+ await page.locator('[data-view="house"]').click();await page.waitForTimeout(900);await shot(page,'overhang-long-3d');
+ await page.locator('#viewsButton').click();await page.locator('[data-preset="right"]').click();await page.waitForTimeout(900);await shot(page,'overhang-long-side');
 });
 // With the Look step and roof wings: the balcony over rooms and open tops get real railings, the siding wraps every floor.
 const lookSet=async(page,spec)=>{await page.locator('[data-look="'+spec+'"]').first().click();await page.waitForTimeout(400);};

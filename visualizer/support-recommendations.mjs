@@ -75,7 +75,7 @@ function occupiedArea(rectangles) {
 }
 function planningSegments(state,supportedFloor,pattern,context) {
   const roof=supportedFloor==='roof',storyIndex=roof?state.storyHeights.length-1:supportedFloor-2;
-  const occupied=context.occupiedDomains.filter(r=>r.storyIndex===storyIndex);
+  const occupied=context.occupiedDomains.filter(r=>r.storyIndex===storyIndex&&!r.openBelow);
   const width=pattern.id==='central-wall'?context.layupThickness[state.wallPly]:supportConceptAssumptions.beam.width;
   const target=state.supportLayout.manualTargetBayIn;
   const domains=roof?context.roofDomains:context.floorDomains.filter(d=>d.storyIndex===storyIndex);
