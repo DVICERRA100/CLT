@@ -10,7 +10,7 @@ import {applyBuilderCommand,builderSignature,validateBuilderProject,builderSuppo
 import {buildBuilderProject} from './builder-build.mjs';
 import {PANEL_LENGTH_TOLERANCE_IN} from './model.mjs';
 import {recommendSupports} from './support-recommendations.mjs';
-import {WEAK_AXIS_OVERHANG_IN,isPorchSupport} from './support-geometry.mjs';
+import {WEAK_AXIS_OVERHANG_IN,isPorchSupport,lineCoverage,SUPPORT_LINE_TOLERANCE_IN} from './support-geometry.mjs';
 import {recessCutRectangles,effectiveEnclosure as enclosureOf} from './footprint.mjs';
 import {createSupportContext} from './support-context.mjs';
 import {OVERHANG_BEAM_IN} from './floor-outlines.mjs';
@@ -18,10 +18,12 @@ import {stairGeometry,stairShape,HEADER_DEPTH_IN} from './builder-stairs.mjs';
 import {lineLoads,postSpacingIn,sizeSupports,supportPoints,defaultLoads,loadsFor} from './builder-sizing.mjs';
 export {defaultLoads,loadsFor};
 import {resizeHouse} from './builder-resize.mjs';
-import {applySliderPatch,withSupportsFrom,sliderSpec} from './builder-sliders.mjs';
+import {applySliderPatch,withSupportsFrom,sliderSpec,designShell,shellValue} from './builder-sliders.mjs';
+import {roofWingLayout,roofWingSettings} from './roof-wings.mjs';
 import {sweepSlider,roundSlider} from './builder-guidance.mjs';
 import {refitOwnerBeams,postsClearOfStairs,MAX_POSTS} from './builder-beams.mjs';
 import {polygonRectangles,resizeFootprint,effectiveEnclosure,occupiedRectangles,shellAtLevel,hasFloorOutlines,footprintWallStrips,porchSideStrips} from './footprint.mjs';
+import {wingRidgeBeams,wingPorchSupports,wingDecisions} from './roof-wing-supports.mjs';
 
 export const AUTO_SUPPORT_PREFIX='auto-';
 export const LAYUPS=['TL300S','TL500S','TL700S'];
@@ -111,6 +113,8 @@ function porchesNeedingSupport(s){
 export function withPorchSupports(project){
  const s=project.shell,uAxis=s.ridge==='width'?'width':'length',U=uAxis==='length'?s.length:s.width,V=uAxis==='length'?s.width:s.length,t=WALL_T[s.wallPly]??4.125;
  const kept=s.supportLayout.assemblies.filter(a=>!a.id.startsWith(PORCH_PREFIX)),porches=porchesNeedingSupport(s);
+ // Under a compound roof the porch beams follow the wing roof over each porch (roof-wing-supports.mjs).
+ const wings=wingPorchSupports(s,PORCH_PREFIX);if(wings){if(!wings.length&&kept.length===s.supportLayout.assemblies.length)return project;return applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:[...kept,...wings]}}});}
  if(!porches.length&&kept.length===s.supportLayout.assemblies.length)return project;
  const beam={material:'glulam',width:6,depth:12},post=6,added=[];
  const interior=kept.filter(a=>a.supportedFloor==='roof'&&a.kind==='beam_columns'&&a.axis===uAxis).map(a=>a.position);
@@ -140,6 +144,8 @@ const RIDGE_PREFIX=AUTO_SUPPORT_PREFIX+'ridge-';
  */
 export function withRidgeBeam(project){
  const s=project.shell,kept=s.supportLayout.assemblies.filter(a=>!a.id.startsWith(RIDGE_PREFIX));
+ // A compound roof gets a ridge beam under every gable wing's ridge (roof-wing-supports.mjs).
+ const wings=wingRidgeBeams(s,RIDGE_PREFIX);if(wings)return !wings.length&&kept.length===s.supportLayout.assemblies.length?project:applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:[...kept,...wings]}}});
  if(s.roof!=='gable'){return kept.length===s.supportLayout.assemblies.length?project:applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:kept}}});}
  const uAxis=s.ridge==='width'?'width':'length',u=uAxis==='length'?'x':'y',v=u==='x'?'y':'x',V=uAxis==='length'?s.width:s.length,at=V/2,top=s.storyHeights.length-1;
  const rects=createSupportContext(s).occupiedDomains.filter(d=>d.storyIndex===top&&d[v+'0']<at-3&&d[v+'1']>at+3).map(d=>[d[u+'0'],d[u+'1']]).sort((a,b)=>a[0]-b[0]),runs=[];
@@ -171,7 +177,9 @@ export function withSetbackSupports(project){
   runs.forEach(([lo,hi],k)=>{
    const start=Math.max(lo,a),stop=Math.min(hi,b);if(stop-start<=post)return;
    const under=floor.walls.filter(w=>w.source!=='exterior'&&!w.open&&Math.abs(w.a[h]-w.b[h])<1e-6&&Math.abs(w.a[h]-position)<=HEADER_REACH_IN&&Math.max(w.a[1-h],w.b[1-h])>start&&Math.min(w.a[1-h],w.b[1-h])<stop);
-   const cover=under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]).sort((x,y)=>x[0]-y[0]);let reach=start;for(const [x,y] of cover)if(x<=reach+1e-6)reach=Math.max(reach,y);
+   // The owner's beams on that line count with the walls (supports on one line count together).
+   const owned=kept.filter(x=>!isAutoSupport(x)&&x.kind==='beam_columns'&&x.supportedFloor===supportedFloor&&x.axis===axis&&Math.abs(x.position-position)<=SUPPORT_LINE_TOLERANCE_IN).map(x=>[x.start,x.end]);
+   const cover=[...under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]),...owned].sort((x,y)=>x[0]-y[0]);let reach=start;for(const [x,y] of cover)if(x<=reach+1e-6)reach=Math.max(reach,y);
    if(reach>=stop-1e-6){for(const w of under)bearingWalls.push({level:below,id:w.id});return;}
    const id=idBase+(k?'-'+(k+1):''),columns=[];
    if(start>lo+1e-6)columns.push({id:id+'-1',at:start+post/2,material:'glulam',width:post,depth:post});
@@ -526,6 +534,12 @@ function jointLines(v0,v1,max,positions,cost,free){
  const out=[];for(let st=end.prev;st&&st.node>0;st=st.prev)if(st.node!==end.node)out.push({at:nodes[st.node].at,m:st.m});
  return out;
 }
+// The owner's beams on a floor line and the walls continuing it ([lo,hi] stretches): together they may already reach
+// across the floor (supports on one line count together), so the line needs no beam of the app's own.
+function ownerLineCarries(owned,target,axis,v,u0,u1,walls){
+ const own=owned.filter(a=>a.supportedFloor===target&&a.axis===axis&&Math.abs(a.position-v)<=SUPPORT_LINE_TOLERANCE_IN&&a.end>u0&&a.start<u1);
+ return own.length>0&&lineCoverage([...own.map(a=>[a.start,a.end]),...walls]).some(([s,e])=>s<=u0+SUPPORT_LINE_TOLERANCE_IN&&e>=u1-SUPPORT_LINE_TOLERANCE_IN);
+}
 export function wallFirstPlans(design,targets,spanTables,catalog){
  const s=design.shell,stories=s.storyHeights.length,loads=loadsFor(design),ctx=createSupportContext(s),t=WALL_T[s.wallPly]??4.125;
  const floorAxisLines=s.floorAxis==='length'?'width':'length',roofLen=ctx.roofDomains[0]?.lengthAxis,roofAxisLines=!roofLen?null:Math.abs(roofLen[0])>Math.abs(roofLen[1])?'width':'length';
@@ -533,6 +547,7 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
  // Roof panels run past the wall to the eave, so a roof bay is also limited by the longest stock panel.
  const stock=Math.max(...catalog.map(c=>c.length_in))-PANEL_LENGTH_TOLERANCE_IN;
  const open=zonesAsKeepOpen(design),plans=[],seen=new Set(),floorOf=level=>design.architecture.floors.find(f=>f.level===level);
+ const owned=s.supportLayout.assemblies.filter(a=>!isAutoSupport(a)&&a.kind==='beam_columns'&&a.supportedFloor!=='roof');
  // Each level carries one target: the floor above it, or the roof from the top floor.
  const levels=targets.map(target=>{const roof=target==='roof',level=roof?stories:target-1,axis=roof?roofAxisLines:floorAxisLines;return {target,roof,level,axis};}).filter(l=>l.axis).sort((a,b)=>a.level-b.level);
  const domainKey=level=>JSON.stringify(ctx.occupiedDomains.filter(d=>d.storyIndex===level-1).map(d=>[d.x0,d.x1,d.y0,d.y1]));
@@ -544,24 +559,31 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
   for(const g of groups){
    const q=g[0].axis==='length'?0:1,c=1-q,max=g.map(l=>l.roof?roofMax:floorMax);if(max.some(m=>!(m>0))){failed=true;break;}
    const info=g.map(l=>{const floor=floorOf(l.level);return {...l,floor,runs:wallRuns(floor).filter(r=>r.q===q),stairs:[...(floor?.stairs??[]).flatMap(st=>stairGeometry(s,l.level,st).footprints),...(floorOf(l.level-1)?.stairs??[]).flatMap(st=>stairGeometry(s,l.level-1,st).openings)],zones:open.filter(z=>z.story===l.level)};});
-   const ridgeAt=g.at(-1).roof&&s.roof==='gable'?(c===0?s.length:s.width)/2:null;
+   // Ridge beams are free lines on the roof level: the middle of a plain gable, or each gable wing's own ridge (roof-wings.mjs).
+   const ridges=!g.at(-1).roof?[]:ctx.compoundRoof?ctx.compoundRoof.summary.wings.filter(w=>w.roof==='gable'&&w.ridgeLine&&(w.ridgeLine.axis==='width')===(c===0)).map(w=>w.ridgeLine.position):s.roof==='gable'?[(c===0?s.length:s.width)/2]:[];
    // The band along an overhang's open edge holds that edge's own beam (withSetbackSupports), not a line.
    for(const d of ctx.occupiedDomains.filter(d=>d.storyIndex===g[0].level-1&&!d.overhangEdge)){
     const u0=q===0?d.x0:d.y0,u1=q===0?d.x1:d.y1,v0=(c===0?d.x0:d.y0)-t/2,v1=(c===0?d.x1:d.y1)+t/2,full=r=>r.lo<=u0+1e-6&&r.hi>=u1-1e-6;
+    // Under a compound roof a slope can run out over an open porch to the porch beam at its edge, so its bays start there.
+    const reach=[v0,v1];if(ctx.compoundRoof&&g.at(-1).roof)for(const r of recessCutRectangles(s).filter(r=>!r.spec.balconyFloor&&(q===0?r.x1>u0&&r.x0<u1:r.y1>u0&&r.y0<u1))){const [a,b]=c===0?[r.x0,r.x1]:[r.y0,r.y1];if(Math.abs(b+t/2-v0)<1)reach[0]=a+3;if(Math.abs(a-t/2-v1)<1)reach[1]=b-3;}
     const cost=(v,k)=>{const L=info[k];
      if(L.stairs.some(r=>v>(c===0?r.x0:r.y0)+1e-6&&v<(c===0?r.x1:r.y1)-1e-6&&(q===0?r.x1:r.y1)>u0&&(q===0?r.x0:r.y0)<u1))return Infinity;
-     if(ridgeAt!==null&&k===g.length-1&&Math.abs(v-ridgeAt)<MIN_GAP_IN)return Infinity;
+     if(k===g.length-1&&ridges.some(r=>Math.abs(v-r)<MIN_GAP_IN))return Infinity;
      if(L.zones.some(z=>{const a=c===0?z.x:z.y,b=a+(c===0?z.width:z.depth),ua=q===0?z.x:z.y,ub=ua+(q===0?z.width:z.depth);return v>a&&v<b&&ub-ua>=u1-u0-24;}))return Infinity;
      // On a wall of this floor almost free; along a partial wall the posts hide in it; otherwise a new beam.
-     const run=L.runs.find(r=>Math.abs(r.at-v)<1e-6);if(!run)return 1;
+     const run=L.runs.find(r=>Math.abs(r.at-v)<1e-6);
+     // The owner's beam with walls carrying on along its line already reaches across: almost free, like a full wall.
+     if(!L.roof&&!run?.walls.some(w=>w.support)&&ownerLineCarries(owned,L.target,L.axis,v,u0,u1,L.runs.filter(r=>Math.abs(r.at-v)<=SUPPORT_LINE_TOLERANCE_IN).map(r=>[r.lo,r.hi])))return .01;
+     if(!run)return 1;
      // A wall the owner says holds up the floor above is always a line (a negative price, so the search takes it).
      if(run.walls.some(w=>w.support))return -10;if(full(run))return .01;const covered=Math.max(0,Math.min(run.hi,u1)-Math.max(run.lo,u0))/(u1-u0);return .1+.9*(1-covered);};
     const grid=g.length>2?12:6,positions=new Set();
     for(let v=Math.ceil((v0+POST)/grid)*grid;v<v1-POST;v+=grid)positions.add(v);
     for(const L of info)for(const r of L.runs)if(r.at>v0+POST&&r.at<v1-POST)positions.add(r.at);
-    if(ridgeAt!==null)positions.add(ridgeAt);
-    const picked=jointLines(v0,v1,max,[...positions].sort((a,b)=>a-b),cost,v=>ridgeAt!==null&&Math.abs(v-ridgeAt)<1e-6);if(!picked){failed=true;break;}
-    for(const {at,m} of picked)g.forEach((L,k)=>{if(m>>k&1&&!(ridgeAt!==null&&k===g.length-1&&Math.abs(at-ridgeAt)<1e-6)){if(!lines.has(L.level))lines.set(L.level,[]);lines.get(L.level).push({...L,v:at,domain:d,q,c});}});
+    for(const L of info)if(!L.roof)for(const a of owned)if(a.supportedFloor===L.target&&a.axis===L.axis&&a.position>v0+POST&&a.position<v1-POST)positions.add(a.position);
+    for(const r of ridges)positions.add(r);
+    const picked=jointLines(reach[0],reach[1],max,[...positions].sort((a,b)=>a-b),cost,v=>ridges.some(r=>Math.abs(v-r)<1e-6));if(!picked){failed=true;break;}
+    for(const {at,m} of picked)g.forEach((L,k)=>{if(m>>k&1&&!(k===g.length-1&&ridges.some(r=>Math.abs(at-r)<1e-6))){if(!lines.has(L.level))lines.set(L.level,[]);lines.get(L.level).push({...L,v:at,domain:d,q,c});}});
    }
    if(failed)break;
   }
@@ -579,6 +601,10 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
    const floor=floorOf(level),runs=wallRuns(floor).filter(r=>r.q===q),zones=open.filter(z=>z.story===level);
    const u0=q===0?d.x0:d.y0,u1=q===0?d.x1:d.y1,run=runs.find(r=>Math.abs(r.at-v)<1e-6&&r.lo<=u0+1e-6&&r.hi>=u1-1e-6);
    if(run){bearing.push({level,walls:run.walls});continue;}
+   // The owner's beam and the walls continuing its line reach across together: those walls carry, and no beam is added
+   // beside the owner's.
+   if(!roof){const onLine=(floor?.walls??[]).filter(w=>w.source!=='exterior'&&!w.open&&(!w.locked||w.bearing==='candidate')&&Math.abs(w.a[c]-w.b[c])<1e-6&&Math.abs(w.a[c]-v)<=SUPPORT_LINE_TOLERANCE_IN);
+    if(ownerLineCarries(owned,target,axis,v,u0,u1,onLine.map(w=>[Math.min(w.a[q],w.b[q]),Math.max(w.a[q],w.b[q])]))){const mine=onLine.filter(w=>!w.locked);if(mine.length)bearing.push({level,walls:mine});continue;}}
    // Walls of this floor that run under the beam carry it and become load-bearing.
    const under=(floor?.walls??[]).filter(w=>w.source!=='exterior'&&!w.open&&!w.locked&&Math.abs(w.a[c]-w.b[c])<1e-6&&Math.abs(w.a[c]-v)<1e-6&&Math.max(w.a[q],w.b[q])>u0+1e-6&&Math.min(w.a[q],w.b[q])<u1-1e-6);
    if(under.length)bearing.push({level,walls:under});
@@ -662,6 +688,10 @@ const adjustable={
  rakeOverhang:{label:'gable-end overhang',min:0,step:1,format:v=>ftIn(v),applies:p=>['gable','shed','flat'].includes(p.shell.roof)},
  eaveOverhang:{label:'eave overhang',min:0,step:1,format:v=>ftIn(v),applies:()=>true},
 };
+// A roof wing with its own look can be made gentler or shorter the same way ('wing:<id>:<field>', roof-wings.mjs).
+const wingAdjustable=shell=>(roofWingLayout(shell)?.segments??[]).filter(s=>!roofWingSettings(shell,s).match).flatMap(s=>['pitch','rakeOverhang','eaveOverhang'].map(k=>'wing:'+s.id+':'+k));
+const adjust=key=>{if(adjustable[key])return adjustable[key];const [,id,field]=key.split(':'),a=adjustable[field],word={pitch:'pitch',rakeOverhang:'gable-end overhang',eaveOverhang:'eave overhang'}[field];
+ return {...a,label:'wing roof '+word,applies:p=>{const seg=roofWingLayout(p.shell)?.segments.find(s=>s.id===id),st=seg&&roofWingSettings(p.shell,seg);return Boolean(st)&&!st.match&&(field!=='pitch'||st.roof!=='flat')&&(field!=='rakeOverhang'||st.roof!=='hip');}};};
 const ftIn=inches=>{const f=Math.floor(inches/12),i=Math.round(inches-f*12);return f?f+'′'+(i?' '+i+'″':''):i+'″';};
 function reasonFor(problems,project,built){
  if(problems.some(x=>x.kind==='stair'))return 'the floor around the stair opening could not be framed';
@@ -689,14 +719,14 @@ export function autoBuild(input,catalog,joints,spanTables,{locks=input.construct
  const first=autoConstruct(input,catalog,joints,spanTables,{locks,maxBuilds,work});
  if(first.buildable)return {...first,adjustments:[]};
  const reason=reasonFor(first.problems,first.project,first.built);
- const keys=Object.keys(adjustable).filter(k=>adjustable[k].applies(input)&&input.shell[k]>adjustable[k].min).sort((a,b)=>changed.includes(a)-changed.includes(b));
- const withValue=(key,value)=>applyBuilderCommand(input,{type:'setShell',shell:{...clone(input.shell),[key]:value}});
+ const keys=[...Object.keys(adjustable),...wingAdjustable(input.shell)].filter(k=>adjust(k).applies(input)&&shellValue(input.shell,k)>adjust(k).min).sort((a,b)=>changed.includes(a)-changed.includes(b));
+ const withValue=(key,value)=>applyBuilderCommand(input,{type:'setShell',shell:designShell({[key]:value},input.shell)});
  const solveAt=(key,value)=>{if(work.left<=0)return null;try{return autoConstruct(withValue(key,value),catalog,joints,spanTables,{locks,maxBuilds:12,work});}catch{return null;}};
  // If every adjustment at its minimum together still fails, no single adjustment can succeed.
- if(keys.length){let all;try{all=applyBuilderCommand(input,{type:'setShell',shell:{...clone(input.shell),...Object.fromEntries(keys.map(k=>[k,adjustable[k].min]))}});}catch{all=null;}
+ if(keys.length){let all;try{all=applyBuilderCommand(input,{type:'setShell',shell:designShell(Object.fromEntries(keys.map(k=>[k,adjust(k).min])),input.shell)});}catch{all=null;}
   const combined=all?autoConstruct(all,catalog,joints,spanTables,{locks,maxBuilds:12,work}):null;if(!combined?.buildable)keys.length=0;}
  for(const key of keys){
-  const a=adjustable[key],current=input.shell[key],floor=solveAt(key,a.min);
+  const a=adjust(key),current=shellValue(input.shell,key),floor=solveAt(key,a.min);
   if(!floor?.buildable)continue;
   // Largest buildable value between the minimum and the user's value.
   let lo=a.min,hi=current,best=floor;
@@ -835,7 +865,17 @@ function describe(input,result,sizing=[]){
  const names=(f,w)=>w.roomIds.map(id=>f.rooms.find(r=>r.id===id)?.name).filter(Boolean).join(' / ')||'room';
  for(const {w,f} of bearingWalls)out.push({area:'support',title:{clt:'Load-bearing CLT wall',framed:'Load-bearing stud wall',beam_posts:'Beam with posts',beam_clt:'Beam with CLT ends'}[w.construction]??'Load-bearing wall',value:'Floor '+f.level+' · '+names(f,w)+' wall',note:'Carries the '+(f.level<stories?'floor':'roof')+' above so its panels can span.',objectId:w.id});
  for(const a of p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(RIDGE_PREFIX)))out.push({area:'support',title:'Ridge beam'+(sized.get(a.id)?' · '+sizeText(sized.get(a.id)):''),value:ft(a.end-a.start)+' between the gable walls · '+(a.columns.length>2?a.columns.length+' posts, '+(a.columns.length-2)+' along the way':'posts at both ends'),note:'The roof panels span from the eave walls to the ridge, so the ridge needs a beam to rest on (Sterling measures span between supports). Its size, and whether it needs posts along the way, needs design.',objectId:a.id});
- if(s.roof==='hip')out.push({area:'roof',title:'Hip roof framing',value:'Hip and ridge beams not modelled',note:'Hip roof panels rest on hip and ridge beams that run diagonally; the app does not model them yet. Their layout, size and supports need design.'});
+ out.push(...wingDecisions(p));
+ if(s.roof==='hip'){const h=result.built?.quantities?.timber?.hipFraming;
+  // The hip framing is modelled (hip-framing.mjs): the ridge is sized like a gable ridge, hips carry a stated placeholder.
+  if(!h?.items?.length)out.push({area:'roof',title:'Hip roof framing',value:'Not placed for this shape',note:'The roof panels rest on beams along the hips and the ridge; none could be placed for this outline, so their layout, size and supports need design.'});
+  else{const r=h.items.find(x=>x.role==='ridge'),peaks=h.items.filter(x=>x.role==='post'&&x.at==='peak'),hs=h.hipSection;
+   out.push({area:'roof',title:'Hip roof framing',value:h.hipCount+' hip beam'+(h.hipCount===1?'':'s')+(r?' + ridge beam':'')+' · '+h.postCount+' post'+(h.postCount===1?'':'s'),
+    note:'Each roof face’s panels span from its eave wall up to a hip or the ridge, so beams run under every hip, from the corner of the outside walls to the peak'+(r?', and along the ridge between the peaks':'')+', with a post where they meet. '+
+     (r?'Ridge '+ft(r.lengthIn)+' · '+sizeText(r)+(r.sizeStatus==='preliminary'?', sized for the roof it carries (preliminary). ':', over the deepest allowed size. '):'')+
+     'Hips '+ft(h.hipLengthIn/Math.max(1,h.hipCount))+' each along the slope · '+inch(hs.widthIn)+' × '+inch(hs.depthIn)+' placeholder: size needs design. '+
+     (peaks.length?postText(peaks.map(x=>({widthIn:x.widthIn,depthIn:x.depthIn})))+' where the hips meet the ridge'+(peaks.some(x=>x.standsIn&&x.standsIn!=='wall')?' (standing in '+[...new Set(peaks.map(x=>x.standsIn==='wall'?'a wall':x.standsIn).filter(Boolean))].join(', ')+')':'')+'. ':'')+
+     'An engineer sizes the hips and designs the hip, ridge and corner connections and the posts’ bearing.'+(h.needsDesign.length?' '+h.needsDesign.join(' '):'')});}}
  const porch=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(PORCH_PREFIX));
  for(const end of ['front','back']){const list=porch.filter(a=>a.id.startsWith(PORCH_PREFIX+end+'-'));if(list.length)out.push({area:'support',title:'Porch posts and beams',value:list.length+' beam'+(list.length===1?'':'s')+' · '+list.reduce((n,a)=>n+a.columns.length,0)+' posts · '+end+' porch',note:'The porch roof reaches further than a panel may overhang from the house wall (about 3 ft, Sterling Design Manual p.35), so it rests on beams with posts at the porch edge.',objectId:list[0].id});}
  const headers=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(STAIR_PREFIX));

@@ -4,6 +4,7 @@ import {isBuilderProposalCurrent,validateBuilderAlternative,compareBuilderProjec
 import * as assistance from './builder-assist.mjs';
 import {pushEnclosureWall,pushFloorOutlineWall} from './footprint.mjs';
 import {refitOwnerBeams} from './builder-beams.mjs';
+import {fitOpenings} from './builder-headers.mjs';
 
 // Build before committing. A rejected command can never advance history or
 // replace the last valid physical model. Display state belongs to the canvas.
@@ -36,9 +37,15 @@ function getState(){return {beamNotes:[...beamNotes],project,built,canUndo:past.
  let beamNotes=[];
  function commit(next,{allowAutomatic=false}={}){
   beamNotes=[];try{const r=refitOwnerBeams(project,next);next=r.project;beamNotes=r.notes;}catch{}
+  // An opening too wide for any header the wall above it leaves room for is narrowed by the least that works, in the same edit.
+  try{const r=fitOpenings(next);next=r.project;beamNotes.push(...r.notes);}catch{}
   validateBuilderProject(next);
   const beforeSignature=builderSignature(project),signature=builderSignature(next);
-  if(signature===beforeSignature){advance();return getState();}
+  if(signature===beforeSignature){
+   // A look is display only (builder-look.mjs): nothing to rebuild, but changing it is its own Undo step.
+   if(JSON.stringify(next.look??null)===JSON.stringify(project.look??null)){advance();return getState();}
+   past.push(project);if(past.length>80)past.shift();future.length=0;project=structuredClone(next);advance();return getState();
+  }
   const nextBuilt=buildBuilderProject(next,catalog,joints);
   const eligible=allowAutomatic&&geometryKey(next)!==geometryKey(project);
   past.push(project);if(past.length>80)past.shift();future.length=0;

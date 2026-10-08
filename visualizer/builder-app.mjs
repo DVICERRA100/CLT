@@ -14,7 +14,10 @@ import {holdsFor,releaseAndRun,describeHold,holdVerb} from './builder-holds.mjs'
 import {designIssues,accessDoors,addAccessDoors,roomChanges} from './builder-notices.mjs';
 import {buildBuilderProject} from './builder-build.mjs';
 import {autoBuild,defaultLoads,loadsFor,longestPublishedSpanIn} from './builder-autobuild.mjs';
-import {beamOptions,sizeForPosts,freshSupportId,beamWallPlan,sizedDrawnBeam,supportCarries,supportReach,postsClearOfStairs,drawnBeamWords,stairwellOnLine} from './builder-beams.mjs';
+import {openingStyleTiles} from './builder-opening-card.mjs';
+import {openingsBuilderHTML} from './builder-openings-view.mjs';
+import {styleInfo,styleName,styleShort,openingStyle} from './opening-styles.mjs';
+import {beamOptions,sizeForPosts,freshSupportId,beamWallPlan,sizedDrawnBeam,supportCarries,supportReach,postsClearOfStairs,drawnBeamWords,stairwellOnLine,beamStairCheck,beamStairConflict} from './builder-beams.mjs';
 import {sizeSupports,BEAM_HEADROOM_IN} from './builder-sizing.mjs';
 import {GLULAM,DEFLECTION} from './beam-sizing.mjs';
 import {resizeHouse,resizeFromWallPush,changeShell,fitShape} from './builder-resize.mjs';
@@ -23,8 +26,18 @@ import {setExposedUse,openTops} from './floor-outlines.mjs';
 import {ROOM_USES} from './builder-model.mjs';
 import {stairGeometry,autoPlaceStair,fitStairNear,reshapedStair,reversedStair,turnedStair,stairShapeProblem,straightCeilingIn,STAIR_SHAPES} from './builder-stairs.mjs';
 import {applySliderPatch,withSupportsFrom,sliderSpec,sliderSpecs,endLength,withoutAutoSupports} from './builder-sliders.mjs';
+import {roofWingLayout} from './roof-wings.mjs';
+import {roofWingsHTML,roofWingWords,roofWingNote} from './builder-roof-wings-ui.mjs';
 import {sliderGuidance} from './builder-guidance.mjs';
+import {priceTable,estimateBuilt} from './builder-pricing.mjs';
+import {objectPrice,objectPriceHTML} from './builder-pricing-objects.mjs';
+import {priceLineHTML,priceNoteHTML,priceSectionHTML,priceBreakdownHTML,priceCompactHTML} from './builder-pricing-ui.mjs';
+import {lookOf,lookWith,describeLook} from './builder-look.mjs';
+import {lookFeatures,finishQuantities} from './builder-look-parts.mjs';
+import {lookStepHTML,finishesHTML} from './builder-look-ui.mjs';
 
+// Approximate prices from public online sources (data/pricing-approx.json). If the file is missing the app simply shows no price.
+let priceData=null;
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy=value=>structuredClone(value),num=(n,d=1)=>Number.isFinite(n)?n.toLocaleString(undefined,{maximumFractionDigits:d}):'Unavailable';
@@ -41,6 +54,8 @@ let hold=null,pinCache=null,summaryOpen=false;
 let receipt=null,receiptLog=[],pendingNotes=[],historyLabels=[],editLabel='',noticeCache=null,noticesOpen=false,roomTypeOpen=false,buildTab='decisions',placed=0,cutaway=null,contextTarget=null,confirmRestore=null;
 // An imported file keeps the construction saved in it until a builder lets the app decide; this browser's own drafts are always re-solved.
 let keepSavedConstruction=false;
+// The fix offered when a beam was refused over a stair (builder-beams.mjs beamStairCheck), run by the receipt's button.
+let pendingStairFix=null;
 // In the Rooms step the app's supports wait for the owner (user direction, 2026-10-05): edits there neither remove nor
 // re-plan them, so beams can be placed by hand before the plan works. "Plan supports" runs the planner as its own Undo
 // step; an edit in any other step plans again as usual.
@@ -302,7 +317,7 @@ function addAndSelect(c){
   editLabel='Drew a beam';command(r.command);setTool('select');selectObject({kind:'support',id:r.id,level:c.level});
   // The receipt says what the beam does now and, while supports wait in Rooms, offers the step that finishes the job.
   const waiting=supportsPaused,words=drawnBeamWords(project(),r.drawn,{waiting}),stair=r.replaced.some(id=>id.startsWith('auto-stair-'));
-  const text='Added a beam'+(r.drawn.reached?' across the floor':'')+(r.posts?' on '+r.posts+' post'+(r.posts===1?'':'s'):'')+'; it '+words.text+'.'+(r.ok?'':' '+r.reason)+
+  const text='Added a beam'+(r.drawn.wallStop?' that meets your wall on its line':r.drawn.reached?' across the floor':'')+(r.posts?' on '+r.posts+' post'+(r.posts===1?'':'s'):'')+'; it '+words.text+'.'+(r.ok?'':' '+r.reason)+
    (r.replaced.length?' It takes the place of the app’s '+(stair?'stair beam':'beam')+' there'+(waiting?'; Plan supports fills in around it.':'.'):'');
   toast(text,{action:waiting&&(r.replaced.length||words.turns)?{name:'plan-supports',label:'Plan supports'}:null});return;}
  const kind=addedKinds[c.type];if(!kind){command(c);return;}
@@ -341,7 +356,7 @@ const supportMaterials={glulam:'Conceptual glulam',generic_timber:'Generic timbe
 const layups={TL300S:'3-ply · 4.125 in',TL500S:'5-ply · 6.875 in',TL700S:'7-ply · 9.625 in'};
 // A beam's card: pick how many posts hold it up (each tile shows the beam it needs), flush or wider on the wall below,
 // and how its ends and posts connect. Moving or changing a beam the app placed makes it yours; one click hands it back.
-const endWords={outside:'an outside wall',clt:'a CLT wall',framed:'a stud wall (a post is built into it)'};
+const endWords={outside:'an outside wall',clt:'a CLT wall',framed:'a stud wall (a post is built into it)',wall_end:'the end of the wall that carries on along its line'};
 function beamCardHTML(o,close){
  const p=project(),auto=o.id.startsWith('auto-'),opts=beamOptions(p,o.id,loadsFor(p));
  const name=o.id.startsWith('auto-ridge-')?'Ridge beam':o.id.startsWith('auto-stair-')?'Stair opening beam':o.id.startsWith('auto-porch-')?'Porch beam':'Beam';
@@ -364,6 +379,9 @@ function beamCardHTML(o,close){
    (!auto&&(blocked||!turns||!waiting)?'<button data-action="release-support">Let the app place it</button>':'')+'</div></div>';
   releaseShown=!auto&&(blocked||!turns||!waiting);
  }
+ // A beam over a stair (one moved there before, or a stair moved under it) says so in place, with its one-click fixes.
+ const stairCheck=beamStairCheck(p,o);
+ if(stairCheck)h+='<div class="stair-fix" role="alert" data-beam-stair="'+stairCheck.kind+'"><p class="menu-note"><strong>'+(stairCheck.kind==='stairwell'?'Crosses the stairwell.':'In the stair’s headroom.')+'</strong> '+esc(stairCheck.message.replace(/^This beam would /,'It would '))+'</p><div class="button-row">'+stairCheck.fixes.map((f,i)=>'<button'+(i?'':' class="primary"')+' data-action="beam-stair-fix:'+i+'">'+esc(f.label)+'</button>').join('')+'</div></div>';
  // A beam or a wall can hold up the same line: one click puts a wall under it, and Open on that wall brings a beam back.
  const asWall=beamWallPlan(p,o.id);
  h+='<p class="mini-label">Held up by</p><div class="segmented card-switch" role="group" aria-label="Held up by"><button aria-pressed="true">Beam</button><button data-action="beam-to-wall" aria-pressed="false"'+(asWall.reason?' disabled title="'+esc(asWall.reason)+'"':'')+'>Wall</button></div>'+
@@ -371,6 +389,7 @@ function beamCardHTML(o,close){
  if(!opts)return h;
  const ends=[opts.ends.start,opts.ends.end].map(e=>e?endWords[e]:'a post');
  h+='<p class="card-sub">Ends rest on '+(ends[0]===ends[1]?ends[0]+' at both ends':ends[0]+' and '+ends[1])+'.</p>';
+ for(const t of opts.options)if(t.ok&&!stairCheck&&beamStairConflict(p,{...o,beam:{...o.beam,...t.beam}})){t.ok=false;t.reason='A beam this deep would hang into the stair’s headroom.';}
  h+='<p class="mini-label">Posts</p><div class="tiles beam-posts">'+opts.options.map(t=>'<button type="button" data-beam-posts="'+t.posts+'" aria-pressed="'+(o.columns.length===t.posts)+'"'+(t.ok?'':' aria-disabled="true" title="'+esc(t.reason)+'"')+'><strong>'+(t.posts?t.posts+' post'+(t.posts===1?'':'s'):'No posts')+'</strong><small>'+(t.ok?dim(t.beam.depth)+' deep':'too deep')+'</small></button>').join('')+'</div>';
  if(opts.canFlush)h+='<p class="mini-label">On the wall below</p><div class="segmented card-switch" role="group" aria-label="Fit on the wall"><button data-beam-fit="flush" aria-pressed="'+(opts.fit==='flush')+'" title="No wider than the '+dim(opts.wallThicknessIn)+' wall it sits on">Flush with the wall</button><button data-beam-fit="proud" aria-pressed="'+(opts.fit!=='flush')+'">Wider than the wall</button></div>';
  h+='<p class="mini-label">Ends and posts connect with</p><div class="segmented card-switch" role="group" aria-label="Connection"><button data-beam-connector="hidden" aria-pressed="'+(opts.connector==='hidden')+'">Hidden connectors</button><button data-beam-connector="hanger" aria-pressed="'+(opts.connector==='hanger')+'">Exposed hangers</button></div><p class="menu-note">Sterling’s common connectors (Design Manual p. 23). The exact part and its capacity come from the engineer.</p>';
@@ -510,17 +529,17 @@ function objectMenuHTML(){
   return beamCardHTML(o,close)+foot;
  }
  if(kind==='opening'){
-  const names={door:'Door',double_door:'Double door',garage_door:'Garage door',window:'Window'},presets={door:[30,32,36,42],double_door:[48,60,72,96],garage_door:[96,108,192],window:[24,36,48,72]}[o.kind],heights=o.kind==='window'?[24,36,48,60]:o.kind==='garage_door'?[84,96]:[80,84,96];
+  const names={door:'Door',double_door:'Double door',garage_door:'Garage door',window:'Window'},info=styleInfo(o),presets=info.widths,heights=info.heights;
   const w=openingWallOf(o),len=w?Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]):o.width,along=o.axis==='x'?0:1,pos=w?o.center[along]-Math.min(w.a[along],w.b[along]):0;
   const chips=(key,values,fmt=dim)=>'<div class="chips">'+values.map(v=>'<button data-opening="'+key+':'+v+'" aria-pressed="'+(Math.abs(o[key]-v)<.01)+'">'+fmt(v)+'</button>').join('')+'</div>';
-  let h='<header><strong>'+names[o.kind]+'</strong><small>'+dim(o.width)+' × '+dim(o.height)+'</small>'+close+'</header><p class="menu-note">Drag it along the wall, or onto another wall.</p>';
-  // A double door is a kind of door, chosen here rather than as a separate tool.
+  let h='<header><strong>'+styleShort(o)+'</strong><small>'+dim(o.width)+' × '+dim(o.height)+'</small>'+close+'</header><p class="menu-note">Drag it along the wall, or onto another wall.</p>';
+  // The look is the owner's pick, as picture tiles; the sizes that go with it are the chips below.
   const garageOk=(selection.level??level)===1&&w?.source==='exterior';
-  if(o.kind!=='window')h+='<div class="segmented card-switch" role="group" aria-label="Door type"><button data-opening-kind="door" aria-pressed="'+(o.kind==='door')+'">Single</button><button data-opening-kind="double_door" aria-pressed="'+(o.kind==='double_door')+'">Double</button>'+(garageOk?'<button data-opening-kind="garage_door" aria-pressed="'+(o.kind==='garage_door')+'">Garage</button>':'')+'</div>';
+  h+=openingStyleTiles(o,{garageOk,tile});
   h+='<p class="mini-label">Width</p>'+chips('width',presets);
-  if(o.kind==='garage_door')h+='<p class="mini-label">Height</p>'+chips('height',heights);
+  if(o.kind==='garage_door'||o.kind==='window'||['sliding','french'].includes(openingStyle(o)))h+='<p class="mini-label">Height</p>'+chips('height',heights);
   if(o.kind==='window')h+='<p class="mini-label">Sill height</p>'+chips('sill',[12,24,36,48]);
-  if(o.kind==='door')h+='<p class="mini-label">Hinge · swing</p><div class="chips"><button data-opening="hinge:left" aria-pressed="'+(o.hinge==='left')+'">Left</button><button data-opening="hinge:right" aria-pressed="'+(o.hinge==='right')+'">Right</button><span class="chip-gap"></span><button data-opening="swing:in" aria-pressed="'+(o.swing==='in')+'">Opens in</button><button data-opening="swing:out" aria-pressed="'+(o.swing==='out')+'">Opens out</button></div>';
+  if(o.kind==='door'&&openingStyle(o)!=='sliding'||openingStyle(o)==='casement')h+='<p class="mini-label">Hinge · swing</p><div class="chips"><button data-opening="hinge:left" aria-pressed="'+(o.hinge==='left')+'">Left</button><button data-opening="hinge:right" aria-pressed="'+(o.hinge==='right')+'">Right</button><span class="chip-gap"></span><button data-opening="swing:in" aria-pressed="'+(o.swing==='in')+'">Opens in</button><button data-opening="swing:out" aria-pressed="'+(o.swing==='out')+'">Opens out</button></div>';
   if(o.kind==='double_door')h+='<p class="mini-label">Swing</p><div class="chips"><button data-opening="swing:in" aria-pressed="'+(o.swing==='in')+'">Opens in</button><button data-opening="swing:out" aria-pressed="'+(o.swing==='out')+'">Opens out</button></div>';
   h+='<p class="mini-label">Position along the wall</p><input type="range" data-opening-position min="'+(o.width/2+1)+'" max="'+(len-o.width/2-1)+'" step="1" value="'+pos+'" aria-label="Position along the wall">';
   return h+'<div class="menu-actions">'+deleteButton(kind)+'</div>'+exact('<form data-form="opening" data-autosubmit class="auto-form"><div class="field-grid">'+field('width','Width',o.width)+field('height','Height',o.height)+(o.kind==='window'?field('sill','Sill height',o.sill):'')+'</div></form>','Exact size');
@@ -551,10 +570,16 @@ function objectMenuHTML(){
 }
 const issueIcon='<svg class="issue-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1z"/><path d="M8 6.5v3.5M8 12v.3"/></svg>';
 const toolIcons={door:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h11v18M5 21h14M13 12h.5"/></svg>',window:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>'};
+// One quiet "about $X to $Y" under the card's title, from the same price table as the house total.
+function withObjectPrice(html){
+ if(!priceData)return html;
+ const line=objectPriceHTML(objectPrice(selection.kind,object(),{project:project(),built:current().built,level:selection.level??level},priceData));
+ return line?html.replace('</header>','</header>'+line):html;
+}
 function renderObjectMenu(){
  const el=$('objectMenu');
  if(!session||!menuOpen||!selection||!object()||detailsOpen||!navTools.includes(tool)){el.hidden=true;return;}
- patchHTML(el,objectMenuHTML());el.classList.toggle('holding',hold?.id===selection.id);el.hidden=false;positionObjectMenu();
+ patchHTML(el,withObjectPrice(objectMenuHTML()));el.classList.toggle('holding',hold?.id===selection.id);el.hidden=false;positionObjectMenu();
 }
 // Beside the object, never on top of it: right, left, below, then above its on-screen outline, inside the
 // area the view bar, the dock and the summary leave free. If no side fits, the card docks at the top left
@@ -626,6 +651,7 @@ const categories=[
  ['floors','Floors','<path d="M4 20h16M4 14h16M4 8h16M6 20V8l6-5 6 5v12"/>'],
  ['roof','Roof','<path d="M2 12 12 4l10 8M5 10v10h14V10"/>'],
  ['porch','Porch','<path d="M3 20h18M5 20V9h14v11M5 9l7-5 7 5M9 20v-6h6v6"/>'],
+ ['look','Look','<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2.2-.9 2.2-2 0-.6-.3-1-.6-1.4-.3-.3-.5-.7-.5-1.2 0-1.1.9-2 2-2H18a3.5 3.5 0 0 0 3.5-3.5C21.5 6.6 17.3 3 12 3zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01"/>'],
  ['rooms','Rooms','<path d="M4 4h16v16H4zM4 12h8v8M12 4v8h8"/>'],
 ];
 // Builder view adds one step: how the app is building the house. Homeowners never see it.
@@ -645,7 +671,7 @@ function guidance(key){
  if(!sw||!spec||sw.signature!==builderSignature(project()))return null;
  return {spec,...sliderGuidance(spec,sw)};
 }
-const sliderFmt=key=>key==='pitch'?pitchText:dim;
+const isPitchKey=key=>/(^|:)pitch$/.test(key),sliderFmt=key=>isPitchKey(key)?pitchText:dim;
 const fewerPanels=n=>n+' fewer panel'+(n===1?'':'s');
 function sweepNote(key){
  const g=guidance(key);if(!g?.current)return '';const fmt=sliderFmt(key),pts=sweeps[key].points.filter(p=>p.buildable!==null);
@@ -697,6 +723,8 @@ function categoryHTML(){
    s.storyHeights.map((h,i)=>slider('height'+i,'Floor '+(i+1),h,{min:84,max:168,step:1,limits:['7′','14′']})).join('')+stairsHTML()+floorOutlinesHTML();
  }
  if(category==='roof'){
+  // A house with roof wings shows the roof as parts: the main roof and each wing (builder-roof-wings-ui.mjs).
+  const wings=roofWingsHTML(s,roofWing,{tile,slider,esc,pitchText,roofTileIcons,ridgeIcon});if(wings)return wings;
   let h='<h2>Roof</h2><div class="tiles four">'+['gable','hip','shed','flat'].map(k=>tile('data-set="roof:'+k+'"',k[0].toUpperCase()+k.slice(1),s.roof===k,roofTileIcons[k])).join('')+'</div>';
   if(s.roof!=='flat')h+=slider('pitch','Steepness',s.pitch,{min:1,max:18,step:.5,fmt:pitchText,limits:['Low','Steep']});
   if(s.roof!=='flat')h+='<h3>'+(s.roof==='shed'?'Slope':'Ridge')+'</h3><div class="tiles two">'+[['length','Along the house'],['width','Across the house']].map(([a,t])=>tile('data-set="ridge:'+a+'"',t,s.ridge===a,ridgeIcon(a))).join('')+'</div>';
@@ -721,6 +749,7 @@ function categoryHTML(){
   }
   return h;
  }
+ if(category==='look')return lookStepHTML({look:lookOf(p),features:lookFeatures(p),tile});
  // Rooms come from walls: the person draws walls, and every space they close in is a room. A room's name and type
  // are only its label, picked by clicking the room.
  const f=floor(),roomArea=f.rooms.reduce((n,r)=>n+polygonAreaFt2(r.polygon),0);
@@ -751,8 +780,13 @@ function expertHTML(part='all'){
  h+='<section class="builder-section"><h3>Limits for ideas</h3><div class="field-stack"><label>Footprint must stay at least (ft²)<input data-req="minAreaFt2" type="number" min="0" step="any" value="'+esc(r.minAreaFt2)+'"></label>'+['lockFootprint','lockLength','lockWidth'].map(k=>'<label class="check"><input type="checkbox" data-req="'+k+'"'+(r[k]?' checked':'')+'>'+({lockFootprint:'Never suggest a different footprint',lockLength:'Keep the length',lockWidth:'Keep the width'}[k])+'</label>').join('')+'</div></section>';
  return h;
 }
+// The part of a compound roof the Roof step is shaping; the canvas outlines it and picks parts by click.
+let roofWing='main';
+function pickRoofWing(id){roofWing=id;renderHouse();}
 function renderHouse(){
  if(!session)return;
+ const wings=roofWingLayout(project().shell);if(wings&&!wings.segments.some(s=>s.id===roofWing))roofWing='main';
+ canvas?.setRoofWing?.(category==='roof'&&wings?roofWing:null);
  patchHTML($('stepRail'),[...categories,...(builderView?[buildStep]:[])].map(([k,label,icon])=>'<button type="button" data-category="'+k+'" aria-pressed="'+(category===k)+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg><span>'+label+'</span></button>').join(''));
  patchHTML($('houseBody'),'<div class="category-body'+(category==='build'?' build-body':'')+'">'+categoryHTML()+'</div>');
  if(category==='build')renderBuilderPanel();
@@ -763,7 +797,7 @@ function setCategory(next){
  if(next==='rooms'){if(inspection!=='floor'){setInspection('floor');canvas.setPreset('top');}}
  else if(next!=='build'){if(!navTools.includes(tool))setTool('select');selection=null;canvas.setSelection(null);if(inspection!=='house'){setInspection('house');if(!homeView&&canvas.getState().preset==='top')canvas.setPreset('iso');}
   // The camera shows what this step changes: the porch from the front, the roof from a corner.
-  if(Date.now()-lastCameraMove>4000){if(next==='porch')canvas.frameSide('front');else if(next==='roof')canvas.frameSide('gable');}}
+  if(Date.now()-lastCameraMove>4000){if(next==='porch')canvas.frameSide('front');else if(next==='roof'||next==='look')canvas.frameSide('gable');}}
  document.body.classList.toggle('rooms-mode',next==='rooms');
  renderHouse();renderInspector();refreshSpatial();renderRecommendation();scheduleViewport();
 }
@@ -807,6 +841,7 @@ function setOpenTop(spec){
 }
 // Turn a design patch into a full shell, keeping every other value.
 function tilePatch(spec){
+ if(spec.startsWith('wing:')){const i=spec.lastIndexOf(':'),v=spec.slice(i+1);return {[spec.slice(0,i)]:v==='true'?true:v==='false'?false:v};}
  const [key,value]=spec.split(':'),s=project().shell;
  if(key==='stories'){const n=Number(value);return {storyHeights:Array.from({length:n},(_,i)=>s.storyHeights[i]??s.storyHeights.at(-1))};}
  if(key==='roof')return value==='flat'?{roof:'flat',pitch:0}:{roof:value,pitch:s.pitch||6};
@@ -829,11 +864,11 @@ function tilePatch(spec){
 // anything that no longer fits is trimmed to the new outline rather than blocking the change.
 let lastReshape={trimmed:[],removed:[],lostOpenings:null};
 function sizedProject(patch,base=project()){
- const r=applySliderPatch(base,patch);lastReshape={trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};return r.project;
+ const r=applySliderPatch(base,patch);lastReshape={roofWingNotes:r.roofWingNotes??[],trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};return r.project;
 }
 // "2 windows and a door", for openings that were on a wall the change took away.
 function openingsWords(lost){if(!lost)return '';const n=(k,one,many)=>lost[k]?(lost[k]===1?'a '+one:lost[k]+' '+many):'';const list=[n('window','window','windows'),n('door','door','doors'),n('garage_door','garage door','garage doors')].filter(Boolean);return list.length>1?list.slice(0,-1).join(', ')+' and '+list.at(-1):list[0]??'';}
-function reshapeNote(){const {trimmed,removed,lostOpenings}=lastReshape;const parts=[];if(trimmed.length)parts.push(trimmed.join(', ')+(trimmed.length===1?' got':' got')+' smaller to fit');if(removed.length)parts.push(removed.join(', ')+' no longer fit'+(removed.length===1?'s':'')+' and '+(removed.length===1?'was':'were')+' removed');
+function reshapeNote(){const {trimmed,removed,lostOpenings}=lastReshape;const parts=[];if(lastReshape.roofWingNotes?.length)parts.push(roofWingNote(lastReshape.roofWingNotes,{pitchText,dim}));if(trimmed.length)parts.push(trimmed.join(', ')+(trimmed.length===1?' got':' got')+' smaller to fit');if(removed.length)parts.push(removed.join(', ')+' no longer fit'+(removed.length===1?'s':'')+' and '+(removed.length===1?'was':'were')+' removed');
  const lost=openingsWords(lostOpenings),count=lostOpenings?Object.values(lostOpenings).reduce((a,b)=>a+b,0):0;if(lost)parts.push(lost.replace(/^a /,'A ').replace(/^./,c=>c.toUpperCase())+' on a wall that was taken away '+(count===1?'was':'were')+' removed');return parts.join('; ');}
 function applyShape(kind){
  const r=fitShape(project(),kind);lastReshape={trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};
@@ -862,6 +897,7 @@ function maybeFit(){if(Date.now()-lastCameraMove>10000)requestAnimationFrame(()=
 function describePatch(patch){
  const k=Object.keys(patch),v=patch[k[0]];
  if(k.includes('length')&&k.includes('width'))return 'Size → '+dim(patch.length)+' × '+dim(patch.width);
+ const wing=roofWingWords(project().shell,k[0],v,{pitchText,dim});if(wing)return wing;
  const words={length:'Length',width:'Width',pitch:'Steepness',eaveOverhang:'Eaves',rakeOverhang:'Gable ends'};
  if(words[k[0]])return words[k[0]]+' → '+(k[0]==='pitch'?pitchText(v):dim(v));
  if(k[0]==='roof')return 'Roof → '+v[0].toUpperCase()+v.slice(1);
@@ -1056,10 +1092,10 @@ function renderSummary(){
  el.classList.toggle('compact',false);
  if(asking){patchHTML(el,questionHTML(r));return;}
  // In the plan the summary shrinks to one line so the floor gets the room; it opens on click.
- if(inspection==='floor'&&!summaryOpen){el.classList.add('compact');patchHTML(el,'<button type="button" class="summary-compact" data-action="summary-toggle" title="Show the house summary"><strong>'+num(f.total,0)+'</strong> ft²'+(f.bedrooms?' · '+f.bedrooms+' bd':'')+(f.baths?' · '+f.baths+' ba':'')+'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>');scheduleViewport();return;}
+ if(inspection==='floor'&&!summaryOpen){el.classList.add('compact');patchHTML(el,'<button type="button" class="summary-compact" data-action="summary-toggle" title="Show the house summary"><strong>'+num(f.total,0)+'</strong> ft²'+(()=>{const pc=priceCompact();return (pc?'':(f.bedrooms?' · '+f.bedrooms+' bd':'')+(f.baths?' · '+f.baths+' ba':''))+pc;})()+'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>');scheduleViewport();return;}
  patchHTML(el,'<div class="area"><strong>'+num(f.total,0)+'</strong><span>ft²'+(f.floors>1?' on '+f.floors+' floors':'')+'</span></div><dl>'+
   (f.bedrooms?'<dt>Bedrooms</dt><dd>'+f.bedrooms+'</dd>':'')+(f.baths?'<dt>Bathrooms</dt><dd>'+f.baths+'</dd>':'')+
-  '<dt>Rooms</dt><dd>'+f.rooms+'</dd><dt>Doors · windows</dt><dd>'+f.doors+' · '+f.windows+'</dd>'+panelsStat()+'</dl><p class="footprint">'+dim(p.shell.length)+' × '+dim(p.shell.width)+(f.floors>1?' · '+num(f.perFloor,0)+' ft² a floor':'')+'</p>'+(inspection==='floor'?'<button type="button" class="text-button summary-less" data-action="summary-toggle">Show less</button>':''));
+  '<dt>Rooms</dt><dd>'+f.rooms+'</dd><dt>Doors · windows</dt><dd>'+f.doors+' · '+f.windows+'</dd>'+panelsStat()+'</dl><p class="footprint">'+dim(p.shell.length)+' × '+dim(p.shell.width)+(f.floors>1?' · '+num(f.perFloor,0)+' ft² a floor':'')+'</p>'+priceStat()+(inspection==='floor'?'<button type="button" class="text-button summary-less" data-action="summary-toggle">Show less</button>':''));
  scheduleViewport();
 }
 // Sterling panels the house needs. While a slider or tile previews, the change shows beside it, like a stat in a character customizer.
@@ -1068,6 +1104,19 @@ function panelsStat(){
  const now=panelCount(current().built);if(now===null)return '';
  const shown=preview?.built?panelCount(preview.built):now,d=shown===null?0:shown-now;
  return '<dt>Panels</dt><dd class="panels-stat">'+(shown??now)+(d?'<span class="stat-delta '+(d>0?'more':'less')+'">'+(d>0?'+':'−')+Math.abs(d)+'</span>':'')+'</dd>';
+}
+// The approximate cost, as one quiet line under the footprint; while a slider or tile previews, the change shows beside it like the panel count.
+function priceStat(){
+ if(!priceData)return '';
+ const now=estimateBuilt(project(),current().built,priceData);if(!now)return '';
+ const shown=preview?.built&&preview.project?estimateBuilt(preview.project,preview.built,priceData)??now:now;
+ return priceLineHTML(shown,now)+priceBreakdownHTML(shown,now)+priceNoteHTML(shown,priceData);
+}
+// In the plan the card is one line; the estimate stays on it, and the breakdown opens with the card.
+function priceCompact(){
+ if(!priceData)return '';
+ const now=estimateBuilt(project(),current().built,priceData);if(!now)return '';
+ return priceCompactHTML(preview?.built&&preview.project?estimateBuilt(preview.project,preview.built,priceData)??now:now,now);
 }
 // The only construction message a homeowner ever sees: one question, in house terms, with picture choices.
 function questionHTML(r){
@@ -1110,7 +1159,8 @@ function renderBuilderPanel(){
  const order=stockOrder(current().built),qq=current().built.quantities;
  const tabs={};tabs.decisions=h+d;d='';
  d+='<section class="builder-section parts"><h3>Parts</h3>'+(order.length?'<ul class="stock-list">'+order.map(g=>'<li><span class="qty">'+g.count+'×</span><span class="sku">'+esc(layups[g.layup]??g.layup)+'<small>'+esc(g.sku)+'</small></span><span class="size">'+dim(g.width)+' × '+dim(g.length)+'</span></li>').join('')+'</ul>':'')+'<dl class="result-facts"><dt>CLT in the house</dt><dd>'+num(qq.clt.installedFt2,0)+' ft²</dd><dt>Pieces cut from stock</dt><dd>'+num(qq.clt.pieceCount,0)+'</dd><dt>Saw cuts</dt><dd>'+num(qq.clt.cutCount,0)+'</dd>'+(qq.framing.partitionAreaFt2>0?'<dt>Stud walls</dt><dd>'+num(qq.framing.partitionAreaFt2,0)+' ft²</dd>':'')+(qq.timber.beamCount+qq.timber.postCount>0?'<dt>Beams · posts</dt><dd>'+qq.timber.beamCount+' · '+qq.timber.postCount+'</dd>':'')+'</dl><div class="button-row">'+action('download-csv','Panel order (CSV)')+action('download-quantities','Full report (JSON)')+'</div></section>';
- tabs.parts=d;
+ if(priceData)d+=priceSectionHTML(estimateBuilt(preview?.project??project(),b,priceData),priceData,{builder:true});
+ tabs.parts=d+openingsBuilderHTML(qq.openings,current().built.model,{dim,esc,num});
  tabs.overrides=overridesHTML()+expertHTML('panels')+'<section class="builder-section"><h3>Construction</h3><p class="metrics-note">Works out the panels, beams and posts again from the design, as if it had just been drawn.</p><div class="button-row">'+action('redo-construction','Redo the construction')+'</div></section>';
  tabs.loads=expertHTML('loads');
  tabs.notes='<section class="builder-section"><h3>Assumptions</h3>'+designAssumptions().map(t=>'<p class="metrics-note">'+esc(t)+'</p>').join('')+'</section><section class="builder-section"><h3>What this doesn’t check</h3><p class="metrics-note">Panels are picked from Sterling’s published span tables for preliminary selection. That is not a structural design: loads, connections, openings, foundations, hardware and prices still need an engineer and a supplier quote.</p>'+global.map(f=>'<p class="metrics-note"><strong>'+esc(plain(f.title))+'.</strong> '+esc(plain(f.message))+'</p>').join('')+'</section>'+(project().migrationNotes?.length?'<section class="builder-section"><h3>Notes from the imported file</h3>'+project().migrationNotes.map(n=>'<p class="metrics-note">'+esc(n)+'</p>').join('')+'</section>':'');
@@ -1154,7 +1204,8 @@ function revealNewSupports(p){
 }
 // Construction is solved off-thread after every design edit and folded into that edit's Undo step.
 function acceptSolve(r,{quiet=false,label=''}={}){
- keepSavedConstruction=false;pendingSolve=null;applyingSolve=true;try{edited(()=>session.replace(r.project),{label});}finally{applyingSolve=false;}solveResult=r;sync({save:true,analyze:true});
+ // The solver works from the house as it was when it started; a look picked while it ran is kept.
+ const own=project().look;keepSavedConstruction=false;pendingSolve=null;applyingSolve=true;try{edited(()=>session.replace(own?{...r.project,look:own}:r.project),{label});}finally{applyingSolve=false;}solveResult=r;sync({save:true,analyze:true});
  if(r.buildable)revealNewSupports(project());if(!quiet)announce('The app chose the construction.');requestSweeps();
 }
 function scheduleSolve(){
@@ -1191,7 +1242,7 @@ const canonical=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Arr
 let guidancePending=false;
 function renderGuidance(){if(document.activeElement?.matches?.('input,select,textarea')){guidancePending=true;return;}guidancePending=false;renderHouse();}
 document.addEventListener('focusout',()=>{if(guidancePending)setTimeout(()=>{if(guidancePending)renderGuidance();},0);});
-const categoryKeys={size:k=>k==='length'||k==='width',floors:k=>/^height\d+$/.test(k),roof:k=>['pitch','eaveOverhang','rakeOverhang'].includes(k),porch:k=>/^recess/.test(k)};
+const categoryKeys={size:k=>k==='length'||k==='width',floors:k=>/^height\d+$/.test(k),roof:k=>['pitch','eaveOverhang','rakeOverhang'].includes(k)||k.startsWith('wing:'),porch:k=>/^recess/.test(k)};
 function requestSweeps(){
  sweepWorker?.terminate();sweepWorker=null;const p=project(),signature=builderSignature(p),id=++sweepId;
  const rank=k=>changedKeys.includes(k)||movedKeys.includes(k)?0:categoryKeys[category]?.(k)?1:2;
@@ -1286,28 +1337,30 @@ function openPackage({keepReceipt=false}={}){
  // A turning stair's floor space and stairwell are L-shaped: the package gives their outer size and the stairwell's area.
  if(q.stairs?.length)h+='<section><h2>Stairs</h2><table><thead><tr><th>Floors</th><th class="num">Risers</th><th>Rise · tread</th><th>Shape</th><th>Width</th><th>Floor space</th><th>Stairwell</th></tr></thead><tbody>'+q.stairs.map(st=>{const turn=st.shape==='left'||st.shape==='right',size=v=>dim(v[0])+' × '+dim(v[1]);
   return '<tr><td>'+st.fromLevel+' → '+st.toLevel+'</td><td class="num">'+st.risers+'</td><td>'+formatFeetInches(st.riserIn).replace(/^0′ /,'')+' · '+formatFeetInches(st.treadIn).replace(/^0′ /,'')+'</td><td>'+stairShapeWords(st).replace(/^./,c=>c.toUpperCase())+'</td><td>'+dim(st.widthIn)+'</td><td>'+size(st.footprintIn)+'</td><td>'+(turn?'L-shaped, '+st.openingAreaFt2.toFixed(0)+' ft² within '+size(st.openingIn):size(st.openingIn))+'</td></tr>';}).join('')+'</tbody></table></section>';
- if(openings.length)h+='<section><h2>Doors and windows</h2><table><thead><tr><th>Floor</th><th>Type</th><th>Width × height</th><th>Sill</th></tr></thead><tbody>'+openings.map(({fl,o})=>'<tr><td>'+fl.level+'</td><td>'+({door:'Door',double_door:'Double door',garage_door:'Garage door',window:'Window'}[o.kind])+'</td><td>'+dim(o.width)+' × '+dim(o.height)+'</td><td>'+(o.kind==='window'?dim(o.sill):'—')+'</td></tr>').join('')+'</tbody></table></section>';
+ if(openings.length)h+='<section><h2>Doors and windows</h2><table><thead><tr><th>Floor</th><th>Type</th><th>Width × height</th><th>Sill</th><th>Over it</th></tr></thead><tbody>'+openings.map(({fl,o})=>{const hd=q.openings?.headers?.find(x=>x.openingId===o.id),inch2=v=>Math.round(v*1000)/1000+'″';return '<tr><td>'+fl.level+'</td><td>'+styleName(o)+'</td><td>'+dim(o.width)+' × '+dim(o.height)+'</td><td>'+(o.kind==='window'?dim(o.sill):'—')+'</td><td>'+(hd?(hd.framing?'Flat framed header':hd.ok?'Glulam header '+inch2(hd.widthIn)+' × '+inch2(hd.depthIn)+' (preliminary)':'No header fits'):'—')+'</td></tr>';}).join('')+'</tbody></table><p class="field-help">Doors, windows and garage doors are machined out of the wall panels, which are still ordered whole. Header sizes are preliminary; an engineer confirms them and the panel around each opening.</p></section>';
   // Beams and posts, sized from the loads they carry.
  let sized=[];try{sized=sizeSupports(p,{...defaultLoads,...Object.fromEntries(Object.entries(s.supportLayout.loads??{}).filter(([,v])=>v!==null&&v!==undefined))}).report;}catch{}
  const inchText=v=>{const e=Math.round(v*8);return Math.floor(e/8)+['','⅛','¼','⅜','½','⅝','¾','⅞'][e%8]+'″';},where=x=>({ridge:'Ridge',header:'Stairwell edge',porch:'Porch',beam:x.supportedFloor==='roof'?'Under the roof':'Under floor '+x.supportedFloor}[x.kind]);
  if(sized.length)h+='<section><h2>Beams and posts</h2><table><thead><tr><th>Where</th><th>Glulam beam</th><th>Longest span</th><th>Load</th><th>Posts</th></tr></thead><tbody>'+sized.map(x=>'<tr><td>'+where(x)+' · floor '+x.level+'</td><td>'+inchText(x.widthIn)+' × '+inchText(x.depthIn)+(x.ok?'':' <strong>over limit</strong>')+'</td><td>'+(x.spanIn>0?dim(x.spanIn):'on walls')+'</td><td class="num">'+num(x.totalPlf,0)+' lb/ft</td><td>'+(x.posts.length?x.posts.map(q=>inchText(q.widthIn)+' × '+inchText(q.depthIn)+' ('+num(q.loadLb/1000,1)+'k lb)').join(', '):'none')+'</td></tr>').join('')+'</tbody></table><p class="field-help">Preliminary sizes from basic mechanics with the assumptions below; an engineer confirms them and designs the connections.</p></section>';
- h+='<section><h2>Parts</h2><table><thead><tr><th class="num">Qty</th><th>Sterling CLT panel</th><th>Product</th><th>Panel size</th></tr></thead><tbody>'+order.map(g=>'<tr><td class="num">'+g.count+'</td><td>'+esc(layups[g.layup]??g.layup)+'</td><td>'+esc(g.sku)+'</td><td>'+dim(g.width)+' × '+dim(g.length)+'</td></tr>').join('')+'</tbody></table><table style="margin-top:10px"><tbody><tr><td>CLT installed</td><td class="num">'+num(q.clt.installedFt2,0)+' ft²</td></tr>'+(q.framing.partitionAreaFt2>0?'<tr><td>Stud partition walls</td><td class="num">'+num(q.framing.partitionAreaFt2,0)+' ft²</td></tr>':'')+(beams||posts?'<tr><td>Beams · posts (sizes above)</td><td class="num">'+beams+' · '+posts+'</td></tr>':'')+'</tbody></table></section>';
+ h+='<section><h2>Parts</h2><table><thead><tr><th class="num">Qty</th><th>Sterling CLT panel</th><th>Product</th><th>Panel size</th></tr></thead><tbody>'+order.map(g=>'<tr><td class="num">'+g.count+'</td><td>'+esc(layups[g.layup]??g.layup)+'</td><td>'+esc(g.sku)+'</td><td>'+dim(g.width)+' × '+dim(g.length)+'</td></tr>').join('')+'</tbody></table><table style="margin-top:10px"><tbody><tr><td>CLT installed</td><td class="num">'+num(q.clt.installedFt2,0)+' ft²</td></tr>'+(q.openings?.cutoutFt2>0?'<tr><td>Taken out of those panels for openings</td><td class="num">'+num(q.openings.cutoutFt2,0)+' ft²</td></tr>':'')+(q.framing.partitionAreaFt2>0?'<tr><td>Stud partition walls</td><td class="num">'+num(q.framing.partitionAreaFt2,0)+' ft²</td></tr>':'')+(beams||posts?'<tr><td>Beams · posts (sizes above)</td><td class="num">'+beams+' · '+posts+'</td></tr>':'')+'</tbody></table></section>';
+ const cost=priceData?estimateBuilt(p,b,priceData):null;if(cost)h+=priceSectionHTML(cost,priceData);
  // Openings in the CLT shell or a CLT wall need engineering review; doors in stud partitions do not.
  const hostOf=(fl,o)=>{const along=o.axis==='x'?0:1,across=1-along;return fl.walls.find(w=>(Math.abs(w.a[1]-w.b[1])<1e-6?'x':'y')===o.axis&&Math.abs(w.a[across]-o.center[across])<1e-3&&o.center[along]>=Math.min(w.a[along],w.b[along])-1e-3&&o.center[along]<=Math.max(w.a[along],w.b[along])+1e-3);};
  const inClt=openings.filter(({fl,o})=>{const w=hostOf(fl,o);return !w||w.source==='exterior'||['clt','beam_clt','mixed'].includes(w.construction);}).length;
  const checks=['Floor and roof panels are chosen from Sterling’s published span tables for evenly spread loads. Point loads from posts above are not part of those tables.',
   'Wall panel capacity is not covered by Sterling’s published span tables.',
-  ...(inClt?[inClt+' door and window opening'+(inClt===1?' is':'s are')+' cut into CLT walls. Openings take load-carrying wood out of the panel; the panel around each one is not checked yet.']:[]),
+  ...(inClt?[inClt+' door and window opening'+(inClt===1?' is':'s are')+' cut into CLT walls, each with a preliminary glulam header. Openings take load-carrying wood out of the panel; the panel around each one, its bearing and its connections are not checked yet.']:[]),
   ...(beams||posts?['The '+(beams?beams+' beam'+(beams===1?'':'s'):'')+(beams&&posts?' and ':'')+(posts?posts+' post'+(posts===1?'':'s'):'')+' shown are placeholders: sizes, grade, bearing and footings need design.']:[]),
   ...supports.filter(a=>a.id.startsWith('auto-ridge-')).map(a=>'The ridge beam spans '+dim(a.end-a.start)+' between the gable walls. Its size, and whether it needs posts along the way, needs design.'),
-  ...(s.roof==='hip'?['Hip roof: the hip and ridge beams that carry the roof panels are not modelled here. Their layout, sizes and supports need design.']:[]),
-  'Panel availability, lead time and price: ask Sterling or your supplier for a quote. No prices are included here.'];
+  ...(s.roof==='hip'?[(h=>h?.items?.length?'Hip roof: '+h.hipCount+' hip beams ('+dim(h.hipLengthIn/Math.max(1,h.hipCount))+' each along the slope)'+(h.ridgeCount?', a '+dim(h.ridgeLengthIn)+' ridge beam':'')+' and '+h.postCount+' post'+(h.postCount===1?'':'s')+' are modelled. The hip sections are placeholders: their sizes, the hip, ridge and corner connections, the outward push at the wall corners and what carries the posts need design.'+(h.needsDesign.length?' '+h.needsDesign.join(' '):''):'Hip roof: the hip and ridge beams that carry the roof panels could not be placed for this outline. Their layout, sizes and supports need design.')(q.timber?.hipFraming)]:[]),
+  cost?'Panel availability, lead time and a firm price: ask Sterling or your supplier for a quote. The cost above is approximate, from public online prices, and is not a quote.':'Panel availability, lead time and price: ask Sterling or your supplier for a quote. No prices are included here.'];
+ try{h+=finishesHTML(lookOf(p),finishQuantities(p,b));}catch{}
  h+='<section><h2>What still needs engineering</h2><ul class="checklist">'+checks.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>';
  h+='<section><h2>Connections and lateral design</h2><p class="note">Not sized yet. No connector sizes or quantities are given here.</p><ul class="checklist">'+[
   'Panel-to-panel seams in walls, floors and roof ('+({recessed_spline:'plywood splines',half_lap:'half-laps',butt:'butt joints'}[s.joint]??'panel joints')+') and their screws.',
   'Floor-to-wall supports: ledgers or brackets where floor panels meet the walls.',
   'Wall straps, which Sterling says “are required at wall applications”, and angles anchoring each wall to the curb or foundation (Design Manual p23).',
-  ...(posts?['Post bases and post-to-beam connections for the '+posts+' post'+(posts===1?'':'s')+'.']:[]),
+  ...((n=>n?['Post bases and post-to-beam connections for the '+n+' post'+(n===1?'':'s')+(q.timber?.hipFraming?.postCount?', the hip roof’s posts included':'')+'.']:[])(posts+(q.timber?.hipFraming?.postCount??0))),
   'Roof-to-wall connections, including resistance to uplift.',
   'The floors and roof working as diaphragms and the walls as shear walls, carrying wind and earthquake loads to the foundation.'].map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>';
  h+='<section><h2>Assumptions</h2><ul class="checklist">'+designAssumptions(p).map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></section>';
@@ -1513,15 +1566,23 @@ function handleAction(name){
  if(name==='reset-locks'){const p=project(),commands=[{type:'setConstructionLocks',locks:{}}];for(const f of p.architecture.floors)for(const w of f.walls)if(w.locked&&w.source!=='exterior')commands.push({type:'setWall',level:f.level,id:w.id,patch:{locked:false}},{type:'setWall',level:f.level,id:w.id,patch:{construction:'framed',bearing:'nonbearing',segments:[]}});changedKeys=[];command({type:'batch',commands});toast('Every construction choice is automatic again.');return;}
  if(name==='toggle-builder'){setBuilderView(!builderView);return;}
  if(name==='plan-supports'){supportsPaused=false;solveAsStep=true;pendingSolve=null;scheduleSolve();renderHouse();return;}
- if(name==='beam-reach'){const o=object();if(!o)return;const lv=selection.level??level,reach=supportReach(project(),lv,o.axis,o.position);if(!reach)return;
-  // Run it wall to wall, then give it the fewest posts a beam within the headroom needs over the longer span.
+ if(name==='beam-reach'){const o=object();if(!o)return;const lv=selection.level??level,reach=supportReach(project(),lv,o.axis,o.position,{start:o.start,end:o.end,except:o.id});if(!reach)return;
+  // Run it wall to wall (or to the load-bearing wall carrying on along its line), then give it the fewest posts a beam within the headroom needs over the longer span.
   let trial;try{trial=applyBuilderCommand(project(),{type:'setSupport',level:lv,id:o.id,patch:{start:reach[0],end:reach[1],columns:o.columns.filter(c=>c.at>reach[0]&&c.at<reach[1])}});}catch(e){error(e);return;}
   const opts=beamOptions(trial,o.id,loadsFor(trial));let pick=opts?.options.find(x=>x.ok&&x.posts>=o.columns.length)??opts?.options.find(x=>x.ok);
   // Posts never stand on a stair.
   if(pick?.columns.length){const ext={...o,start:reach[0],end:reach[1]},ats=postsClearOfStairs(trial,ext,pick.columns.map(c=>c.at));if(ats.some((x,i)=>x!==pick.columns[i].at)){const moved=sizeForPosts(trial,o.id,loadsFor(trial),ats);if(moved?.ok)pick=moved;}}
   const patch={start:reach[0],end:reach[1],...(pick?{beam:{...pick.beam},columns:pick.columns.map((c,i)=>({id:o.id+'-'+(i+1),at:c.at,material:'glulam',width:c.width,depth:c.depth}))}:{columns:o.columns.filter(c=>c.at>reach[0]&&c.at<reach[1])})};
+  // Reaching across must not take the beam over a stair: refused in words, with the nearest fix.
+  {const after={...o,...patch},chk=beamStairCheck(applyBuilderCommand(project(),{type:'setSupport',level:lv,id:o.id,patch}),after,{base:project(),id:o.id,edited:true});
+   if(chk){const f=chk.fixes[0];if(f){pendingStairFix={...f,message:chk.message};toast(chk.message,{undo:false,action:{name:'stair-beam-fix',label:f.label}});}else error(new Error(chk.message));return;}}
   editLabel='Ran the beam across the floor';command({type:'setSupport',level:lv,id:o.id,patch});
   toast('The beam now reaches across the floor'+(pick?' with '+(pick.posts?pick.posts+' post'+(pick.posts===1?'':'s'):'no posts'):'')+'.');return;}
+ // One click on a stair-beam fix: the beam moves or stops where the stair keeps its headroom, in one Undo step.
+ if(name==='stair-beam-fix'||name.startsWith('beam-stair-fix:')){let f=null;
+  if(name==='stair-beam-fix'){f=pendingStairFix;pendingStairFix=null;}else{const o=object();if(!o)return;f=beamStairCheck(project(),o)?.fixes[Number(name.split(':')[1])]??null;}
+  if(!f){error(new Error('That fix no longer fits; draw the beam again beside the stair.'));return;}
+  editLabel=f.label;hideToast();command(f.command);setTool('select');selectObject({kind:'support',id:f.id,level:f.level});toast(f.label.replace(/^Move it/,'Moved the beam').replace(/^Stop it/,'Stopped the beam').replace(/^Draw it/,'Drew the beam')+'.');return;}
  if(name==='beam-to-wall'){const o=object();if(!o)return;const plan=beamWallPlan(project(),o.id);if(plan.reason){error(new Error(plan.reason));return;}
   editLabel='Made the beam a wall';
   if(command(plan.command)!==false){selection=null;canvas.setSelection(null);renderInspector();toast(plan.acrossStair?'Made the beam a wall. Over the stair it stays a beam, so the stair keeps its headroom.':'Made the beam a wall. Choose Open on the wall to bring the beam back.');}
@@ -1556,7 +1617,7 @@ function handleAction(name){
  if(name==='close-evidence'){$('fixEvidence').hidden=true;return;}
  if(name==='export'){download(fileName('.json'),serializeBuilderProject(project()));return;}
  if(name==='import'){openDrawer(null);$('importFile').click();return;}
- if(name==='download-quantities'){download('sterling-material-review.json',{project:project(),quantities:current().built.quantities,findings:findings(),structuralApproval:false});return;}
+ if(name==='download-quantities'){download('sterling-material-review.json',{project:project(),quantities:current().built.quantities,findings:findings(),...(priceData?{approximateCost:estimateBuilt(project(),current().built,priceData)}:{}),structuralApproval:false});return;}
  if(name==='download-csv'){const q=current().built.quantities,rows=[['Quantity','Value','Unit'],...stockOrder().map(g=>['Sterling '+g.sku+' ('+(layups[g.layup]??g.layup)+') '+g.width+' x '+g.length+' in',g.count,'panels']),['CLT pieces',q.clt.pieceCount,'count'],['CLT stock panels',q.clt.takeoffComplete?q.clt.stockCount:'UNAVAILABLE','count'],['CLT physical volume',q.clt.physicalVolumeIn3,'in3'],['Framed partition face area',q.framing.partitionAreaFt2,'ft2'],['Timber volume',q.timber.volumeIn3,'in3'],['Beams',q.timber.beamCount,'count'],['Posts',q.timber.postCount,'count'],['Structural approval',false,'']];download(fileName('-panel-order.csv'),rows.map(r=>r.join(',')).join('\n'),'text/csv');return;}
  if(name==='new'||name==='carriage'){openDrawer(null);startHouse(name==='new'?'blank':'carriage');return;}
  if(name==='hold-run'){if(!hold)return;const {command:c,holds}=hold,p=project(),rooms=holds.filter(h=>h.kind==='room').map(h=>describeHold(h,p).what.replace(/ keeps its size$/,''));clearHold();command(c,{release:holds});
@@ -1578,6 +1639,7 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.noticeFix){fixNotice(b.dataset.noticeFix);return;}
  if(b.dataset.noticeShow){const n=notices().find(x=>x.id===b.dataset.noticeShow);if(n)showNotice(n);return;}
  if(b.dataset.pulse){canvas.setEmphasis([b.dataset.pulse]);setTimeout(()=>{if(!hold)canvas?.setEmphasis([]);else canvas?.setEmphasis(hold.holds.filter(h=>h.id!==hold.id).map(h=>h.id));},2400);return;}
+ if(b.dataset.openingStyle){const o=object();if(!o||openingStyle(o)===b.dataset.openingStyle)return;command({type:'setOpeningStyle',level:selection.level??level,id:selection.id,style:b.dataset.openingStyle});return;}
  if(b.dataset.openingKind){const o=object();if(!o||o.kind===b.dataset.openingKind)return;const k=b.dataset.openingKind,width=k==='garage_door'?Math.max(108,o.width):k==='double_door'?Math.max(60,Math.min(96,o.width)):Math.min(36,o.width);command({type:'setOpening',level:selection.level??level,id:selection.id,patch:{kind:k,width,...(k==='garage_door'?{height:84,sill:0}:o.kind==='garage_door'?{height:80}:{})}});return;}
  if(b.dataset.category){if(b.closest('#objectMenu'))selectObject(null);setCategory(b.dataset.category);return;}
  if(b.dataset.starter){startHouse(b.dataset.starter);return;}
@@ -1586,7 +1648,7 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.releasePin){const h=pinsOn(selection.kind,selection.level??level,selection.id)[Number(b.dataset.releasePin)];if(h)command(h.release);return;}
  if(b.dataset.unlockWall){const lvl=Number(b.dataset.level),id=b.dataset.unlockWall;command({type:'batch',commands:[{type:'setWall',level:lvl,id,patch:{locked:false}},{type:'setWall',level:lvl,id,patch:{construction:'framed',bearing:'nonbearing',segments:[]}}]});return;}
  if(b.dataset.openBoundary){command({type:'setOpenBoundary',level:selection.level??level,id:selection.id,open:b.dataset.openBoundary==='true'});return;}
- if(b.dataset.beamPosts){const o=object();if(!o)return;const opts=beamOptions(project(),o.id,loadsFor(project())),t=opts?.options.find(x=>x.posts===Number(b.dataset.beamPosts));if(!t)return;if(!t.ok){toast(t.reason);return;}
+ if(b.dataset.beamPosts){const o=object();if(!o)return;const opts=beamOptions(project(),o.id,loadsFor(project())),t=opts?.options.find(x=>x.posts===Number(b.dataset.beamPosts));if(!t)return;if(!t.ok){toast(t.reason);return;}if(!beamStairCheck(project(),o)&&beamStairConflict(project(),{...o,beam:{...o.beam,...t.beam}})){toast('A beam this deep would hang into the stair’s headroom.');return;}
   command({type:'setSupportPosts',level:selection.level??level,id:o.id,columns:t.columns,beam:t.beam});return;}
  if(b.dataset.beamFit){const o=object();if(!o)return;const fit=b.dataset.beamFit,opts=beamOptions(project(),o.id,loadsFor(project()),{fit}),t=opts?.options.find(x=>x.posts===o.columns.length)??opts?.options.find(x=>x.ok);
   if(!t?.ok){toast(t?.reason??'That fit doesn’t work for this beam.');return;}const at={level:selection.level??level,id:o.id};
@@ -1622,6 +1684,8 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.zoom){canvas.zoom(Number(b.dataset.zoom));return;}
  if(b.dataset.fit!==undefined){canvas.fit();return;}
  if(b.dataset.tool&&['orbit','pan'].includes(b.dataset.tool)&&tool===b.dataset.tool){setTool('select');return;}
+ if(b.dataset.look){commitLook(b.dataset.look);return;}
+ if(b.dataset.roofWing){pickRoofWing(b.dataset.roofWing);return;}
  if(b.dataset.set){if(b.dataset.set.startsWith('stories:')){setStories(Number(b.dataset.set.slice(8)));return;}commitDesign(tilePatch(b.dataset.set));return;}
  if(b.dataset.commit){const [key,value]=b.dataset.commit.split(':');commitDesign({[key]:Number(value)});return;}
  if(b.dataset.fix){const f=currentSolve()?.fixes?.[Number(b.dataset.fix)];if(f)commitDesign(f.patch);return;}
@@ -1680,20 +1744,39 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
  const t=e.target;if(!t.dataset?.slider)return;
  const key=t.dataset.slider,value=Number(t.value),label=t.closest('.slider')?.querySelector('.slider-value');
- if(label)label.textContent=key==='pitch'?pitchText(value):dim(value);
+ if(label)label.textContent=isPitchKey(key)?pitchText(value):dim(value);
  previewDesign({[key]:value});
 });
 document.addEventListener('pointerup',()=>{if(preview&&!document.activeElement?.matches?.('input[type=range]'))endPreview();});
 // Hovering a picture tile shows its result on the model before it is picked; moving away puts the house back.
 let tilePreviewTimer=0;
-function restoreFromPreview(){if(!preview)return;endPreview();const st=current();canvas.setProject(st.project,st.built);canvas.setFloor(level,{lowerContext:$('lowerContext').checked});canvas.setSelection(selection);renderResults();}
+// The exterior look is display only, so a hover on a look tile or swatch redraws the 3D house with that choice: nothing is
+// rebuilt or solved, and moving away puts the committed look back.
+let lookPreviewTimer=0,lookPreviewing=false;
+function previewLook(spec){
+ try{const next=lookWith(lookOf(project()),spec);lookPreviewing=true;canvas.setProject({...project(),look:next},current().built);}catch{}
+}
+function restoreLook(){clearTimeout(lookPreviewTimer);if(!lookPreviewing)return;lookPreviewing=false;const st=current();canvas.setProject(st.project,st.built);}
+// A look choice is one Undo step. It changes how the house looks and nothing else: the supports, and whether they are
+// waiting in Rooms, stay exactly as they were.
+function commitLook(spec){
+ restoreLook();const before=lookOf(project()),after=lookWith(before,spec);if(JSON.stringify(before)===JSON.stringify(after))return;
+ editLabel=describeLook(before,after);applyingSolve=true;
+ try{edited(()=>session.command({type:'setLook',look:after}));}finally{applyingSolve=false;}
+}
+document.addEventListener('pointerover',e=>{const t=e.target.closest?.('[data-look]');if(!t||!session||t.getAttribute('aria-pressed')==='true'||e.buttons)return;clearTimeout(lookPreviewTimer);lookPreviewTimer=setTimeout(()=>previewLook(t.dataset.look),90);});
+// Moving from one swatch to the next redraws once: the put-back waits a beat and the next hover cancels it.
+document.addEventListener('pointerout',e=>{const t=e.target.closest?.('[data-look]');if(!t||t.contains(e.relatedTarget))return;clearTimeout(lookPreviewTimer);lookPreviewTimer=setTimeout(restoreLook,70);});
+document.addEventListener('focusin',e=>{const t=e.target.closest?.('[data-look]');if(t&&session&&t.getAttribute('aria-pressed')!=='true'&&e.target.matches?.(':focus-visible'))previewLook(t.dataset.look);});
+document.addEventListener('focusout',e=>{if(e.target.closest?.('[data-look]')){clearTimeout(lookPreviewTimer);lookPreviewTimer=setTimeout(restoreLook,70);}});
+function restoreFromPreview(){restoreLook();if(!preview)return;endPreview();const st=current();canvas.setProject(st.project,st.built);canvas.setFloor(level,{lowerContext:$('lowerContext').checked});canvas.setSelection(selection);renderResults();}
 document.addEventListener('pointerover',e=>{const t=e.target.closest?.('.tile[data-set]');if(!t||!session||t.dataset.set.startsWith('stories:')||t.getAttribute('aria-pressed')==='true'||e.buttons)return;clearTimeout(tilePreviewTimer);tilePreviewTimer=setTimeout(()=>{try{previewDesign(tilePatch(t.dataset.set));}catch{}},160);});
 document.addEventListener('pointerout',e=>{const t=e.target.closest?.('.tile[data-set]');if(!t||t.contains(e.relatedTarget))return;clearTimeout(tilePreviewTimer);if(!document.activeElement?.matches?.('input[type=range]'))restoreFromPreview();});
 function editExact(button){
  const key=button.dataset.edit,current=Number(button.closest('.slider').querySelector('input[type=range]').value);
- const field=document.createElement('input');field.className='slider-input';field.value=key==='pitch'?String(current):inputDim(current);field.setAttribute('aria-label','Exact value');
+ const field=document.createElement('input');field.className='slider-input';field.value=isPitchKey(key)?String(current):inputDim(current);field.setAttribute('aria-label','Exact value');
  button.replaceWith(field);field.focus();field.select();
- let done=false;const finish=apply=>{if(done)return;done=true;if(!apply){renderHouse();return;}guard(()=>{const v=key==='pitch'?Number(field.value):readDim(field.value);if(!Number.isFinite(v))throw Error('Enter a number');commitDesign({[key]:v});});renderHouse();};
+ let done=false;const finish=apply=>{if(done)return;done=true;if(!apply){renderHouse();return;}guard(()=>{const v=isPitchKey(key)?Number(field.value):readDim(field.value);if(!Number.isFinite(v))throw Error('Enter a number');commitDesign({[key]:v});});renderHouse();};
  field.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();finish(true);}if(ev.key==='Escape'){ev.preventDefault();finish(false);}});
  field.addEventListener('blur',()=>finish(true));
 }
@@ -1732,6 +1815,7 @@ document.addEventListener('keydown',e=>{
 });
 async function init(){
  [catalog,joints,spanTables]=await Promise.all([fetch('/data/panels.json').then(r=>{if(!r.ok)throw Error('Panel catalog is unavailable');return r.json();}).then(v=>v.records),fetch('/visualizer/joints.json').then(r=>{if(!r.ok)throw Error('Joint source data is unavailable');return r.json();}),fetch('/data/span_tables.json').then(r=>{if(!r.ok)throw Error('Span tables are unavailable');return r.json();})]);
+ priceData=await fetch('/data/pricing-approx.json').then(r=>r.ok?r.json():null).then(d=>d?priceTable(d):null).catch(()=>null);
  let recovery;
  try{store=createBuilderStore();recovery=store.load();if(recovery.status==='unavailable')throw Error(recovery.message);}
  catch(e){storageAvailable=false;const memory=new Map();store=createBuilderStore({storage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}});recovery=store.load();error(e,'Local saving unavailable');}
@@ -1739,10 +1823,14 @@ async function init(){
  // A fresh or restored house opens with its construction already worked out.
  session=createBuilderSession(solvedNow(recovery.project??createBuilderProject()),catalog,joints);
  canvas=await createBuilderCanvas($('builderCanvas'),{
+  onRoofWing:id=>pickRoofWing(id),
   onSelect:next=>{if(comparison)cancelComparison();if(next?.id!==hold?.id)clearHold();selection=next;menuOpen=Boolean(next);detailsOpen=false;const canvasLevel=canvas.getState().level;if(level!==canvasLevel){level=canvasLevel;renderLevelTabs();}renderInspector();updateViewLabel();focusedIds=next?[next.id]:[];refreshSpatial();renderRecommendation();ensureFocusedAnalysis();},
   onFinding:showConcern,
   onCommand:c=>guard(()=>addAndSelect(c)),
-  onError:e=>{const p=canvas?.getState().preview,raw=e.message??String(e);if(p?.valid===false&&p.message===raw){$('errorBanner').hidden=true;$('previewStatus').hidden=true;announce(humanFailure(raw));return;}error(e);},
+  onError:e=>{const p=canvas?.getState().preview,raw=e.message??String(e);if(p?.valid===false&&p.message===raw){$('errorBanner').hidden=true;$('previewStatus').hidden=true;
+   // A beam refused over a stair: the receipt says why and offers the fix in one click.
+   if(p.stairFix){pendingStairFix=p.stairFix;toast(p.stairFix.message,{undo:false,action:{name:'stair-beam-fix',label:p.stairFix.label}});return;}
+   announce(humanFailure(raw));return;}error(e);},
   onPreview:p=>{$('previewStatus').hidden=!p||p.valid===false;$('previewStatus').classList.toggle('invalid',p?.valid===false);if(p)$('previewStatus').textContent=p.valid?(p.dimensions?.areaFt2?num(p.dimensions.areaFt2)+' ft² · release to place':'Release to apply · Escape cancels'):p.message;},
   onViewChange:()=>{updateViewLabel();positionObjectMenu();}
  });

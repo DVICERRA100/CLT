@@ -1,0 +1,1201 @@
+{
+  "version": "1.0.0",
+  "currency": "USD",
+  "retrieved": "2026-10-06",
+  "region": "Austin, Texas is the intended region. No regional multiplier is applied because none was found from a public source; prices are national retail or industry figures.",
+  "label": "Approximate, from public online prices; not a quote",
+  "method": "Each price record lists the public listings or guides it comes from. Low is the cheapest observation, high the dearest, typical the median. Nothing was invented to fill a gap: an item without a sourced price is left out of every total and listed as not priced.",
+  "sources": [
+    {
+      "id": "mtpi-2025",
+      "publisher": "International Mass Timber Report (Trifecta Collective and WoodWorks)",
+      "title": "Mass Timber Performance Index (2025)",
+      "url": "https://masstimberconference.com/report/content/mass-timber-performance-index-2025/",
+      "source_type": "industry_report",
+      "retrieved": "2026-10-05",
+      "published": "2025",
+      "note": "Modeled North American CLT panel price from a prototypical plant model, Q1 2024 to Q4 2024. Includes production and manufacturer margin; excludes transport. Not a transaction price and not Sterling's price. Re-checked on 2026-10-07: the same figure was still published."
+    },
+    {
+      "id": "ivey-glulam-5-1-8x15-1-8x20",
+      "publisher": "Ivey Lumber",
+      "title": "5-1/8\" x 15-1/8\" x 20' glulam beam (listing)",
+      "url": "https://iveylumber.com/p/lam-beam-034761014303",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Retailer listing read on the retrieval date; shown out of stock. Re-checked on 2026-10-07: the same figure was still published."
+    },
+    {
+      "id": "dunn-glulam-5-1-2x12",
+      "publisher": "Dunn Lumber",
+      "title": "CC glulam beam 5-1/2\" x 12\" architectural (listing, per linear foot)",
+      "url": "https://www.dunnlumber.com/all-departments/lumber-plywood/lumber/engineered-lumber/glulams-posts.html",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Retailer category listing read on the retrieval date; priced per linear foot. Re-checked on 2026-10-07: the same figure was still published."
+    },
+    {
+      "id": "menards-glulam-16",
+      "publisher": "Menards",
+      "title": "5-1/4\" x 13-3/4\" x 16' glulam beam (listing)",
+      "url": "https://www.menards.com/main/building-materials/trusses-i-joists-engineered-lumber/laminated-veneer-lumber-lvl-strand-lumber/5-1-4-x-13-3-4-glulam-beam/1064470/p-1478676339192-c-5663.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Regular price, before any rebate. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "menards-glulam-20",
+      "publisher": "Menards",
+      "title": "5-1/4\" x 13-3/4\" x 20' glulam beam (listing)",
+      "url": "https://www.menards.com/main/building-materials/trusses-i-joists-engineered-lumber/laminated-veneer-lumber-lvl-strand-lumber/5-1-4-x-13-3-4-glulam-beam/1064472/p-1478676338952-c-5663.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Regular price, before any rebate. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "menards-glulam-24",
+      "publisher": "Menards",
+      "title": "5-1/4\" x 13-3/4\" x 24' glulam beam (listing)",
+      "url": "https://www.menards.com/main/building-materials/trusses-i-joists-engineered-lumber/laminated-veneer-lumber-lvl-strand-lumber/5-1-4-x-13-3-4-glulam-beam/1064474/p-1478676339252-c-5663.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Regular price, before any rebate. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "northern-log-glulam-guide",
+      "publisher": "Northern Log Supply",
+      "title": "Glulam Beams: Sizes, Span Tables, Pricing, and Where to Buy",
+      "url": "https://www.northernlogsupply.com/blog/glulam-beams-sizes-span-tables-pricing-and-where-to-buy/",
+      "source_type": "cost_guide",
+      "retrieved": "2026-10-06",
+      "published": "2026-03-25",
+      "note": "Retailer article quoting $6 to $34 per linear foot across sizes and grades. Used only as a cross-check, not in any range. Re-checked on 2026-10-07: the same figure was still published."
+    },
+    {
+      "id": "lowes-6x6x8-df",
+      "publisher": "Lowe's",
+      "title": "6 in x 6 in x 8 ft #2 Better Douglas fir lumber (listing)",
+      "url": "https://www.lowes.com/pd/6-in-x-6-in-x-8-ft-Douglas-Fir-Lumber-Common-5-652-in-x-5-652-in-x-8-ft-Actual/1000009798",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "hd-6x6x8-df",
+      "publisher": "The Home Depot",
+      "title": "6 in x 6 in x 8 ft #1 premium grade fir post lumber (listing)",
+      "url": "https://www.homedepot.com/p/6-in-x-6-in-x-8-ft-Douglas-Fir-1-S4S-Wood-Post-Lumber-10734-08/301977205",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "menards-6x6x8-df",
+      "publisher": "Menards",
+      "title": "6 x 6 x 8' #1 and Better S4S Douglas fir timber (listing)",
+      "url": "https://www.menards.com/main/building-materials/lumber-boards/timbers-logs/6-x-6-1-better-s4s-douglas-fir-timber/1022714/p-1444432002169-c-13131.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Everyday price, before the 11% rebate shown with it. Read through a search-engine snapshot; the retailer blocks automated page loads."
+    },
+    {
+      "id": "lowes-2x4-whitewood-stud",
+      "publisher": "Lowe's",
+      "title": "2 in x 4 in x 92-5/8 in kiln-dried whitewood #2 prime stud (listing)",
+      "url": "https://www.lowes.com/pd/2-in-x-4-in-x-8-ft-Whitewood-Pre-Cut-Stud-Common-1-5-in-x-3-5-in-Actual/1000525943",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "lowes-2x4-syp-stud",
+      "publisher": "Lowe's",
+      "title": "2 in x 4 in x 92-5/8 in kiln-dried Southern yellow pine stud (listing)",
+      "url": "https://www.lowes.com/pd/2-in-x-4-in-x-8-ft-Purple-Stud-Southern-Yellow-Pine-Pre-Cut-Common-1-5-in-x-3-5-in-Actual/1000028877",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "menards-2x4-stud",
+      "publisher": "Menards",
+      "title": "2 x 4 x 92-5/8\" pre-cut stud (listing)",
+      "url": "https://www.menards.com/main/building-materials/lumber-boards/dimensional-lumber/2-x-4-pre-cut-stud-construction-framing-lumber/1021091/p-1444451086746-c-13125.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Regular price, before any rebate. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "menards-2x4-df-stud",
+      "publisher": "Menards",
+      "title": "2 x 4 x 92-5/8\" pre-cut Douglas fir stud (listing)",
+      "url": "https://www.menards.com/main/building-materials/lumber-boards/dimensional-lumber/2-x-4-pre-cut-douglas-fir-stud-construction-framing-lumber/1021093/p-1444432009753-c-13125.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Regular price, before any rebate. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "hd-usg-ultralight-half",
+      "publisher": "The Home Depot",
+      "title": "USG Sheetrock Brand 1/2 in x 4 ft x 8 ft UltraLight drywall (listing)",
+      "url": "https://www.homedepot.com/p/USG-Sheetrock-Brand-1-2-in-x-4-ft-x-8-ft-UltraLight-Drywall-14113411708/202530243",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. The price varies by store and week: $15.98 and $16.37 were both read on the retrieval date, and the later reading is used."
+    },
+    {
+      "id": "menards-lightweight-drywall",
+      "publisher": "Menards",
+      "title": "1/2 x 4 x 8 lightweight drywall (listing)",
+      "url": "https://www.menards.com/main/building-materials/drywall/drywall-sheets/1-2-x-4-x-8-lightweight-drywall/1311223/p-1444421962026-c-5656.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Everyday price, before any rebate. Read through a search-engine snapshot; the retailer blocks automated page loads."
+    },
+    {
+      "id": "lowes-toughrock-drywall",
+      "publisher": "Lowe's",
+      "title": "4 ft x 8 ft drywall panels category, ToughRock 1/2 in lite-weight regular panel",
+      "url": "https://www.lowes.com/pl/drywall/drywall-panels/4-ft-x-8-ft/4294858283-4294591018",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; price of one named product read through a search-engine snapshot."
+    },
+    {
+      "id": "homeadvisor-drywall",
+      "publisher": "HomeAdvisor",
+      "title": "How Much Does Drywall Cost? (sheet price table)",
+      "url": "https://www.homeadvisor.com/cost/walls-and-ceilings/sheetrock-drywall-prices/",
+      "source_type": "cost_guide",
+      "retrieved": "2026-10-06",
+      "published": "2026-06-20",
+      "note": "Price table lists one 4 x 8 sheet by thickness (1/2 in: $20). The page also gives installed per-square-foot costs, which are not used."
+    },
+    {
+      "id": "hd-fir-sheathing-23-32",
+      "publisher": "The Home Depot",
+      "title": "23/32 in x 4 ft x 8 ft fir sheathing plywood (listing)",
+      "url": "https://www.homedepot.com/p/23-32-in-x-4-ft-x-8-ft-Fir-Sheathing-Plywood-Actual-0-688-in-x-48-in-x-96-in-439614/100034683",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. The price varies by store: $36.98, $39.94 and $40.54 were read on the retrieval date, and $40.54 is used."
+    },
+    {
+      "id": "lowes-plywood-4x8",
+      "publisher": "Lowe's",
+      "title": "4 ft x 8 ft plywood and sheathing category, Plytanium 23/32 in pine rated sheathing",
+      "url": "https://www.lowes.com/pl/lumber-composites/plywood-sheathing/4-ft-x-8-ft/3221732066751-4294591018",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; price of one named product read through a search-engine snapshot."
+    },
+    {
+      "id": "hd-sanded-plywood-23-32",
+      "publisher": "The Home Depot",
+      "title": "23/32 sanded plywood category, Plytanium 23/32 in x 4 ft x 8 ft BC sanded pine",
+      "url": "https://www.homedepot.com/b/Lumber-Composites-Plywood-Sanded-Plywood/23-32/N-5yc1vZc7qkZ1z0mcq1",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; price of one named product read through a search-engine snapshot."
+    },
+    {
+      "id": "menards-mastercraft-30-hollow",
+      "publisher": "Menards",
+      "title": "Mastercraft 30W x 80H primed woodgrain hollow core 6-panel prehung interior door (listing)",
+      "url": "https://www.menards.com/main/doors-windows-millwork/interior-doors/interior-prehung-doors/mastercraft-reg-primed-woodgrain-6-panel-prehung-interior-door/4112591/p-1444448295142-c-3638.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Sale price shown; a rebate was also offered. Read through a search-engine snapshot."
+    },
+    {
+      "id": "hd-prehung-30x80-hollow",
+      "publisher": "The Home Depot",
+      "title": "30 x 80 hollow core prehung interior doors category",
+      "url": "https://www.homedepot.com/b/Doors-Windows-Interior-Doors-Prehung-Doors/30-x-80/Hollow-Core/N-5yc1vZc5ijZ1z0rbl1Z1z18cn7",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; the lowest and a mid-priced primed hollow core door on it were read through a search-engine snapshot."
+    },
+    {
+      "id": "hd-prehung-32x80-hollow",
+      "publisher": "The Home Depot",
+      "title": "32 x 80 hollow core prehung interior doors category",
+      "url": "https://www.homedepot.com/b/Doors-Windows-Interior-Doors-Prehung-Doors/32-x-80/Hollow-Core/N-5yc1vZc5ijZ1z0rbl3Z1z18cn7",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; one named primed hollow core door on it was read through a search-engine snapshot."
+    },
+    {
+      "id": "lowes-reliabilt-60x80-double",
+      "publisher": "Lowe's",
+      "title": "Double 60 in x 80 in prehung interior doors category, RELIABILT hollow core",
+      "url": "https://www.lowes.com/pl/interior-doors/prehung-interior-doors/double/60-in-x-80-in/1728603825-911825854084-4294416487",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; price of one named product read through a search-engine snapshot."
+    },
+    {
+      "id": "lowes-masonite-60x80-double",
+      "publisher": "Lowe's",
+      "title": "Masonite 60 in x 80 in primed 6-panel double prehung interior door (listing)",
+      "url": "https://www.lowes.com/pd/Masonite-Traditional-Primed-6-Panel-Hollow-Core-Molded-Composite-Pre-Hung-Door-Common-60-in-x-80-in-Actual-61-5-in-x-81-5-in/1000055083",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads."
+    },
+    {
+      "id": "hd-tenoner-60x80-double",
+      "publisher": "The Home Depot",
+      "title": "60 x 80 interior double doors category, 6-panel primed hollow core double French door",
+      "url": "https://www.homedepot.com/b/Doors-Windows-Interior-Doors-Prehung-Doors-Interior-Double-Doors/60-x-80/Primed/N-5yc1vZ2fkp8u3Z1z0rbkpZ1z0sfky",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; lowest price of one named product read through a search-engine snapshot."
+    },
+    {
+      "id": "hd-jeldwen-steel-flush-rh",
+      "publisher": "The Home Depot",
+      "title": "JELD-WEN 36 in x 80 in flush primed right-hand inswing steel prehung front door (listing)",
+      "url": "https://www.homedepot.com/p/JELD-WEN-36-in-x-80-in-Flush-Primed-Right-Hand-Inswing-Steel-Prehung-Front-Door-710586/202036369",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads."
+    },
+    {
+      "id": "hd-jeldwen-steel-flush-lh",
+      "publisher": "The Home Depot",
+      "title": "JELD-WEN 36 in x 80 in flush primed left-hand inswing steel prehung front door (listing)",
+      "url": "https://www.homedepot.com/p/36-in-x-80-in-Flush-Primed-Steel-Prehung-Left-Hand-Inswing-Front-Door-710584/202036367",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads."
+    },
+    {
+      "id": "hd-jeldwen-steel-6panel",
+      "publisher": "The Home Depot",
+      "title": "JELD-WEN 36 in x 80 in 6-panel primed right-hand inswing steel prehung front door with brickmould (listing)",
+      "url": "https://www.homedepot.com/p/JELD-WEN-36-in-x-80-in-6-Panel-Primed-Right-Hand-Inswing-Steel-Prehung-Front-Door-w-Brickmould-THDJW166100278/202036444",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads."
+    },
+    {
+      "id": "menards-mastercraft-72x80-double",
+      "publisher": "Menards",
+      "title": "Mastercraft embossed 72W x 80H primed steel 6-panel prehung exterior double door (listing)",
+      "url": "https://www.menards.com/main/doors-windows-millwork/exterior-doors/front-doors/mastercraft-reg-primed-steel-72-x-80-6-panel-prehung-exterior-double-door/4129956/p-1444448351232.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Price shown before a rebate. Read through a search-engine snapshot. A 72 in wide pair; no 60 in wide exterior pair was found."
+    },
+    {
+      "id": "hd-mmi-72x80-double",
+      "publisher": "The Home Depot",
+      "title": "72 x 80 exterior prehung double door steel category, MMI Door 6-panel primed with brickmould",
+      "url": "https://www.homedepot.com/b/Doors-Windows-Exterior-Doors-Front-Doors-Steel-Doors/72-x-80/Double-Door/Exterior-Prehung/N-5yc1vZc945Z1z0sfqqZ1z0v0mgZ1z1pnmc",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; lowest price of one named product read through a search-engine snapshot. A 72 in wide pair."
+    },
+    {
+      "id": "lowes-jeldwen-72x80-double",
+      "publisher": "Lowe's",
+      "title": "JELD-WEN 72 in x 80 in steel modern white prehung double front door with brickmould (listing)",
+      "url": "https://www.lowes.com/pd/JELD-WEN-Left-Hand-Inswing-Modern-White-Painted-Steel-Prehung-Double-Entry-Door-with-Insulating-Core-Common-72-in-x-80-in-Actual-73-375-in-x-81-688-in/1000579779",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. A 72 in wide pair."
+    },
+    {
+      "id": "menards-performax-36x48-white",
+      "publisher": "Menards",
+      "title": "Performax 36\"W x 48\"H white vinyl double-hung window with nailing flange (listing)",
+      "url": "https://www.menards.com/main/doors-windows-millwork/windows/standard-sized-windows/double-hung-windows/performax-trade-white-vinyl-double-hung-windows-with-nailing-flange/4048740/p-1642874306206424-c-1482327569454.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Price before a rebate. Read through a search-engine snapshot."
+    },
+    {
+      "id": "menards-performax-36x48-black",
+      "publisher": "Menards",
+      "title": "Performax 36\"W x 48\"H black vinyl double-hung window with nailing flange and grilles (listing)",
+      "url": "https://www.menards.com/main/doors-windows-millwork/windows/standard-sized-windows/double-hung-windows/performax-trade-black-vinyl-double-hung-windows-with-nailing-flange-grilles/4049441/p-1642874312090226-c-1482327569454.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Price before a rebate. Read through a search-engine snapshot."
+    },
+    {
+      "id": "lowes-jeldwen-v2500-window",
+      "publisher": "Lowe's",
+      "title": "36 in x 48 in double hung windows category, JELD-WEN V-2500 35-1/2 in x 47-1/2 in vinyl",
+      "url": "https://www.lowes.com/pl/windows/double-hung-windows/36-in-x-48-in/4294772367-4284196166",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; price of one named product read through a search-engine snapshot."
+    },
+    {
+      "id": "hd-american-craftsman-window",
+      "publisher": "The Home Depot",
+      "title": "36 in x 48 in double hung windows category, American Craftsman 70 Series 35.75 in x 48 in vinyl",
+      "url": "https://www.homedepot.com/b/Doors-Windows-Windows-Double-Hung-Windows/36-in-x-48-in/N-5yc1vZas47Z1z1z0um",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; price of one named product read through a search-engine snapshot."
+    },
+    {
+      "id": "hd-clopay-2050-9x7",
+      "publisher": "The Home Depot",
+      "title": "Clopay Classic Steel Short Panel 9 ft x 7 ft insulated 6.5 R-value white garage door with windows (listing)",
+      "url": "https://www.homedepot.com/p/Clopay-Classic-Steel-Short-Panel-9-ft-x-7-ft-Insulated-6-5-R-Value-White-Garage-Door-with-Windows-2050-WH-Plain/304732628",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Door only, no opener or installation."
+    },
+    {
+      "id": "hd-clopay-hdpl13-9x7",
+      "publisher": "The Home Depot",
+      "title": "Clopay Classic Steel Long Panel 9 ft x 7 ft insulated 12.9 R-value sandtone garage door with windows (listing)",
+      "url": "https://www.homedepot.com/p/Clopay-Classic-Steel-Long-Panel-9-ft-x-7-ft-Insulated-12-9-R-Value-Sandtone-Garage-Door-with-Windows-HDPL13-ST-Plain/324874842",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Door only, no opener or installation."
+    },
+    {
+      "id": "hd-clopay-gdu009-9x7",
+      "publisher": "The Home Depot",
+      "title": "Clopay Modern Steel 9 ft x 7 ft insulated 18.4 R-value gray garage door without windows (listing)",
+      "url": "https://www.homedepot.com/p/Clopay-Modern-Steel-9-ft-x-7-ft-Insulated-18-4-R-Value-Gray-Garage-Door-without-Windows-GDU009/328036688",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Door only, no opener or installation."
+    },
+    {
+      "id": "lowes-waynedalton-9100-9x7",
+      "publisher": "Lowe's",
+      "title": "Wayne Dalton Classic Steel Model 9100 9 ft x 7 ft 9 R-value insulated white single garage door with windows (listing)",
+      "url": "https://www.lowes.com/pd/Wayne-Dalton-Wayne-Dalton-Classic-Steel-Model-9100-9-ft-x-7-ft-White-Single-Garage-Door-With-Clear-Windows/5001751495",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Listed as a price range; the low end is used. Read through a search-engine snapshot. Door only, no opener or installation."
+    },
+    {
+      "id": "lowes-waynedalton-8000-16x7",
+      "publisher": "Lowe's",
+      "title": "Wayne Dalton Classic Steel Model 8000 16 ft x 7 ft white double garage door (listing)",
+      "url": "https://www.lowes.com/pd/Wayne-Dalton-Classic-Steel-Model-8000-16-ft-x-7-ft-White-Double-Garage-Door/5013311691",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Not insulated. Read through a search-engine snapshot; the retailer blocks automated page loads. Door only, no opener or installation."
+    },
+    {
+      "id": "hd-clopay-2050-16x7",
+      "publisher": "The Home Depot",
+      "title": "Clopay Classic Steel Short Panel 16 ft x 7 ft insulated 6.5 R-value white garage door without windows (listing)",
+      "url": "https://www.homedepot.com/p/Clopay-Classic-Steel-Short-Panel-16-ft-x-7-ft-Insulated-6-5-R-Value-White-Garage-Door-without-Windows-2050-WH-SOL/304751505",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Door only, no opener or installation."
+    },
+    {
+      "id": "hd-clopay-hdpl20-16x7",
+      "publisher": "The Home Depot",
+      "title": "Clopay Classic Steel Long Panel 16 ft x 7 ft insulated 18.4 R-value white garage door without windows (listing)",
+      "url": "https://www.homedepot.com/p/Clopay-Classic-Steel-Long-Panel-16-ft-x-7-ft-Insulated-18-4-R-Value-White-Garage-Door-without-Windows-HDPL20-SW-SOL/204598335",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. Door only, no opener or installation."
+    },
+    {
+      "id": "hd-gaf-timberline-ns",
+      "publisher": "The Home Depot",
+      "title": "GAF Timberline Natural Shadow charcoal algae-resistant architectural shingles, 33.33 sq ft per bundle (listing)",
+      "url": "https://www.homedepot.com/p/GAF-Timberline-Natural-Shadow-Charcoal-Algae-Resistant-Architectural-Shingles-33-33-sq-ft-per-Bundle-0601180/100658149",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. The price varies by store: $40.47, $42.48 and $44.97 per bundle were read on the retrieval date, and $42.48 is used. Shingles only."
+    },
+    {
+      "id": "lowes-architectural-shingles",
+      "publisher": "Lowe's",
+      "title": "Architectural roof shingles category, GAF Timberline HDZ charcoal (33.33 sq ft per bundle) and Owens Corning TruDefinition Duration onyx black (32.8 sq ft per bundle)",
+      "url": "https://www.lowes.com/pl/roofing/roof-shingles/architectural/4294524358-4294515705",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; prices of two named products read through a search-engine snapshot. Shingles only."
+    },
+    {
+      "id": "lowes-pt-railing-kit",
+      "publisher": "Lowe's",
+      "title": "Pressure treated deck railing category, Severe Weather 6 x 34 brown pressure treated wood deck rail kit",
+      "url": "https://www.lowes.com/pl/decking/deck-railing-systems/pressure-treated/4294402483-4294402889",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Category page; price of one named 6 ft kit read through a search-engine snapshot."
+    },
+    {
+      "id": "hd-prowood-railing-kit",
+      "publisher": "The Home Depot",
+      "title": "ProWood 3 ft x 6 ft pressure-treated pine pre-assembled capped wood deck line railing kit with black aluminum round balusters (listing)",
+      "url": "https://www.homedepot.com/p/ProWood-3-ft-x-6-ft-Pressure-Treated-Pine-Pre-Assembled-Capped-Wood-Deck-Line-Railing-Kit-with-Black-Aluminum-Round-Balusters-162629/203879870",
+      "source_type": "listing",
+      "retrieved": "2026-10-06",
+      "published": null,
+      "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. A 6 ft kit; posts not confirmed as included."
+    }
+  ],
+  "records": [
+    {
+      "id": "clt_panel",
+      "label": "Sterling CLT panels",
+      "unit": "ft3",
+      "scope": "Volume of the full stock panels the house needs. Industry modeled plant price: no freight, tax, crane or installation. Sterling's own price is not public.",
+      "confidence": "low",
+      "basis": "Low and high are the ends of the stated Q1 to Q4 2024 range; typical is the midpoint. Only one public source; it is a model, not a quote.",
+      "observations": [
+        {
+          "source_id": "mtpi-2025",
+          "description": "Stated CLT price range, low end, per cubic foot",
+          "price_usd": 42,
+          "quantity": 1,
+          "unit_price_usd": 42
+        },
+        {
+          "source_id": "mtpi-2025",
+          "description": "Stated CLT price range, high end, per cubic foot",
+          "price_usd": 44,
+          "quantity": 1,
+          "unit_price_usd": 44
+        }
+      ],
+      "note": "Treat as an order-of-magnitude figure. Real quotes depend on the project, the manufacturer and delivery.",
+      "low": 42,
+      "typical": 43,
+      "high": 44,
+      "source_ids": [
+        "mtpi-2025"
+      ]
+    },
+    {
+      "id": "glulam_beam",
+      "label": "Glulam beams",
+      "unit": "bf",
+      "scope": "Volume of the beams the house needs, in board feet of actual section (inches x inches x feet / 12). Untreated glulam, material only.",
+      "confidence": "medium",
+      "basis": "Each listing price divided by the board feet of that beam; low is the cheapest, high the dearest, typical the median of the five listings.",
+      "observations": [
+        {
+          "source_id": "menards-glulam-24",
+          "description": "5-1/4 x 13-3/4 x 24 ft beam",
+          "price_usd": 569.59,
+          "quantity": 144.375,
+          "unit_price_usd": 3.9452
+        },
+        {
+          "source_id": "menards-glulam-16",
+          "description": "5-1/4 x 13-3/4 x 16 ft beam",
+          "price_usd": 419.99,
+          "quantity": 96.25,
+          "unit_price_usd": 4.3635
+        },
+        {
+          "source_id": "menards-glulam-20",
+          "description": "5-1/4 x 13-3/4 x 20 ft beam",
+          "price_usd": 529.99,
+          "quantity": 120.3125,
+          "unit_price_usd": 4.4051
+        },
+        {
+          "source_id": "ivey-glulam-5-1-8x15-1-8x20",
+          "description": "5-1/8 x 15-1/8 x 20 ft beam",
+          "price_usd": 601,
+          "quantity": 129.1927,
+          "unit_price_usd": 4.652
+        },
+        {
+          "source_id": "dunn-glulam-5-1-2x12",
+          "description": "5-1/2 x 12 architectural beam, $25.88 per foot, one foot",
+          "price_usd": 25.88,
+          "quantity": 5.5,
+          "unit_price_usd": 4.7055
+        }
+      ],
+      "cross_check_source_ids": [
+        "northern-log-glulam-guide"
+      ],
+      "note": "Priced from standard stock sections about 5 x 12 to 5 x 15 inches; the very large sections the builder sometimes needs may cost more per board foot. Cross-check: the guide's $6 to $34 per foot brackets the per-foot cost of the listed beams ($23 to $26 per foot).",
+      "low": 3.9452,
+      "typical": 4.4051,
+      "high": 4.7055,
+      "source_ids": [
+        "menards-glulam-24",
+        "menards-glulam-16",
+        "menards-glulam-20",
+        "ivey-glulam-5-1-8x15-1-8x20",
+        "dunn-glulam-5-1-2x12"
+      ]
+    },
+    {
+      "id": "timber_post",
+      "label": "Timber posts",
+      "unit": "bf",
+      "scope": "Volume of the posts the house needs, in board feet of the modeled section. Priced from 6 x 6 x 8 ft Douglas fir posts, material only.",
+      "confidence": "medium",
+      "basis": "Each listing price divided by the 24 board feet of a 6 x 6 x 8 ft post; low cheapest, high dearest, typical the median.",
+      "observations": [
+        {
+          "source_id": "lowes-6x6x8-df",
+          "description": "6 x 6 x 8 ft #2 and better Douglas fir, green",
+          "price_usd": 45.98,
+          "quantity": 24,
+          "unit_price_usd": 1.9158
+        },
+        {
+          "source_id": "hd-6x6x8-df",
+          "description": "6 x 6 x 8 ft #1 fir post",
+          "price_usd": 58.83,
+          "quantity": 24,
+          "unit_price_usd": 2.4513
+        },
+        {
+          "source_id": "menards-6x6x8-df",
+          "description": "6 x 6 x 8 ft #1 and better S4S Douglas fir, everyday price",
+          "price_usd": 83.89,
+          "quantity": 24,
+          "unit_price_usd": 3.4954
+        }
+      ],
+      "note": "Larger posts are priced at the same rate per board foot; a bigger post may cost more per board foot.",
+      "low": 1.9158,
+      "typical": 2.4513,
+      "high": 3.4954,
+      "source_ids": [
+        "lowes-6x6x8-df",
+        "hd-6x6x8-df",
+        "menards-6x6x8-df"
+      ]
+    },
+    {
+      "id": "framing_2x4",
+      "label": "Stud wall framing (2 x 4)",
+      "unit": "lf",
+      "scope": "Total length of 2 x 4 studs and plates the stud walls need. Precut studs, material only, no waste allowance.",
+      "confidence": "medium",
+      "basis": "Each stud price divided by its 7.72 ft length; low cheapest, high dearest, typical the median of four listings.",
+      "observations": [
+        {
+          "source_id": "lowes-2x4-syp-stud",
+          "description": "2 x 4 x 92-5/8 in Southern yellow pine stud",
+          "price_usd": 3.54,
+          "quantity": 7.71875,
+          "unit_price_usd": 0.4586
+        },
+        {
+          "source_id": "menards-2x4-stud",
+          "description": "2 x 4 x 92-5/8 in precut stud",
+          "price_usd": 3.98,
+          "quantity": 7.71875,
+          "unit_price_usd": 0.5156
+        },
+        {
+          "source_id": "lowes-2x4-whitewood-stud",
+          "description": "2 x 4 x 92-5/8 in whitewood #2 prime stud",
+          "price_usd": 4.15,
+          "quantity": 7.71875,
+          "unit_price_usd": 0.5377
+        },
+        {
+          "source_id": "menards-2x4-df-stud",
+          "description": "2 x 4 x 92-5/8 in Douglas fir stud",
+          "price_usd": 5.69,
+          "quantity": 7.71875,
+          "unit_price_usd": 0.7372
+        }
+      ],
+      "note": "Prices are single-piece retail; bulk or contractor pricing is lower.",
+      "low": 0.4586,
+      "typical": 0.5266,
+      "high": 0.7372,
+      "source_ids": [
+        "lowes-2x4-syp-stud",
+        "menards-2x4-stud",
+        "lowes-2x4-whitewood-stud",
+        "menards-2x4-df-stud"
+      ]
+    },
+    {
+      "id": "drywall_half",
+      "label": "1/2 inch drywall",
+      "unit": "ft2",
+      "scope": "Both faces of every stud wall, plus the inside face of painted outside walls. Gross area: no openings deducted, no waste allowance. Sheet price only: no joint compound, tape or labor.",
+      "confidence": "medium",
+      "basis": "Each 4 x 8 ft sheet price divided by 32 sq ft; low cheapest, high dearest, typical the median of four.",
+      "observations": [
+        {
+          "source_id": "hd-usg-ultralight-half",
+          "description": "USG UltraLight 1/2 in 4 x 8 sheet",
+          "price_usd": 16.37,
+          "quantity": 32,
+          "unit_price_usd": 0.5116
+        },
+        {
+          "source_id": "menards-lightweight-drywall",
+          "description": "1/2 x 4 x 8 lightweight sheet",
+          "price_usd": 16,
+          "quantity": 32,
+          "unit_price_usd": 0.5
+        },
+        {
+          "source_id": "lowes-toughrock-drywall",
+          "description": "ToughRock lite-weight regular 1/2 in 4 x 8 sheet",
+          "price_usd": 16.98,
+          "quantity": 32,
+          "unit_price_usd": 0.5306
+        },
+        {
+          "source_id": "homeadvisor-drywall",
+          "description": "1/2 in 4 x 8 sheet, cost guide table",
+          "price_usd": 20,
+          "quantity": 32,
+          "unit_price_usd": 0.625
+        }
+      ],
+      "low": 0.5,
+      "typical": 0.5211,
+      "high": 0.625,
+      "source_ids": [
+        "hd-usg-ultralight-half",
+        "menards-lightweight-drywall",
+        "lowes-toughrock-drywall",
+        "homeadvisor-drywall"
+      ]
+    },
+    {
+      "id": "plywood_spline",
+      "label": "Plywood for joints",
+      "unit": "ft2",
+      "scope": "Area of the 3/4 inch plywood strips that join CLT panels (recessed spline joints). Sheet price only, no cutting waste.",
+      "confidence": "medium",
+      "basis": "Each 4 x 8 ft sheet price divided by 32 sq ft; low cheapest, high dearest, typical the median of three.",
+      "observations": [
+        {
+          "source_id": "lowes-plywood-4x8",
+          "description": "Plytanium 23/32 in pine rated sheathing sheet",
+          "price_usd": 39.72,
+          "quantity": 32,
+          "unit_price_usd": 1.2413
+        },
+        {
+          "source_id": "hd-fir-sheathing-23-32",
+          "description": "23/32 in fir sheathing plywood sheet",
+          "price_usd": 40.54,
+          "quantity": 32,
+          "unit_price_usd": 1.2669
+        },
+        {
+          "source_id": "hd-sanded-plywood-23-32",
+          "description": "Plytanium 23/32 in BC sanded pine sheet",
+          "price_usd": 54,
+          "quantity": 32,
+          "unit_price_usd": 1.6875
+        }
+      ],
+      "note": "Strips are cut from sheets, so the real sheet count is higher than area alone suggests.",
+      "low": 1.2413,
+      "typical": 1.2669,
+      "high": 1.6875,
+      "source_ids": [
+        "lowes-plywood-4x8",
+        "hd-fir-sheathing-23-32",
+        "hd-sanded-plywood-23-32"
+      ]
+    },
+    {
+      "id": "door_interior",
+      "label": "Inside doors",
+      "unit": "each",
+      "scope": "Standard-size prehung hollow core interior door with frame, primed. No hardware choice, trim or labor.",
+      "confidence": "medium",
+      "basis": "Four listings; low cheapest, high dearest, typical the median.",
+      "observations": [
+        {
+          "source_id": "menards-mastercraft-30-hollow",
+          "description": "Mastercraft 30 x 80 hollow core 6-panel, sale price",
+          "price_usd": 101.11,
+          "quantity": 1,
+          "unit_price_usd": 101.11
+        },
+        {
+          "source_id": "hd-prehung-30x80-hollow",
+          "description": "30 x 80 primed hollow core, lowest Masonite flush",
+          "price_usd": 138,
+          "quantity": 1,
+          "unit_price_usd": 138
+        },
+        {
+          "source_id": "hd-prehung-30x80-hollow",
+          "description": "30 x 80 JELD-WEN 2-panel primed hollow core",
+          "price_usd": 156,
+          "quantity": 1,
+          "unit_price_usd": 156
+        },
+        {
+          "source_id": "hd-prehung-32x80-hollow",
+          "description": "32 x 80 JELD-WEN 2-panel primed hollow core",
+          "price_usd": 169,
+          "quantity": 1,
+          "unit_price_usd": 169
+        }
+      ],
+      "low": 101.11,
+      "typical": 147,
+      "high": 169,
+      "source_ids": [
+        "menards-mastercraft-30-hollow",
+        "hd-prehung-30x80-hollow",
+        "hd-prehung-32x80-hollow"
+      ]
+    },
+    {
+      "id": "door_double_interior",
+      "label": "Inside double doors",
+      "unit": "each",
+      "scope": "Standard 60 x 80 prehung double interior door, primed. No hardware choice, trim or labor.",
+      "confidence": "low",
+      "basis": "Three listings; low cheapest, high dearest, typical the median.",
+      "observations": [
+        {
+          "source_id": "lowes-reliabilt-60x80-double",
+          "description": "RELIABILT 60 x 80 hollow core 6-panel double",
+          "price_usd": 220.9,
+          "quantity": 1,
+          "unit_price_usd": 220.9
+        },
+        {
+          "source_id": "lowes-masonite-60x80-double",
+          "description": "Masonite 60 x 80 primed 6-panel double",
+          "price_usd": 290,
+          "quantity": 1,
+          "unit_price_usd": 290
+        },
+        {
+          "source_id": "hd-tenoner-60x80-double",
+          "description": "6-panel primed hollow core double French door, lowest price",
+          "price_usd": 429.99,
+          "quantity": 1,
+          "unit_price_usd": 429.99
+        }
+      ],
+      "low": 220.9,
+      "typical": 290,
+      "high": 429.99,
+      "source_ids": [
+        "lowes-reliabilt-60x80-double",
+        "lowes-masonite-60x80-double",
+        "hd-tenoner-60x80-double"
+      ]
+    },
+    {
+      "id": "door_exterior",
+      "label": "Outside doors",
+      "unit": "each",
+      "scope": "Standard 36 x 80 prehung steel entry door, primed. A fiberglass, glass or custom door costs more. No hardware choice, trim or labor.",
+      "confidence": "medium",
+      "basis": "Three listings of one maker's plain steel doors; low cheapest, high dearest, typical the median.",
+      "observations": [
+        {
+          "source_id": "hd-jeldwen-steel-flush-rh",
+          "description": "JELD-WEN 36 x 80 flush primed steel, right hand",
+          "price_usd": 255,
+          "quantity": 1,
+          "unit_price_usd": 255
+        },
+        {
+          "source_id": "hd-jeldwen-steel-flush-lh",
+          "description": "JELD-WEN 36 x 80 flush primed steel, left hand",
+          "price_usd": 265,
+          "quantity": 1,
+          "unit_price_usd": 265
+        },
+        {
+          "source_id": "hd-jeldwen-steel-6panel",
+          "description": "JELD-WEN 36 x 80 6-panel primed steel with brickmould",
+          "price_usd": 296,
+          "quantity": 1,
+          "unit_price_usd": 296
+        }
+      ],
+      "low": 255,
+      "typical": 265,
+      "high": 296,
+      "source_ids": [
+        "hd-jeldwen-steel-flush-rh",
+        "hd-jeldwen-steel-flush-lh",
+        "hd-jeldwen-steel-6panel"
+      ]
+    },
+    {
+      "id": "door_double_exterior",
+      "label": "Outside double doors",
+      "unit": "each",
+      "scope": "Prehung steel double entry door. Listings are 72 in wide; the builder's double door is 60 in wide, so this overstates width a little. No hardware choice, trim or labor.",
+      "confidence": "low",
+      "basis": "Three listings of 72 x 80 pairs; low cheapest, high dearest, typical the median.",
+      "observations": [
+        {
+          "source_id": "menards-mastercraft-72x80-double",
+          "description": "Mastercraft 72 x 80 primed steel 6-panel double",
+          "price_usd": 835,
+          "quantity": 1,
+          "unit_price_usd": 835
+        },
+        {
+          "source_id": "hd-mmi-72x80-double",
+          "description": "MMI Door 72 x 80 primed steel 6-panel double, lowest price",
+          "price_usd": 1382.45,
+          "quantity": 1,
+          "unit_price_usd": 1382.45
+        },
+        {
+          "source_id": "lowes-jeldwen-72x80-double",
+          "description": "JELD-WEN 72 x 80 steel modern white double",
+          "price_usd": 1727.92,
+          "quantity": 1,
+          "unit_price_usd": 1727.92
+        }
+      ],
+      "low": 835,
+      "typical": 1382.45,
+      "high": 1727.92,
+      "source_ids": [
+        "menards-mastercraft-72x80-double",
+        "hd-mmi-72x80-double",
+        "lowes-jeldwen-72x80-double"
+      ]
+    },
+    {
+      "id": "window",
+      "label": "Windows",
+      "unit": "ft2",
+      "scope": "Glass area of each window, priced from 36 x 48 vinyl double-hung windows. Material only, no installation or trim. Other window styles and sizes will differ.",
+      "confidence": "low",
+      "basis": "Each listing price divided by the window's area in square feet; low cheapest, high dearest, typical the median of four.",
+      "observations": [
+        {
+          "source_id": "menards-performax-36x48-white",
+          "description": "Performax 36 x 48 white vinyl double-hung",
+          "price_usd": 209.31,
+          "quantity": 12,
+          "unit_price_usd": 17.4425
+        },
+        {
+          "source_id": "menards-performax-36x48-black",
+          "description": "Performax 36 x 48 black vinyl double-hung with grilles",
+          "price_usd": 299.31,
+          "quantity": 12,
+          "unit_price_usd": 24.9425
+        },
+        {
+          "source_id": "lowes-jeldwen-v2500-window",
+          "description": "JELD-WEN V-2500 35-1/2 x 47-1/2 vinyl double hung",
+          "price_usd": 334.39,
+          "quantity": 11.7101,
+          "unit_price_usd": 28.5557
+        },
+        {
+          "source_id": "hd-american-craftsman-window",
+          "description": "American Craftsman 70 Series 35.75 x 48 vinyl double hung",
+          "price_usd": 347,
+          "quantity": 11.9167,
+          "unit_price_usd": 29.1188
+        }
+      ],
+      "note": "Windows do not scale exactly with area; a small or large window may cost a different amount per square foot.",
+      "low": 17.4425,
+      "typical": 26.7491,
+      "high": 29.1188,
+      "source_ids": [
+        "menards-performax-36x48-white",
+        "menards-performax-36x48-black",
+        "lowes-jeldwen-v2500-window",
+        "hd-american-craftsman-window"
+      ]
+    },
+    {
+      "id": "garage_door_single",
+      "label": "Single garage door",
+      "unit": "each",
+      "scope": "Single steel sectional garage door, 9 ft x 7 ft. Door only: no opener, no installation, no hardware upgrades.",
+      "confidence": "low",
+      "basis": "Four listings; low cheapest, high dearest, typical the median. Insulation and window options differ between them.",
+      "observations": [
+        {
+          "source_id": "lowes-waynedalton-9100-9x7",
+          "description": "Wayne Dalton 9100 9 x 7, low end of listed range",
+          "price_usd": 609,
+          "quantity": 1,
+          "unit_price_usd": 609
+        },
+        {
+          "source_id": "hd-clopay-2050-9x7",
+          "description": "Clopay Classic Short Panel 9 x 7 insulated",
+          "price_usd": 1080.5,
+          "quantity": 1,
+          "unit_price_usd": 1080.5
+        },
+        {
+          "source_id": "hd-clopay-gdu009-9x7",
+          "description": "Clopay Modern Steel 9 x 7 insulated 18.4 R-value",
+          "price_usd": 1430,
+          "quantity": 1,
+          "unit_price_usd": 1430
+        },
+        {
+          "source_id": "hd-clopay-hdpl13-9x7",
+          "description": "Clopay Classic Long Panel 9 x 7 insulated 12.9 R-value",
+          "price_usd": 1438.82,
+          "quantity": 1,
+          "unit_price_usd": 1438.82
+        }
+      ],
+      "low": 609,
+      "typical": 1255.25,
+      "high": 1438.82,
+      "source_ids": [
+        "lowes-waynedalton-9100-9x7",
+        "hd-clopay-2050-9x7",
+        "hd-clopay-gdu009-9x7",
+        "hd-clopay-hdpl13-9x7"
+      ]
+    },
+    {
+      "id": "garage_door_double",
+      "label": "Double garage door",
+      "unit": "each",
+      "scope": "Double steel sectional garage door, 16 ft x 7 ft. Door only: no opener, no installation, no hardware upgrades.",
+      "confidence": "low",
+      "basis": "Three listings; low cheapest, high dearest, typical the median. Insulation differs between them.",
+      "observations": [
+        {
+          "source_id": "lowes-waynedalton-8000-16x7",
+          "description": "Wayne Dalton 8000 16 x 7, not insulated",
+          "price_usd": 1062.11,
+          "quantity": 1,
+          "unit_price_usd": 1062.11
+        },
+        {
+          "source_id": "hd-clopay-2050-16x7",
+          "description": "Clopay Classic Short Panel 16 x 7 insulated 6.5 R-value",
+          "price_usd": 1638.95,
+          "quantity": 1,
+          "unit_price_usd": 1638.95
+        },
+        {
+          "source_id": "hd-clopay-hdpl20-16x7",
+          "description": "Clopay Classic Long Panel 16 x 7 insulated 18.4 R-value",
+          "price_usd": 2158.26,
+          "quantity": 1,
+          "unit_price_usd": 2158.26
+        }
+      ],
+      "low": 1062.11,
+      "typical": 1638.95,
+      "high": 2158.26,
+      "source_ids": [
+        "lowes-waynedalton-8000-16x7",
+        "hd-clopay-2050-16x7",
+        "hd-clopay-hdpl20-16x7"
+      ]
+    },
+    {
+      "id": "roofing_shingles",
+      "label": "Asphalt shingle roofing",
+      "unit": "ft2",
+      "scope": "Roof surface covered with architectural asphalt shingles. Shingles only: no underlayment, flashing, ridge cap or labor. Nothing in the builder counts roof covering yet, so this price is held for when it does.",
+      "confidence": "medium",
+      "basis": "Each bundle price divided by the bundle's stated coverage; low cheapest, high dearest, typical the median of three.",
+      "observations": [
+        {
+          "source_id": "hd-gaf-timberline-ns",
+          "description": "GAF Timberline Natural Shadow, 33.33 sq ft bundle",
+          "price_usd": 42.48,
+          "quantity": 33.33,
+          "unit_price_usd": 1.2745
+        },
+        {
+          "source_id": "lowes-architectural-shingles",
+          "description": "GAF Timberline HDZ charcoal, 33.33 sq ft bundle",
+          "price_usd": 43.48,
+          "quantity": 33.33,
+          "unit_price_usd": 1.3045
+        },
+        {
+          "source_id": "lowes-architectural-shingles",
+          "description": "Owens Corning TruDefinition Duration onyx black, 32.8 sq ft bundle",
+          "price_usd": 44.48,
+          "quantity": 32.8,
+          "unit_price_usd": 1.3561
+        }
+      ],
+      "low": 1.2745,
+      "typical": 1.3045,
+      "high": 1.3561,
+      "source_ids": [
+        "hd-gaf-timberline-ns",
+        "lowes-architectural-shingles"
+      ]
+    },
+    {
+      "id": "railing_wood",
+      "label": "Wood railing",
+      "unit": "lf",
+      "scope": "Pre-assembled pressure-treated wood railing kits, 6 ft long. Nothing in the builder counts railings yet, so this price is held for when it does.",
+      "confidence": "low",
+      "basis": "Each 6 ft kit price divided by 6; low cheapest, high dearest, typical the midpoint of two.",
+      "observations": [
+        {
+          "source_id": "lowes-pt-railing-kit",
+          "description": "Severe Weather 6 ft pressure treated rail kit",
+          "price_usd": 55.98,
+          "quantity": 6,
+          "unit_price_usd": 9.33
+        },
+        {
+          "source_id": "hd-prowood-railing-kit",
+          "description": "ProWood 3 x 6 ft capped railing kit with aluminum balusters",
+          "price_usd": 89.98,
+          "quantity": 6,
+          "unit_price_usd": 14.9967
+        }
+      ],
+      "note": "Only two listings; posts and installation are not confirmed as included.",
+      "low": 9.33,
+      "typical": 12.1634,
+      "high": 14.9967,
+      "source_ids": [
+        "lowes-pt-railing-kit",
+        "hd-prowood-railing-kit"
+      ]
+    }
+  ],
+  "not_priced": [
+    {
+      "id": "stairs",
+      "label": "Stairs",
+      "reason": "No consistent public price found for site-built stairs by shape and rise.",
+      "when_items": [
+        "stairs"
+      ]
+    },
+    {
+      "id": "cutout_wall",
+      "label": "Door and window cutouts in the panels",
+      "reason": "No public price was found for machining door and window openings out of CLT panels. Ask Sterling.",
+      "when_items": [
+        "cutout_wall"
+      ]
+    },
+    {
+      "id": "cutout_stairwell",
+      "label": "Stairwell cutouts in the floor",
+      "reason": "No public price was found for cutting a stairwell out of CLT floor panels. Ask Sterling.",
+      "when_items": [
+        "cutout_stairwell"
+      ]
+    },
+    {
+      "id": "connectors",
+      "label": "Connectors and fasteners",
+      "reason": "The builder counts none yet, and the parts are chosen by the engineer."
+    },
+    {
+      "id": "foundation",
+      "label": "Foundation and site work",
+      "reason": "Not part of the design, and depends on the site."
+    },
+    {
+      "id": "delivery",
+      "label": "Delivery of panels and lumber",
+      "reason": "Depends on the supplier and the route. CLT prices used here exclude transport."
+    },
+    {
+      "id": "crane_install",
+      "label": "Crane and installation labor",
+      "reason": "No labor rates were sourced."
+    },
+    {
+      "id": "roof_covering",
+      "label": "Roof covering and flashing",
+      "reason": "The builder does not count roof covering yet.",
+      "unless_items": [
+        "roofing_shingles"
+      ]
+    },
+    {
+      "id": "railings",
+      "label": "Porch and balcony railings",
+      "reason": "The builder does not count railings yet.",
+      "unless_items": [
+        "railing_wood"
+      ]
+    },
+    {
+      "id": "cladding",
+      "label": "Outside cladding and weatherproofing",
+      "reason": "No price was sourced for the cladding the builder may count later."
+    },
+    {
+      "id": "finishes",
+      "label": "Flooring, cabinets and building systems",
+      "reason": "Not part of the design."
+    },
+    {
+      "id": "tax_fees",
+      "label": "Tax, permits and fees",
+      "reason": "No rates were sourced."
+    }
+  ]
+}

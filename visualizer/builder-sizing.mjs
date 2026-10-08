@@ -35,7 +35,9 @@ export function tributaryIn(project,a,ctx=createSupportContext(project.shell)){
   const others=list.filter(b=>b.id!==a.id&&b.supportedFloor===a.supportedFloor&&b.axis===a.axis&&covers(b,a.start,a.end)).map(b=>b.position);
   const walls=(project.architecture.floors.find(f=>f.level===level)?.walls??[]).filter(w=>w.source!=='exterior'&&!w.open&&w.bearing==='candidate'&&Math.abs(w.a[c]-w.b[c])<EPS&&Math.max(w.a[q],w.b[q])>a.start+EPS&&Math.min(w.a[q],w.b[q])<a.end-EPS).map(w=>w.a[c]);
   const d=ctx.occupiedDomains.find(d=>d.storyIndex===level-1&&(c===0?d.x0<=a.position+EPS&&d.x1>=a.position-EPS:d.y0<=a.position+EPS&&d.y1>=a.position-EPS));
-  const edges=d?[(c===0?d.x0:d.y0)-t/2,(c===0?d.x1:d.y1)+t/2]:[];
+  // Under a compound roof (roof-wings.mjs) a roof line carries only its own wing's roof, out to that wing's walls.
+  const mid=(a.start+a.end)/2,wing=a.supportedFloor==='roof'?ctx.compoundRoof?.summary.wings.find(w=>{const r=w.rect,x=q===0?mid:a.position,y=q===0?a.position:mid;return x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1;}):null;
+  const edges=wing?[(c===0?wing.rect.x0:wing.rect.y0)+t/2,(c===0?wing.rect.x1:wing.rect.y1)-t/2]:d?[(c===0?d.x0:d.y0)-t/2,(c===0?d.x1:d.y1)+t/2]:[];
   const all=[...others,...walls,...edges].filter(v=>Math.abs(v-a.position)>EPS);
   const below=all.filter(v=>v<a.position),above=all.filter(v=>v>a.position);
   const lo=below.length?Math.max(...below):a.position,hi=above.length?Math.min(...above):a.position;

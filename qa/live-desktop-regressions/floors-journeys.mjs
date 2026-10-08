@@ -70,8 +70,11 @@ function tealCentre(png){
  for(let y=0;y<h;y++){const f=raw[y*(stride+1)],row=raw.subarray(y*(stride+1)+1,(y+1)*(stride+1));
   for(let x=0;x<stride;x++){const a=x>=channels?out[y*stride+x-channels]:0,b=y?out[(y-1)*stride+x]:0,c=y&&x>=channels?out[(y-1)*stride+x-channels]:0;
    const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c),pred=f===1?a:f===2?b:f===3?(a+b)>>1:f===4?(pa<=pb&&pa<=pc?a:pb<=pc?b:c):0;out[y*stride+x]=(row[x]+pred)&255;}}
- let n=0,sx=0,sy=0;for(let y=0;y<h;y++)for(let x=400;x<w;x++){const i=y*stride+x*channels,r=out[i],g=out[i+1],b=out[i+2];if(g-r>22&&b-r>14&&g>120){n++;sx+=x;sy+=y;}}
- return n>40?[sx/n,sy/n]:null;
+ // Near the deck's own colour (0x73a69d, lit), in the 3D area left of the summary card; the hit nearest the middle of
+ // them, so railings and siding in front of the deck do not move the click off it.
+ const hits=[];for(let y=120;y<h-120;y++)for(let x=400;x<1120;x++){const i=y*stride+x*channels,r=out[i],g=out[i+1],b=out[i+2];if(g-r>22&&b-r>14&&g>120&&g>=b&&g-b<40)hits.push([x,y]);}
+ if(hits.length<40)return null;const c=hits.reduce((a,p)=>[a[0]+p[0]/hits.length,a[1]+p[1]/hits.length],[0,0]);
+ return hits.reduce((best,p)=>Math.hypot(p[0]-c[0],p[1]-c[1])<Math.hypot(best[0]-c[0],best[1]-c[1])?p:best);
 }
 // The family home's floor 2 plan: outside walls x 72″–432″ (behind the 6′ porch), y 0″–288″; house inches to screen.
 async function planMap(page,x0=72,x1=432,y1=288){
@@ -110,6 +113,33 @@ await journey('on floor 2\'s plan, its back wall drags out: it overhangs with po
  const edge=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-f2'));assert.ok(edge.length>=3&&edge.reduce((n,a)=>n+a.columns.length,0)===2,'beams under the overhang, a post at each outer corner');
  await shot(page,'overhang-floor2-plan');await page.locator('#floorStack [data-level="1"]').click();await page.waitForTimeout(500);await shot(page,'overhang-floor1-plan');
  await page.locator('[data-view="house"]').click();await page.waitForTimeout(800);await shot(page,'overhang-3d');
+});
+// With the Look step and roof wings: the balcony over rooms and open tops get real railings, the siding wraps every floor.
+const lookSet=async(page,spec)=>{await page.locator('[data-look="'+spec+'"]').first().click();await page.waitForTimeout(400);};
+await journey('an L house with a hip wing roof and a balcony over rooms on floor 2 has a picket railing along the balcony',async page=>{
+ await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');
+ await step(page,'size');await page.locator('[data-shape="l"]').click();await settle(page);
+ await step(page,'roof');const wings=page.locator('[data-roof-wing]');assert.ok(await wings.count()>1,'the L has a wing roof');
+ await wings.nth(1).click();await page.waitForTimeout(300);
+ const own=page.locator('[data-set$=":match:false"]');if(await own.count())await set(page,(await own.first().getAttribute('data-set')));
+ const hip=page.locator('[data-set^="wing:"][data-set$=":roof:hip"]');assert.ok(await hip.count(),'the wing offers a hip roof');await set(page,await hip.first().getAttribute('data-set'));
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
+ const p=await stored(page);assert.ok(Object.values(p.shell.roofWings??{}).some(w=>w.roof==='hip')||JSON.stringify(p.shell.roofWings??{}).includes('hip'),'a hip wing');assert.equal(p.shell.recess.front.startFloor,2);
+ await step(page,'look');await lookSet(page,'rail:picket');await lookSet(page,'wall.kind:batten');
+ await page.waitForTimeout(800);await shot(page,'look-l-hip-wing-balcony-3d');
+});
+await journey('with siding: floor 2 dragged in to a low roof, and floor 2 dragged out over posts',async page=>{
+ await starter(page,'family');await step(page,'look');await lookSet(page,'wall.kind:batten');
+ await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);
+ let at=await planMap(page);await dragOn(page,at,[430,40],[334,40]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
+ await step(page,'floors');await page.locator('#houseBody [data-open-top$=":roof"]').click();await settle(page);
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'the low roof builds');
+ await page.locator('[data-view="house"]').click();await page.waitForTimeout(900);await shot(page,'look-low-roof-3d');
+ await page.locator('[data-floor-match="2"]').click();await settle(page);
+ await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);
+ at=await planMap(page);await dragOn(page,at,[430,40],[478,40]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'the overhang builds');
+ await page.locator('[data-view="house"]').click();await page.waitForTimeout(900);await shot(page,'look-overhang-3d');
 });
 fs.writeFileSync(new URL('results.json',output),JSON.stringify({created:new Date().toISOString(),url,results},null,1));
 await browser.close();

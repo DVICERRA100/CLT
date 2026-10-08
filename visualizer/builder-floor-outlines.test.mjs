@@ -9,6 +9,8 @@ import {resizeHouse,fitShape} from './builder-resize.mjs';
 import {effectiveEnclosure,shellAtLevel,footprintPreset,pushFootprintWall,validateFloorOutlines,pushFloorOutlineWall,matchGroundOutline,enclosureEdges} from './footprint.mjs';
 import {setExposedUse,openTops} from './floor-outlines.mjs';
 import {changeShell} from './builder-resize.mjs';
+import {takeoffFromBuilt} from './builder-pricing.mjs';
+import {lookGeometry} from './builder-look-parts.mjs';
 import {validate,cloneState,saveState,loadState} from './model.mjs';
 import {createSupportContext} from './support-context.mjs';
 
@@ -24,6 +26,8 @@ function house(ground,uppers,{length=360,width=216,n=2}={}){
   if(uppers.length)sh.floorOutlines=uppers.map(([level,v,extra])=>({level,vertices:v,wallIds:ids(v.length),...extra}));
   return applyBuilderCommand(p,{type:'setShell',shell:sh});
 }
+const twoFloors=()=>{const p=starterProject('blank');return applyBuilderCommand(p,{type:'setShell',shell:{...structuredClone(p.shell),storyHeights:[108,108]}});};
+const withSetback=(p,spec)=>applyBuilderCommand(p,{type:'setShell',shell:{...structuredClone(p.shell),recess:{front:{depth:96,segment:null,balconyFloor:2,accessRequired:true,startFloor:2,...spec},back:null}}});
 const pieces=(m,app,story)=>m.pieces.filter(x=>x.application===app&&(story===undefined||x.storyIndex===story));
 const span=(list,q)=>[Math.min(...list.flatMap(x=>x.polygon.map(p=>p[q]))),Math.max(...list.flatMap(x=>x.polygon.map(p=>p[q])))];
 
@@ -150,4 +154,20 @@ test('an open top is a balcony until the owner picks Roof, and back',()=>{
   assert.equal(openTops(roof,{wallThickness:4.125})[0].use,'roof');assert.doesNotThrow(()=>validate(roof));
   const back=setExposedUse(roof,top.id,'balcony',{wallThickness:4.125});assert.equal(back.floorOutlines[0].lowRoofs,undefined);
   assert.equal(setExposedUse(q.shell,top.id,'balcony',{wallThickness:4.125}),q.shell,'no change, same shell');
+});
+
+test('a low roof is priced as the Sterling CLT panels it is, the same as the balcony deck it replaces',()=>{
+  const deck=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]),roof=house(rect(0,0,360,216),[[2,rect(0,0,264,216),{lowRoofs:['exterior-wall-1','exterior-wall-2','exterior-wall-3']}]]);
+  const clt=p=>{const b=buildBuilderProject(p,catalog,joints);return takeoffFromBuilt(p,b).lines.find(l=>l.item==='clt_panel');};
+  const a=clt(deck),b=clt(roof);assert.ok(a&&b);assert.equal(b.qty,a.qty);assert.equal(b.detail,a.detail);
+});
+
+test('the Look step rails open tops and balconies over rooms along their open edges, not the porch cut-out',()=>{
+    const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]),open=lookGeometry(q,buildBuilderProject(q,catalog,joints)).rails;
+  assert.equal(open.length,3,'end and both sides of the open top');assert.ok(open.every(r=>r.level===2&&r.height===42&&r.z0>100));
+  assert.ok(open.some(r=>r.vAxis===1&&Math.abs(r.u-(360-3))<1e-6),'3 in from the outer face of the end wall below, on the deck side');
+  const roof=house(rect(0,0,360,216),[[2,rect(0,0,264,216),{lowRoofs:['exterior-wall-1','exterior-wall-2','exterior-wall-3']}]]);
+  assert.equal(lookGeometry(roof,buildBuilderProject(roof,catalog,joints)).rails.length,0,'a low roof has no railing');
+  const b=withSetback(twoFloors(),{}),r=lookGeometry(b,buildBuilderProject(b,catalog,joints)).rails;
+  assert.equal(r.length,1);assert.ok(Math.abs(r[0].u-3)<1e-6&&r[0].level===2,'the balcony over rooms is railed along the front wall below');
 });

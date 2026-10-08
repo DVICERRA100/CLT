@@ -3,6 +3,7 @@
 import {createRecessDomains,createOccupiedPlanDomains} from './recess.mjs';
 import {exposedSurfaces,overhangs} from './floor-outlines.mjs';
 import {isCustomFootprint,effectiveFootprint,effectiveEnclosure,occupiedRectangles,expandedFootprintRectangles,slabParts,shellAtLevel,hasFloorOutlines,footprintBounds} from './footprint.mjs';
+import {compoundRoof,compoundRoofs,compoundRoofDomains} from './roof-wings.mjs';
 const EPS=1e-8;
 const THICKNESS={TL300S:4.125,TL500S:6.875,TL700S:9.625};
 const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
@@ -48,16 +49,20 @@ export function createSupportContext(state,options={}){
   const roofBlank=roofSlope+rt*k,stories=[];let baseZ=0;
   s.storyHeights.forEach((height,index)=>{const clearTopZ=baseZ+height,wallTopZ=clearTopZ+(index<s.storyHeights.length-1?ft:0);stories.push({index,indexLabel:index+1,baseZ,clearHeight:height,clearTopZ,wallTopZ,floorTopZ:index<s.storyHeights.length-1?wallTopZ:null});baseZ=wallTopZ;});
   const eaveZ=stories.at(-1).clearTopZ;
-  // With per-floor outlines the roof slopes span the top floor, which may be smaller than the house's overall box.
+  // The main roof covers the top floor: its own outline when it has one (shell.floorOutlines), else the house's. With
+  // per-floor outlines the roof slopes span the top floor, which may be smaller than the house's overall box.
   const topShell=shellAtLevel(s,s.storyHeights.length),top=hasFloorOutlines(s)?footprintBounds(topShell):null;
   const [u0,u1,v0,v1]=top?(s.ridge==='length'?[top.x0,top.x1,top.y0,top.y1]:[top.y0,top.y1,top.x0,top.x1]):[0,U,0,V];
+  // A drawn outline with wings gets a roof per wing (roof-wings.mjs); its planes are in world x/y.
+  const compound=isCustomFootprint(topShell)?compoundRoof(topShell,{eaveZ}):null;
   const localPlanes=s.roof==='gable'?[{id:'roof-low',a:0,b:k,c:eaveZ-k*v0},{id:'roof-high',a:0,b:-k,c:eaveZ+k*v1}]:
     s.roof==='shed'?[{id:'roof-shed',a:0,b:k,c:eaveZ-k*v0}]:s.roof==='flat'?[{id:'roof-flat',a:0,b:0,c:eaveZ}]:
     [{id:'hip-v-low',a:0,b:k,c:eaveZ-k*v0},{id:'hip-v-high',a:0,b:-k,c:eaveZ+k*v1},{id:'hip-u-low',a:k,b:0,c:eaveZ-k*u0},{id:'hip-u-high',a:-k,b:0,c:eaveZ+k*u1}];
-  const roofPlanes=localPlanes.map(p=>({...p,normal:vector(-p.a,-p.b,1),constant:p.c}));
-  const heightAt=(u,v)=>Math.min(...roofPlanes.map(p=>p.a*u+p.b*v+p.c));
-  const heightAtWorld=(x,y)=>s.ridge==='length'?heightAt(x,y):heightAt(y,x);
-  const rise=s.roof==='shed'?k*(v1-v0):s.roof==='flat'?0:k*(s.roof==='hip'?Math.min(u1-u0,v1-v0):v1-v0)/2;
+  const roofPlanes=compound?compound.planes.map(p=>({...p,normal:[-p.a,-p.b,1],constant:p.c,world:true})):localPlanes.map(p=>({...p,normal:vector(-p.a,-p.b,1),constant:p.c}));
+  if(compound)compoundRoofs.set(roofPlanes,compound);
+  const heightAt=compound?(u,v)=>compound.heightAt(...world(u,v,0).slice(0,2)):(u,v)=>Math.min(...roofPlanes.map(p=>p.a*u+p.b*v+p.c));
+  const heightAtWorld=compound?compound.heightAt:(x,y)=>s.ridge==='length'?heightAt(x,y):heightAt(y,x);
+  const rise=compound?compound.rise:s.roof==='shed'?k*(v1-v0):s.roof==='flat'?0:k*(s.roof==='hip'?Math.min(u1-u0,v1-v0):v1-v0)/2;
   const supportSource={kind:'conceptual_geometry',interpretation:'Wall top bevel/roof seat follows underside planes; no bearing design or engineering approval'};
   const roofClips=roofPlanes.map(p=>({normal:[...p.normal],constant:p.constant,source:supportSource,status:'conceptual'}));
   const recessGeometry=createRecessDomains(s,{wallThickness:t,floorThickness:ft,stories,eaveZ,roofClips,roofPlanes,heightAt,heightAtWorld});
@@ -87,8 +92,8 @@ export function createSupportContext(state,options={}){
   for(const o of overhangGeometry)[...o.covered,...o.edgeBands.map(r=>({...r,overhangEdge:true}))].forEach((r,i)=>{const st=stories[o.storyIndex];occupiedDomains.push({...r,id:`occupied-story-${st.index+1}-overhang-${i+1}`,storyIndex:st.index,ownerStoryIndex:st.index,baseZ:st.baseZ,covered:true,
     polygon:[[r.x0,r.y0,st.baseZ],[r.x1,r.y0,st.baseZ],[r.x1,r.y1,st.baseZ],[r.x0,r.y1,st.baseZ]],localBounds:s.ridge==='length'?{u0:r.x0,u1:r.x1,v0:r.y0,v1:r.y1}:{u0:r.y0,u1:r.y1,v0:r.x0,v1:r.x1}});});
   const exposedGeometry=exposedSurfaces(s,{wallThickness:t,floorThickness:ft,stories});
-  const roofDomains=[];
-  for(const plane of roofPlanes){
+  const roofDomains=compound?compoundRoofDomains(topShell,compound,{roofThickness:rt,layup:s.roofPly}):[];
+  if(!compound)for(const plane of roofPlanes){
     const slope=Math.hypot(plane.a,plane.b),faceCos=1/Math.sqrt(1+slope*slope),separation=rt/faceCos;
     const z=(u,v)=>plane.a*u+plane.b*v+plane.c+separation;
     // Panels run from the front (or near side) on every face, so both slopes keep their partial panel at the back
@@ -111,6 +116,6 @@ export function createSupportContext(state,options={}){
     }
   }
   return {stories,storyRecords:stories,wallThickness:t,floorThickness:ft,roofThickness:rt,t,ft,rt,layupThickness,U,V,world,vector,k,eaveZ,rise,cos,roofSlope,roofBlank,roofPlanes,roofClips,heightAt,heightAtWorld,supportSource,recessGeometry,exposedGeometry,overhangGeometry,
-    floorDomains,baseFloorDomains:floorDomains,roofDomains,baseRoofDomains:roofDomains,occupiedDomains,occupiedPlanDomains:occupiedDomains,
+    floorDomains,baseFloorDomains:floorDomains,roofDomains,baseRoofDomains:roofDomains,occupiedDomains,occupiedPlanDomains:occupiedDomains,compoundRoof:compound,
     ...(custom?{footprintGeometry:{active:true,requestedOutline:effectiveFootprint(s),enclosureOutline:effectiveEnclosure(s)}}:{})};
 }

@@ -146,7 +146,9 @@ test('actual L and stepped panels, stock and closed solids follow all roof types
     assert.ok(m.pieces.every(p=>p.cutLength+1e-8>=Math.max(...p.solidPolygon.map(v=>v.reduce((n,x,i)=>n+x*p.lengthAxis[i],0)))-Math.min(...p.solidPolygon.map(v=>v.reduce((n,x,i)=>n+x*p.lengthAxis[i],0)))));
     if(joint==='butt'){
       const roofs=solids.parts.filter(p=>p.application==='roof'),topWalls=solids.parts.filter(p=>p.application==='wall'&&p.storyIndex===1);
-      for(const wall of topWalls){const contact=roofs.reduce((n,r)=>n+coplanarContactArea(wall,r),0),top=surfaceTriangles(wall).reduce((n,f)=>n+f.areaIn2,0);near(contact,top,1e-5);assert.ok(contact>0);}
+      for(const wall of topWalls){const contact=roofs.reduce((n,r)=>n+coplanarContactArea(wall,r),0),top=surfaceTriangles(wall).reduce((n,f)=>n+f.areaIn2,0);
+        // Under a compound roof a wall under the valley at an inside corner is seated on one wing: half of each corner cell (at most two per wall) stays a gap, never an overlap.
+        if(m.roofWings)assert.ok(contact<=top+1e-5&&top-contact<=m.t*m.t+1e-5,`${kind}/${roof}/${ridge}: ${contact} of ${top}`);else near(contact,top,1e-5);assert.ok(contact>0);}
     }
     cases++;
   }

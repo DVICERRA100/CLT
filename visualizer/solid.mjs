@@ -116,7 +116,9 @@ function validateInput(piece){
   const operations=piece.operations??[];
   if(operations.length&&Math.abs(dot(piece.widthAxis,piece.extrusion))>eps*10)throw Error(`${piece.id}: strip widthAxis must be orthogonal to extrusion`);
   for(const operation of operations){
-    if(!['half_lap','recess'].includes(operation.kind)||![operation.start,operation.end,operation.depthStart,operation.depthEnd].every(Number.isFinite)||operation.start>=operation.end||operation.depthStart<0||operation.depthEnd>1||operation.depthStart>=operation.depthEnd)throw Error(`${piece.id}: invalid strip operation ${operation.id??''}`);
+    if(!['half_lap','recess','cutout'].includes(operation.kind)||![operation.start,operation.end,operation.depthStart,operation.depthEnd].every(Number.isFinite)||operation.start>=operation.end||operation.depthStart<0||operation.depthEnd>1||operation.depthStart>=operation.depthEnd)throw Error(`${piece.id}: invalid strip operation ${operation.id??''}`);
+    // A cut-out (a door, window or header pocket) also has a length range along the piece's lengthAxis.
+    if(operation.kind==='cutout'&&(![operation.lengthStart,operation.lengthEnd].every(Number.isFinite)||operation.lengthStart>=operation.lengthEnd||!finiteVector(piece.lengthAxis)||Math.abs(norm(piece.lengthAxis)-1)>1e-6||Math.abs(dot(piece.lengthAxis,piece.widthAxis))>1e-6||Math.abs(dot(piece.lengthAxis,piece.extrusion))>eps*10))throw Error(`${piece.id}: invalid cut-out ${operation.id??''}`);
   }
   const planes=piece.clipPlanes??[];
   for(const plane of planes)if(!finiteVector(plane.normal)||!norm(plane.normal)||!Number.isFinite(plane.constant))throw Error(`${piece.id}: invalid clip plane`);
@@ -202,12 +204,13 @@ function signedMeshVolume(vertices,triangles){
 // also reuse a piece that only moved, shifting the cached mesh into place; that can differ from a fresh build in the
 // last bits, so it is never used for a build that is kept.
 const kernelCache=new Map(),KERNEL_CACHE_MAX=6000;
-function kernelKey(polygon,extrusion,widthAxis,operations,planes,anchor){
-  if(!anchor)return JSON.stringify([polygon,extrusion,widthAxis,operations.map(o=>[o.start,o.end,o.depthStart,o.depthEnd]),planes.map(p=>[p.normal,p.constant])]);
+const opKey=o=>o.kind==='cutout'?[o.start,o.end,o.depthStart,o.depthEnd,o.lengthStart,o.lengthEnd]:[o.start,o.end,o.depthStart,o.depthEnd];
+function kernelKey(polygon,extrusion,widthAxis,operations,planes,anchor,lengthAxis=null){
+  if(!anchor)return JSON.stringify([polygon,extrusion,widthAxis,operations.map(opKey),planes.map(p=>[p.normal,p.constant])]);
   // Preview key: relative to the piece's first corner and rounded to a millionth of an inch, so a piece that only
   // moved, or differs by floating-point noise, finds its earlier mesh.
-  const r=v=>Math.round(v*1e6)/1e6,w=dot(anchor,widthAxis),rv=v=>v.map(r);
-  return 'moved'+JSON.stringify([polygon.map(p=>p.map((x,i)=>r(x-anchor[i]))),rv(extrusion),rv(widthAxis),operations.map(o=>[r(o.start-w),r(o.end-w),r(o.depthStart),r(o.depthEnd)]),planes.map(p=>[rv(p.normal),r(p.constant-dot(p.normal,anchor))])]);
+  const r=v=>Math.round(v*1e6)/1e6,w=dot(anchor,widthAxis),rv=v=>v.map(r),l=lengthAxis?dot(anchor,lengthAxis):0;
+  return 'moved'+JSON.stringify([polygon.map(p=>p.map((x,i)=>r(x-anchor[i]))),rv(extrusion),rv(widthAxis),operations.map(o=>o.kind==='cutout'?[r(o.start-w),r(o.end-w),r(o.depthStart),r(o.depthEnd),r(o.lengthStart-l),r(o.lengthEnd-l)]:[r(o.start-w),r(o.end-w),r(o.depthStart),r(o.depthEnd)]),planes.map(p=>[rv(p.normal),r(p.constant-dot(p.normal,anchor))])]);
 }
 function remember(key,value){
   if(kernelCache.size>=KERNEL_CACHE_MAX)kernelCache.delete(kernelCache.keys().next().value);
@@ -223,7 +226,7 @@ function cachedKernel(key,shift){
 function makePart(piece,material='clt',{reuseMoved=false}={}){
   const {polygon,operations,planes,eps}=validateInput(piece),extrusion=piece.extrusion,anchor=polygon[0];
   const exactKey=kernelKey(polygon,extrusion,piece.widthAxis,operations,planes,null);
-  const movedKey=reuseMoved?kernelKey(polygon,extrusion,piece.widthAxis,operations,planes,anchor):null;
+  const movedKey=reuseMoved?kernelKey(polygon,extrusion,piece.widthAxis,operations,planes,anchor,piece.lengthAxis):null;
   const hit=cachedKernel(exactKey)??(movedKey?cachedKernel(movedKey,anchor):null);
   // A cached kernel was validated when it was made.
   if(hit)return hit.empty?null:assemblePart(piece,material,hit,operations,eps);
@@ -243,12 +246,18 @@ function partKernel(piece,polygon,extrusion,operations,planes,eps){
   const widths=polygon.map(p=>dot(p,piece.widthAxis)),lo=Math.min(...widths),hi=Math.max(...widths);
   const wb=sortedBreaks([lo,hi,...operations.flatMap(o=>[Math.max(lo,Math.min(hi,o.start)),Math.max(lo,Math.min(hi,o.end))])],eps);
   const db=sortedBreaks([0,1,...operations.flatMap(o=>[o.depthStart,o.depthEnd])],eps/norm(extrusion));
+  // Cut-outs add a third set of breaks along the length axis; a piece without one keeps its single full-length cell.
+  const cutouts=operations.filter(o=>o.kind==='cutout'),la=cutouts.length?piece.lengthAxis:null;
+  let lb=[null,null];
+  if(la){const ls=polygon.map(p=>dot(p,la)),l0=Math.min(...ls),l1=Math.max(...ls);lb=sortedBreaks([l0,l1,...cutouts.flatMap(o=>[Math.max(l0,Math.min(l1,o.lengthStart)),Math.max(l0,Math.min(l1,o.lengthEnd))])],eps);}
   const cells=[];
-  for(let wi=0;wi<wb.length-1;wi++)for(let di=0;di<db.length-1;di++){
-    const w0=wb[wi],w1=wb[wi+1],d0=db[di],d1=db[di+1],wm=(w0+w1)/2,dm=(d0+d1)/2;
-    if(operations.some(o=>wm>o.start-eps&&wm<o.end+eps&&dm>o.depthStart&&dm<o.depthEnd))continue;
+  for(let wi=0;wi<wb.length-1;wi++)for(let li=0;li<lb.length-1;li++)for(let di=0;di<db.length-1;di++){
+    const w0=wb[wi],w1=wb[wi+1],d0=db[di],d1=db[di+1],wm=(w0+w1)/2,dm=(d0+d1)/2,lm=la?(lb[li]+lb[li+1])/2:0;
+    if(operations.some(o=>wm>o.start-eps&&wm<o.end+eps&&dm>o.depthStart&&dm<o.depthEnd&&(o.kind!=='cutout'||lm>o.lengthStart-eps&&lm<o.lengthEnd+eps)))continue;
     let faces=prism(polygon,extrusion,d0,d1,eps);
-    faces=clip(faces,piece.widthAxis,w1,eps);faces=clip(faces,mul(piece.widthAxis,-1),-w0,eps);faces=clipAll(faces,planes,eps);
+    faces=clip(faces,piece.widthAxis,w1,eps);faces=clip(faces,mul(piece.widthAxis,-1),-w0,eps);
+    if(la){faces=clip(faces,la,lb[li+1],eps);faces=clip(faces,mul(la,-1),-lb[li],eps);}
+    faces=clipAll(faces,planes,eps);
     if(faces.length&&polyhedronVolume(faces)>eps*eps*eps)cells.push(faces);
   }
   const mesh=meshCells(cells,eps),volumeIn3=signedMeshVolume(mesh.vertices,mesh.triangles);
