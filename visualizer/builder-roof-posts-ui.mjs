@@ -37,7 +37,7 @@ export function roofFramingCardHTML({part,project,built,catalog,close='',details
   if(item?.at==='hip_end')return html+'<p class="menu-note">Built into the stud corner of the outside walls, under the low end of a hip. Placed by the app.</p><p class="menu-note">'+esc(sizeNote)+'</p>'+actions;
   const site=postSitesFor(project,catalog).find(s=>s.id===id);
   if(!site)return html+'<p class="menu-note">Holds up the roof where its lines meet. Placed by the app.</p><p class="menu-note">'+esc(sizeNote)+'</p>'+actions;
-  html+='<p class="menu-note">Holds up '+esc(holdsWords(site.holds))+' where they meet'+(site.room?', standing in '+(/^Room \d+$/.test(site.room)?'':'the ')+esc(site.room):'')+'. Placed by the app.</p>';
+  html+='<p class="menu-note">Holds up '+esc(holdsWords(site.holds))+' where they meet'+(site.room?', standing in '+esc(site.room):'')+'. Placed by the app.</p>';
   if(site.ignored)html+='<div class="stair-fix" role="status"><p class="menu-note"><strong>Back where the roof lines meet.</strong> Your earlier choice for this post no longer fits the house.</p><div class="button-row"><button data-roof-post="reset">Forget that choice</button></div></div>';
   // A wall instead of the post: one under it now, or one crossing the ridge within reach (the post moves there).
   const under=site.wallsUnder[0],along=site.wallsAlong[0];
