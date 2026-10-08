@@ -709,10 +709,8 @@ function categoryHTML(){
    if(r){
     h+=slider('recessDepth-'+end,'Depth',r.depth,{min:12,max:Math.max(24,Math.min(144,(s.ridge==='length'?s.length:s.width)/2)),step:1});
     if(r.segment)h+=slider('recessStart-'+end,'Starts at',r.segment.start,{min:0,max:Math.max(1,len-24),step:1})+slider('recessWidth-'+end,'Width',r.segment.width,{min:24,max:len,step:1});
-    // Under the setback: an open porch, or rooms below with a balcony over them (box-shaped houses for now).
-    if(stories>1){const enclosed=Boolean(r.startFloor),boxy=!s.footprint;
-     h+='<p class="mini-label">Below it</p><div class="segmented card-switch" role="group" aria-label="Below the setback"><button data-set="below-'+end+':open" aria-pressed="'+!enclosed+'">Open porch</button><button data-set="below-'+end+':enclosed" aria-pressed="'+enclosed+'"'+(boxy||enclosed?'':' disabled title="A balcony over rooms needs a box-shaped house for now"')+'>Rooms, balcony above</button></div>'+
-      (enclosed?'<p class="note">The ground floor keeps this end; floor 2 steps back and its balcony sits on top of the rooms below.</p>':!boxy?'<p class="note">A balcony over rooms needs a box-shaped house for now.</p>':'');}
+    // Under the setback: an open porch, or rooms below with a balcony over them.
+    if(stories>1)h+=porchBelowCard(end,r,stories);
     if(!r.startFloor)h+='<p class="mini-label">Balcony above</p>'+(stories>1?'<div class="tiles four">'+tile('data-set="balcony-'+end+':0"','None',!r.balconyFloor,balconyIcon(0,stories))+s.storyHeights.slice(1).map((_,i)=>tile('data-set="balcony-'+end+':'+(i+2)+'"','Floor '+(i+2),r.balconyFloor===i+2,balconyIcon(i+2,stories))).join('')+'</div>':'<p class="note">Add a second floor to put a balcony here.</p>');
    }
    h+='</section>';
@@ -765,6 +763,17 @@ function setCategory(next){
  document.body.classList.toggle('rooms-mode',next==='rooms');
  renderHouse();renderInspector();refreshSpatial();renderRecommendation();scheduleViewport();
 }
+// Porch step: what is under a setback, an open porch or rooms with a balcony on top, and on a house of three or more
+// floors which floor steps back (the floors below it keep this end).
+function porchBelowCard(end,r,stories){
+ const enclosed=Boolean(r.startFloor);
+ let h='<p class="mini-label">Below it</p><div class="segmented card-switch" role="group" aria-label="Below the setback"><button data-set="below-'+end+':open" aria-pressed="'+!enclosed+'">Open porch</button><button data-set="below-'+end+':enclosed" aria-pressed="'+enclosed+'">Rooms, balcony above</button></div>';
+ if(!enclosed)return h;
+ if(stories>2)h+='<p class="mini-label">Steps back on</p><div class="tiles four">'+s_range(2,stories).map(n=>tile('data-set="stepback-'+end+':'+n+'"','Floor '+n,r.startFloor===n,balconyIcon(n,stories))).join('')+'</div>';
+ const below=r.startFloor===2?'The ground floor keeps':'Floors 1–'+(r.startFloor-1)+' keep';
+ return h+'<p class="note">'+below+' this end; floor '+r.startFloor+' steps back and its balcony sits on top of the rooms below.</p>';
+}
+const s_range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 // Turn a design patch into a full shell, keeping every other value.
 function tilePatch(spec){
  const [key,value]=spec.split(':'),s=project().shell;
@@ -777,6 +786,9 @@ function tilePatch(spec){
  const below=/^below-(front|back)$/.exec(key);
  if(below){const end=below[1],recess=copy(s.recess),r=recess[end];if(!r)throw Error('Choose a porch first');
   if(value==='enclosed'){r.startFloor=2;r.balconyFloor=2;}else{delete r.startFloor;}return {recess};}
+ // Which floor a setback over rooms starts on; its balcony is on that floor.
+ const stepback=/^stepback-(front|back)$/.exec(key);
+ if(stepback){const end=stepback[1],recess=copy(s.recess),r=recess[end];if(!r?.startFloor)throw Error('Choose rooms below the porch first');r.startFloor=r.balconyFloor=Number(value);return {recess};}
  const balcony=/^balcony-(front|back)$/.exec(key);
  if(balcony){const end=balcony[1],recess=copy(s.recess);if(recess[end])recess[end].balconyFloor=Number(value)||null;return {recess};}
  throw Error('Unknown choice '+spec);
@@ -806,8 +818,9 @@ function setStories(n){
  for(const f of extra){for(const key of ['zones','columns'])for(const o of [...f[key]])next=applyBuilderCommand(next,{type:'remove',level:f.level,id:o.id});for(const w of f.walls.filter(w=>w.source!=='exterior'&&w.open!=='auto'))try{next=applyBuilderCommand(next,{type:'remove',level:f.level,id:w.id});}catch{}}
  const shell=withoutAutoSupports(next.shell);shell.storyHeights=Array.from({length:n},(_,i)=>shell.storyHeights[i]??shell.storyHeights.at(-1));
  for(const end of ['front','back']){const r=shell.recess[end];if(!r)continue;
-  // A balcony over rooms needs a floor above them; with one floor left the setback goes back to an open porch.
-  if(r.startFloor>n){delete r.startFloor;r.balconyFloor=null;}else if(r.balconyFloor>n)r.balconyFloor=null;}
+  // A balcony over rooms needs a floor above them: it moves down to the new top floor, and with one floor left the
+  // setback goes back to an open porch.
+  if(r.startFloor>n){if(n>1)r.startFloor=r.balconyFloor=n;else{delete r.startFloor;r.balconyFloor=null;}}else if(r.balconyFloor>n)r.balconyFloor=null;}
  next=applyBuilderCommand(next,{type:'setShell',shell});const before=next;next=addMissingStairs(next);const stairAdded=next!==before;changedKeys=['storyHeights'];if(level>n)level=n;edited(()=>session.replace(next,{allowAutomatic:true}),{auto:true,label:n+(n===1?' floor':' floors')});maybeFit();
  if(stairAdded)toast('Added a stair up to floor '+n+'. Select it to turn or move it.');
  else if(extra.length&&(rooms||extra.some(f=>f.walls.some(w=>w.source!=='exterior'))))toast('Removed floor'+(extra.length>1?'s ':' ')+extra.map(f=>f.level).join(' and ')+(rooms?' and its '+rooms+' room'+(rooms===1?'':'s'):'')+'.');

@@ -1,7 +1,7 @@
 // Pure gable-end recess domains. All dimensions and world coordinates are inches.
 // These domains replace end walls and interstory floors before stock panelization.
 // The roof and the original full-length side walls are deliberately not generated here.
-import {isCustomFootprint,occupiedRectangles,expandedFootprintRectangles} from './footprint.mjs';
+import {isCustomFootprint,occupiedRectangles,expandedFootprintRectangles,shellAtLevel,slabParts,deckEdges,rectangleIntersection,recessCutRectangles} from './footprint.mjs';
 const EPS = 1e-8;
 const ENDS = ['front', 'back'];
 export const emptyRecess = Object.freeze({front: null, back: null});
@@ -43,7 +43,6 @@ export function validateRecess(state, wallThickness) {
       if (!Number.isInteger(spec.startFloor) || spec.startFloor < 2 || spec.startFloor > state.storyHeights.length)
         throw Error(`${label}: start the setback on an existing upper floor (2–${state.storyHeights.length})`);
       if (spec.balconyFloor !== spec.startFloor) throw Error(`${label}: a setback over an enclosed floor is a balcony on the floor where it starts`);
-      if (isCustomFootprint(state)) throw Error(`${label}: a balcony over an enclosed floor needs a box-shaped house for now`);
     }
     number(spec.depth, `${label} depth`);
     if (spec.depth <= EPS || spec.depth + 2 * t >= U - EPS)
@@ -131,7 +130,8 @@ export function partitionFloor(U, V, t, removals, strongAlongU) {
 export function createOccupiedPlanDomains(state, {wallThickness:t, storyIndex=null} = {}) {
   validateRecess(state,t);
   const setBack=spec=>storyIndex===null||(spec.startFloor??1)<=storyIndex+1;
-  if(isCustomFootprint(state))return occupiedRectangles(state,{wallInsetIn:t,axis:state.floorAxis}).map((r,index)=>({
+  // A drawn outline: each story's own outline (a setback that starts higher up leaves the floors below it whole).
+  if(isCustomFootprint(state))return occupiedRectangles(storyIndex===null?state:shellAtLevel(state,storyIndex+1),{wallInsetIn:t,axis:state.floorAxis}).map((r,index)=>({
     ...r,id:`occupied-plan-${index+1}`,polygon:[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]],
     localBounds:state.ridge==='length'?{u0:r.x0,u1:r.x1,v0:r.y0,v1:r.y1}:{u0:r.y0,u1:r.y1,v0:r.x0,v1:r.x1},
   }));
@@ -160,7 +160,9 @@ export function createRecessDomains(state, context) {
     const legacy=createRecessDomains({...state,footprint:null},context);
     const raw=expandedFootprintRectangles(state,{xOutsetIn:0,yOutsetIn:0,axis:state.floorAxis});
     const balconyDomains=[];
-    for(const deck of legacy.balconyDomains) {
+    // Decks of setbacks over enclosed floors are worked out from the floors' own outlines below.
+    const enclosedEnd=end=>Boolean(state.recess[end]?.startFloor);
+    for(const deck of legacy.balconyDomains.filter(deck=>!enclosedEnd(deck.source.end))) {
       const x0=Math.min(...deck.polygon.map(p=>p[0])),x1=Math.max(...deck.polygon.map(p=>p[0]));
       const y0=Math.min(...deck.polygon.map(p=>p[1])),y1=Math.max(...deck.polygon.map(p=>p[1])),z=deck.polygon[0][2];
       for(const r of raw) {
@@ -173,7 +175,7 @@ export function createRecessDomains(state, context) {
           source:{...deck.source,interpretation:'The selected legacy balcony intersects the actual custom outline; exposed service, all bearing, connections, edge guards and access remain engineering questions'}});
       }
     }
-    const guardOutlines=legacy.guardOutlines.flatMap(guard=>{
+    const guardOutlines=legacy.guardOutlines.filter(guard=>!enclosedEnd(guard.source.end)).flatMap(guard=>{
       const axis=state.ridge==='length'?0:1,crossAxis=1-axis,position=guard.points[0][axis],z=guard.points[0][2];
       const related=balconyDomains.filter(deck=>deck.floorNumber===guard.floorNumber&&deck.source.end===guard.source.end);
       const intervals=mergeIntervals(related.flatMap(deck=>{
@@ -184,6 +186,22 @@ export function createRecessDomains(state, context) {
         points:state.ridge==='length'?[[position,start,z],[position,end,z]]:[[start,position,z],[end,position,z]],
         balconyRegionIds:related.map(deck=>deck.regionId)}));
     });
+    // A setback over an enclosed floor: its deck is the part of the slab below that the stepped-back floor leaves open,
+    // inside the lower floor's walls and on under the new walls; its railing runs along the lower floor's open walls.
+    for(const end of ENDS.filter(enclosedEnd)) {
+      const spec=state.recess[end],below=spec.startFloor-1,st=stories[below-1],z=st.floorTopZ,cut=recessCutRectangles(state).find(r=>r.end===end);
+      const reach={x0:cut.x0-t,x1:cut.x1+t,y0:cut.y0-t,y1:cut.y1+t},rects=rectangleIntersection(slabParts(state,below,{wallInsetIn:t,axis:state.floorAxis}).exposed,[reach],{axis:state.floorAxis});
+      const sourceInfo={...source(end,'weather_exposed_balcony'),interpretation:'Exposed CLT balcony over an enclosed floor, from the floors\' own outlines; exposure suitability, support/fastening, guards, waterproofing, drainage and access require engineering'};
+      const ids=rects.map((r,i)=>`balcony-${end}-floor-${spec.startFloor}-footprint-${balconyDomains.length+i+1}`);
+      rects.forEach((r,i)=>balconyDomains.push({polygon:[[r.x0,r.y0,z],[r.x1,r.y0,z],[r.x1,r.y1,z],[r.x0,r.y1,z]],application:'balcony',layup:state.floorPly,thickness:ft,
+        widthAxis:state.floorAxis==='length'?[0,1,0]:[1,0,0],lengthAxis:state.floorAxis==='length'?[1,0,0]:[0,1,0],strongAxis:state.floorAxis,
+        extrusion:[0,0,-ft],clipPlanes:[],regionId:ids[i],storyIndex:st.index,floorNumber:spec.startFloor,
+        localBounds:state.ridge==='length'?{u0:r.x0,u1:r.x1,v0:r.y0,v1:r.y1}:{u0:r.y0,u1:r.y1,v0:r.x0,v1:r.x1},source:sourceInfo,status:'conceptual'}));
+      deckEdges(shellAtLevel(state,below),shellAtLevel(state,spec.startFloor),rects,{wallInsetIn:t}).forEach((g,i)=>guardOutlines.push({
+        id:`guard-${end}-floor-${spec.startFloor}-footprint-${i+1}`,application:'guard',points:g.points.map(p=>[...p,z]),storyIndex:st.index,floorNumber:spec.startFloor,
+        outlineOnly:true,heightIn:null,volumeIn3:null,hardwareCount:null,source:sourceInfo,status:'unresolved',balconyRegionIds:ids,
+        interpretation:'Open balcony edge at slab datum; required guard height, sections, attachment and hardware are unresolved'}));
+    }
     const cells=occupiedRectangles(state,{wallInsetIn:t,axis:state.floorAxis});
     const baseCells=occupiedRectangles({...state,recess:{front:null,back:null}},{wallInsetIn:t,axis:state.floorAxis});
     const cellArea=rects=>rects.reduce((sum,r)=>sum+(r.x1-r.x0)*(r.y1-r.y0),0);

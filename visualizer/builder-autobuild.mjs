@@ -20,7 +20,7 @@ import {resizeHouse} from './builder-resize.mjs';
 import {applySliderPatch,withSupportsFrom,sliderSpec} from './builder-sliders.mjs';
 import {sweepSlider,roundSlider} from './builder-guidance.mjs';
 import {refitOwnerBeams,postsClearOfStairs,MAX_POSTS} from './builder-beams.mjs';
-import {polygonRectangles,resizeFootprint,effectiveEnclosure} from './footprint.mjs';
+import {polygonRectangles,resizeFootprint,effectiveEnclosure,occupiedRectangles,shellAtLevel} from './footprint.mjs';
 
 export const AUTO_SUPPORT_PREFIX='auto-';
 export const LAYUPS=['TL300S','TL500S','TL700S'];
@@ -162,14 +162,21 @@ export function withSetbackSupports(project){
  for(const end of ends){
   const spec=s.recess[end],below=spec.startFloor-1,floor=project.architecture.floors.find(f=>f.level===below);if(!floor)continue;
   const position=end==='front'?spec.depth+t/2:U-spec.depth-t/2;
-  const a=spec.segment?spec.segment.start:0,b=spec.segment?a+spec.segment.width:V,start=Math.max(t,a),stop=Math.min(V-t,b);
-  const under=floor.walls.filter(w=>w.source!=='exterior'&&!w.open&&Math.abs(w.a[h]-w.b[h])<1e-6&&Math.abs(w.a[h]-position)<=HEADER_REACH_IN&&Math.max(w.a[1-h],w.b[1-h])>start&&Math.min(w.a[1-h],w.b[1-h])<stop);
-  const cover=under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]).sort((x,y)=>x[0]-y[0]);let reach=start;for(const [x,y] of cover)if(x<=reach+1e-6)reach=Math.max(reach,y);
-  if(reach>=stop-1e-6){for(const w of under)bearingWalls.push({level:below,id:w.id});continue;}
-  const id=SETBACK_PREFIX+end,columns=[];
-  if(start>t+1e-6)columns.push({id:id+'-1',at:start+post/2,material:'glulam',width:post,depth:post});
-  if(stop<V-t-1e-6)columns.push({id:id+'-2',at:stop-post/2,material:'glulam',width:post,depth:post});
-  added.push({id,supportedFloor:spec.startFloor,axis,position,start,end:stop,kind:'beam_columns',beam:{...beam},columns});
+  const a=spec.segment?spec.segment.start:0,b=spec.segment?a+spec.segment.width:V;
+  // The line runs inside the floor below, wall to wall; a drawn outline (L, step) can break it into several runs. An end
+  // that stops short of a wall below (a part-width setback ending over a room) gets a post.
+  const [p0,p1,q0,q1]=h===0?['x0','x1','y0','y1']:['y0','y1','x0','x1'],runs=[];
+  for(const r of occupiedRectangles(shellAtLevel(s,below),{wallInsetIn:t}).filter(r=>r[p0]<position-1e-6&&r[p1]>position+1e-6).map(r=>[r[q0],r[q1]]).sort((x,y)=>x[0]-y[0])){const last=runs.at(-1);if(last&&r[0]<=last[1]+1e-6)last[1]=Math.max(last[1],r[1]);else runs.push([...r]);}
+  runs.forEach(([lo,hi],k)=>{
+   const start=Math.max(lo,a),stop=Math.min(hi,b);if(stop-start<=post)return;
+   const under=floor.walls.filter(w=>w.source!=='exterior'&&!w.open&&Math.abs(w.a[h]-w.b[h])<1e-6&&Math.abs(w.a[h]-position)<=HEADER_REACH_IN&&Math.max(w.a[1-h],w.b[1-h])>start&&Math.min(w.a[1-h],w.b[1-h])<stop);
+   const cover=under.map(w=>[Math.min(w.a[1-h],w.b[1-h]),Math.max(w.a[1-h],w.b[1-h])]).sort((x,y)=>x[0]-y[0]);let reach=start;for(const [x,y] of cover)if(x<=reach+1e-6)reach=Math.max(reach,y);
+   if(reach>=stop-1e-6){for(const w of under)bearingWalls.push({level:below,id:w.id});return;}
+   const id=SETBACK_PREFIX+end+(k?'-'+(k+1):''),columns=[];
+   if(start>lo+1e-6)columns.push({id:id+'-1',at:start+post/2,material:'glulam',width:post,depth:post});
+   if(stop<hi-1e-6)columns.push({id:id+'-2',at:stop-post/2,material:'glulam',width:post,depth:post});
+   added.push({id,supportedFloor:spec.startFloor,axis,position,start,end:stop,kind:'beam_columns',beam:{...beam},columns});
+  });
  }
  let next=applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:[...kept,...added]}}});
  for(const {level,id} of bearingWalls){const w=next.architecture.floors.find(f=>f.level===level).walls.find(w=>w.id===id);

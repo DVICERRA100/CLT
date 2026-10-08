@@ -1,7 +1,7 @@
 // One deterministic envelope/surface producer for model, supports and comparison.
 // World coordinates and dimensions are inches; surface descriptors precede panels.
 import {createRecessDomains,createOccupiedPlanDomains} from './recess.mjs';
-import {isCustomFootprint,effectiveFootprint,effectiveEnclosure,occupiedRectangles,expandedFootprintRectangles} from './footprint.mjs';
+import {isCustomFootprint,effectiveFootprint,effectiveEnclosure,occupiedRectangles,expandedFootprintRectangles,slabParts} from './footprint.mjs';
 const EPS=1e-8;
 const THICKNESS={TL300S:4.125,TL500S:6.875,TL700S:9.625};
 const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
@@ -58,8 +58,8 @@ export function createSupportContext(state,options={}){
   const roofClips=roofPlanes.map(p=>({normal:[...p.normal],constant:p.constant,source:supportSource,status:'conceptual'}));
   const recessGeometry=createRecessDomains(s,{wallThickness:t,floorThickness:ft,stories,eaveZ,roofClips,roofPlanes,heightAt,heightAtWorld});
   const custom=isCustomFootprint(s);
-  const customRectangles=custom?occupiedRectangles(s,{wallInsetIn:t,axis:s.floorAxis}):null;
-  const floorDomains=custom?stories.filter(st=>st.floorTopZ!==null).flatMap(st=>customRectangles.map((r,index)=>({
+  // Each slab is the floor of the story above it: a story that steps back leaves the rest of the slab to its deck.
+  const floorDomains=custom?stories.filter(st=>st.floorTopZ!==null).flatMap(st=>slabParts(s,st.index+1,{wallInsetIn:t,axis:s.floorAxis}).floor.map((r,index)=>({
     application:'floor',layup:s.floorPly,thickness:ft,widthAxis:s.floorAxis==='length'?[0,1,0]:[1,0,0],lengthAxis:s.floorAxis==='length'?[1,0,0]:[0,1,0],strongAxis:s.floorAxis,extrusion:[0,0,-ft],
     polygon:[[r.x0,r.y0,st.floorTopZ],[r.x1,r.y0,st.floorTopZ],[r.x1,r.y1,st.floorTopZ],[r.x0,r.y1,st.floorTopZ]],
     regionId:`floor-${st.index+1}-footprint-${index+1}`,baseDomainId:`floor-${st.index+1}-footprint-${index+1}`,surfaceId:`floor-${st.index+1}-footprint-${index+1}`,

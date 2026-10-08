@@ -46,6 +46,41 @@ export function recessCutRectangles(state){const result=[],U=state.ridge==='widt
 export function shellAtLevel(state,level){const r=state.recess;if(!r||!Number.isInteger(level))return state;
   const keep=spec=>spec&&(spec.startFloor??1)<=level?spec:null,front=keep(r.front),back=keep(r.back);
   return front===r.front&&back===r.back?state:{...state,recess:{front,back}};}
+export function rectangleIntersection(a,b,{axis='length'}={}){return rectanglesFromRaster(raster([...a,...b],p=>a.some(r=>inRect(p,r))&&b.some(r=>inRect(p,r))),axis);}
+const sameOutline=(a,b)=>a===b||JSON.stringify(effectiveEnclosure(a))===JSON.stringify(effectiveEnclosure(b));
+/**
+ * The slab on top of floor `level`, inside that floor's outside walls: `floor` is the part the floor above stands on
+ * (inside its walls too), `exposed` the part outside the floor above's rooms (under its new walls and open to the sky,
+ * where a balcony deck goes). A house whose floors share one outline has no exposed part, and its floor is exactly
+ * occupiedRectangles of the shell.
+ */
+export function slabParts(state,level,{wallInsetIn,axis=state.floorAxis??'length'}={}){
+  const lower=shellAtLevel(state,level),upper=shellAtLevel(state,level+1),below=occupiedRectangles(lower,{wallInsetIn,axis});
+  if(sameOutline(lower,upper))return {floor:below,exposed:[]};
+  const above=occupiedRectangles(upper,{wallInsetIn,axis});
+  return {floor:rectangleIntersection(below,above,{axis}),exposed:rectangleDifference(below,above,{axis})};
+}
+/**
+ * The open edges of decks on top of a lower floor: stretches of that floor's outside walls with deck just inside and no
+ * wall or room of the floor above on top. Each is a line on the outer face of the lower wall, where a railing goes.
+ */
+export function deckEdges(lowerState,upperState,decks,{wallInsetIn}){
+  // The floor above's porch side walls stand on the lower walls too (a recessed balcony has walls at its sides).
+  if(!decks.length)return [];const upper=effectiveEnclosure(upperState),sides=porchSideStrips(upperState,{wallInsetIn}),out=[];
+  for(const e of enclosureEdges(lowerState)){
+    const q=e.axis==='length'?0:1,lo=Math.min(e.start[q],e.end[q]),hi=Math.max(e.start[q],e.end[q]);
+    const cuts=coordinates([lo,hi,...decks.flatMap(r=>q===0?[r.x0,r.x1]:[r.y0,r.y1]),...upper.map(p=>p[q])].filter(v=>v>=lo-EPS&&v<=hi+EPS));
+    let run=null;
+    for(let i=0;i<cuts.length-1;i++){
+      const at=depth=>{const p=[0,0];p[q]=(cuts[i]+cuts[i+1])/2;p[1-q]=e.position+e.inwardNormal[1-q]*depth;return p;};
+      const open=decks.some(r=>inRect(at(wallInsetIn+.5),r))&&!pointInside(at(wallInsetIn/2),upper,false)&&!sides.some(r=>inRect(at(wallInsetIn/2),r));
+      if(!open){run=null;continue;}
+      if(run&&near(run.end,cuts[i]))run.end=cuts[i+1];else{run={edge:e,start:cuts[i],end:cuts[i+1]};out.push(run);}
+    }
+  }
+  return out.map(({edge,start,end})=>{const q=edge.axis==='length'?0:1,point=v=>{const p=[0,0];p[q]=v;p[1-q]=edge.position;return p;};
+    return {edgeId:edge.id,axis:edge.axis,position:edge.position,outwardNormal:[...edge.outwardNormal],start,end,points:[point(start),point(end)]};});
+}
 export function effectiveEnclosure(state){const poly=effectiveFootprint(state),cuts=recessCutRectangles(state);if(!cuts.length)return poly;const loops=rectangleBoundaries(rectangleDifference(polygonRectangles(poly),cuts));if(loops.length!==1||area(loops[0])<=EPS)throw Error('Exterior enclosure: setbacks must leave one connected occupied outline without holes');validPolygon(loops[0],'Exterior enclosure',{maximum:256});return loops[0];}
 export function footprintAreaIn2(state){return isCustomFootprint(state)?area(effectiveEnclosure(state)):state.length*state.width;}
 function offsetInward(poly,inset){if(!inset)return poly.map(p=>[...p]);const edges=edgeRecords(poly,poly.map((_,i)=>String(i))),result=poly.map((p,i)=>{const previous=edges[(i+edges.length-1)%edges.length],current=edges[i];return p.map((v,j)=>v+inset*(previous.inwardNormal[j]+current.inwardNormal[j]));});validPolygon(result,'Occupied wall inset',{maximum:256});for(let i=0;i<result.length;i++){const e=edges[i],q=result[(i+1)%result.length],p=result[i];if((q[0]-p[0])*(e.end[0]-e.start[0])+(q[1]-p[1])*(e.end[1]-e.start[1])<=EPS||!pointInside(p,poly))throw Error('Exterior outline: a wing or neck is too narrow for the wall thickness');}return result;}
