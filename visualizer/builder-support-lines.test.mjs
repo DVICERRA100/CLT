@@ -8,7 +8,7 @@ import {starterProject} from './builder-starters.mjs';
 import {applySliderPatch} from './builder-sliders.mjs';
 import {autoBuild} from './builder-autobuild.mjs';
 import {buildBuilderProject} from './builder-build.mjs';
-import {supportCarries,supportReach,drawnBeam,sizedDrawnBeam,beamEndRest} from './builder-beams.mjs';
+import {supportCarries,supportReach,drawnBeam,sizedDrawnBeam,beamEndRest,refitOwnerBeams} from './builder-beams.mjs';
 import {lineCoverage} from './support-geometry.mjs';
 
 const catalog=JSON.parse(fs.readFileSync(new URL('../data/panels.json',import.meta.url))).records;
@@ -70,13 +70,20 @@ test('a stud wall running on under the beam end still joins the line; a CLT wall
 test('a beam drawn toward a load-bearing wall stops at it, rests on it with no post, and carries',()=>{
   const p=markedWall(house()),d=drawnBeam(p,1,[260,200],[260,250]);
   assert.equal(d.wallStop,true);assert.ok(Math.abs(d.assembly.start-150)<1e-6&&d.assembly.end>295,'from the wall’s end to the outside wall');
-  assert.equal(beamEndRest(p,{...d.assembly},'start'),'framed','its end rests on the stud wall');
+  assert.equal(beamEndRest(p,{...d.assembly},'start'),'wall_end','its end rests on the wall’s end');
   const s=sizedDrawnBeam(p,1,[260,200],[260,250]);assert.ok(s.ok);
   const q=applyBuilderCommand(p,s.command),a=q.shell.supportLayout.assemblies.find(x=>x.id===s.id);
   assert.ok(a.columns.every(c=>c.at>160),'no post at the end on the wall');
   assert.equal(supportCarries(q,build(q),{assembly:a}).carries,true);
   // A stroke over the wall still runs wall to wall, over it.
   const over=drawnBeam(p,1,[260,100],[260,250]);assert.equal(over.wallStop,false);assert.ok(over.assembly.start<5);
+});
+
+test('a beam resting on the end of the wall on its line follows that end when the wall is stretched',()=>{
+  const p=applyBuilderCommand(markedWall(house()),{type:'addSupport',level:1,assembly:beam(150,295.875)}),w=wallOf(p);
+  const q=applyBuilderCommand(p,{type:'stretchWall',level:1,id:w.id,end:'b',point:[260,120]}),{project:r}=refitOwnerBeams(p,q),a=beamOf(r);
+  assert.ok(Math.abs(a.start-120)<1e-6,'the beam end moved with the wall end: '+a.start);
+  assert.equal(supportCarries(r,build(r),{assembly:a}).carries,true);
 });
 
 test('planning keeps the owner’s line and adds no beam beside it',()=>{

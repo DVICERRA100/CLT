@@ -21,14 +21,17 @@ export function wallsUnderBeam(project,a,level=builderSupportLevel(project,a)){
 }
 const wallThickness=(project,w)=>w.construction==='framed'?FRAMED_IN:T[project.shell.wallPly]??4.125;
 
-/** What one end of a beam rests on: 'outside' (an outside wall), 'clt' or 'framed' (an inside wall across it), or null. */
+/**
+ * What one end of a beam rests on: 'outside' (an outside wall), 'clt' or 'framed' (an inside wall across it), 'wall_end'
+ * (the end of a load-bearing wall carrying on along the beam's line), or null.
+ */
 export function beamEndRest(project,a,end,level=builderSupportLevel(project,a)){
   const q=along(a),c=1-q,at=end==='start'?a.start:a.end,t=T[project.shell.wallPly]??4.125;
   const ctx=createSupportContext(project.shell),domains=ctx.occupiedDomains.filter(d=>d.storyIndex===level-1);
   for(const d of domains){const lo=q===0?d.x0:d.y0,hi=q===0?d.x1:d.y1,pLo=c===0?d.x0:d.y0,pHi=c===0?d.x1:d.y1;
     if(a.position>=pLo-EPS&&a.position<=pHi+EPS&&(Math.abs(at-lo)<=t+1||Math.abs(at-hi)<=t+1))return 'outside';}
-  const wall=getFloor(project,level).walls.find(w=>!w.open&&w.source!=='exterior'&&Math.abs(w.a[q]-w.b[q])<EPS&&Math.abs(w.a[q]-at)<=wallThickness(project,w)/2+1&&Math.min(w.a[c],w.b[c])<=a.position+EPS&&Math.max(w.a[c],w.b[c])>=a.position-EPS)??continuingWall(project,a,end,level);
-  return wall?(wall.construction==='framed'?'framed':'clt'):null;
+  const wall=getFloor(project,level).walls.find(w=>!w.open&&w.source!=='exterior'&&Math.abs(w.a[q]-w.b[q])<EPS&&Math.abs(w.a[q]-at)<=wallThickness(project,w)/2+1&&Math.min(w.a[c],w.b[c])<=a.position+EPS&&Math.max(w.a[c],w.b[c])>=a.position-EPS);
+  return wall?(wall.construction==='framed'?'framed':'clt'):continuingWall(project,a,end,level)?'wall_end':null;
 }
 /** A load-bearing wall that carries on along the beam's own line from this end: the end rests on the wall's end. */
 function continuingWall(project,a,end,level){
@@ -133,6 +136,9 @@ export function refitOwnerBeams(before,after){
     for(const end of ['start','end']){
       let rested=null;try{rested=prev?beamEndRest(before,prev,end):beamEndRest(p,a,end,level);}catch{}
       if(!rested)continue;
+      // An end on the end of a load-bearing wall that carries on along the beam's line stays on that wall's end.
+      if(rested==='wall_end'){const was=continuingWall(before??p,prev??a,end,level),q=along(a),c=1-q,w=was&&getFloor(p,level).walls.find(x=>x.id===was.id&&!x.open&&x.bearing==='candidate'&&Math.abs(x.a[c]-x.b[c])<EPS&&Math.abs(x.a[c]-a.position)<=LINE_IN);
+        const v=w&&(end==='start'?Math.max(w.a[q],w.b[q]):Math.min(w.a[q],w.b[q]));if(w&&(end==='start'?v<a.end-24:v>a.start+24))a[end]=v;continue;}
       // An end on an inside wall follows that wall, however far it moves, while it still crosses the beam's line.
       const wallId=rested!=='outside'&&prev?restingWallId(before,prev,end):null,q=along(a),c=1-q;
       const same=wallId&&getFloor(p,level).walls.find(w=>w.id===wallId&&!w.open&&Math.abs(w.a[q]-w.b[q])<EPS&&Math.min(w.a[c],w.b[c])<=a.position+EPS&&Math.max(w.a[c],w.b[c])>=a.position-EPS);
