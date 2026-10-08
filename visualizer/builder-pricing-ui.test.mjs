@@ -64,6 +64,9 @@ test('the package table is line by line, states it is approximate with the date,
   assert.ok([...html.matchAll(/<li id="price-source-\d+">[^]*?<a href="(https:\/\/[^"]+)"/g)].length===used.size);
   assert.doesNotMatch(t,/\b(null|undefined|NaN)\b/);assert.doesNotMatch(html,/structural approval|in stock|is available/i);
   assert.match(t,/Sterling has not published its own price/);
+  assert.match(html,/<h2>Approximate materials cost<\/h2>/,'the heading says materials and approximate');
+  assert.match(t,/Not included: tax, delivery, labour and engineering\./,'what it leaves out, before the numbers');
+  assert.ok(html.indexOf('price-disclaimer')<html.indexOf('<table>'),'the disclaimer comes before the table');
 });
 
 test('builder view gets unit prices, confidence and sources, and the same approximate label',()=>{

@@ -81,7 +81,9 @@ export function priceNoteHTML(est,table){
 export function priceSectionHTML(est,table,{builder=false}={}){
   if(!est)return '';
   const date=retrievedText(est.retrieved),head='<p class="'+(builder?'metrics-note':'note')+'"><strong>'+esc('Approximate, from public online prices retrieved '+date+'; not a quote')+'.</strong> Materials only, as counted in this design. Each price is a low and a high from public listings or a cost guide; the middle figure is the median.</p>';
-  if(!est.lines.length)return builder?'<section class="builder-section"><h3>Cost estimate</h3>'+head+'<p class="metrics-note">Nothing in this design has a sourced price yet.</p></section>':'<section><h2>Approximate cost</h2>'+head+'</section>';
+  // Beside the approximate-not-a-quote line, the plain words a reader needs before any number: what it leaves out.
+  const plain='<p class="price-disclaimer">Not included: tax, delivery, labour and engineering.</p>';
+  if(!est.lines.length)return builder?'<section class="builder-section"><h3>Cost estimate</h3>'+head+'<p class="metrics-note">Nothing in this design has a sourced price yet.</p></section>':'<section><h2>Approximate materials cost</h2>'+head+plain+'</section>';
   const groups=priceSources(est,table),numbers=new Map();let n=0;
   for(const g of groups)for(const s of g.sources)if(!numbers.has(s.id))numbers.set(s.id,++n);
   const total=priceRange(est),note=est.complete?'':'<p class="field-help">Some panels do not fit the available sizes yet, so the panel cost is not complete.</p>';
@@ -99,7 +101,7 @@ export function priceSectionHTML(est,table,{builder=false}={}){
   const cell=v=>'<td class="num">'+v+'</td>',byPart=shownCategories(est).map(c=>{const priced=c.status!=='unpriced',refs=c.sourceIds.map(id=>numbers.get(id)).join(', ');
     return '<tr class="cat-row"><td><strong>'+esc(c.label)+'</strong></td><td>'+esc(categoryQuantityText(c))+'</td>'+(priced?cell(esc(usd(c.low)))+cell(esc(usd(c.typical)))+cell(esc(usd(c.high))):'<td class="num" colspan="3">not priced: ask Sterling</td>')+'<td class="refs">'+refs+'</td></tr>'+
      (c.id==='framed'?c.lines.map(l=>'<tr class="cat-sub"><td>'+esc(l.label)+'</td><td>'+esc(quantityText(l))+'</td>'+cell(esc(usd(l.low)))+cell(esc(usd(l.typical)))+cell(esc(usd(l.high)))+'<td class="refs">'+l.sourceIds.map(id=>numbers.get(id)).join(', ')+'</td></tr>').join(''):'');}).join('');
-  return '<section class="price-package"><h2>Approximate cost</h2>'+head+note+
+  return '<section class="price-package"><h2>Approximate materials cost</h2>'+head+plain+note+
    '<h3>By part</h3><table class="price-by-part"><thead><tr><th>Part</th><th>Quantity</th><th class="num">Low</th><th class="num">Middle</th><th class="num">High</th><th>Sources</th></tr></thead><tbody>'+byPart+'</tbody><tfoot><tr><td colspan="2">Total, materials counted here</td>'+cell(esc(usd(est.low)))+cell(esc(usd(est.typical)))+cell(esc(usd(est.high)))+'<td></td></tr></tfoot></table>'+
    '<h3>Line by line</h3><table><thead><tr><th>Item</th><th>Quantity</th><th class="num">Low</th><th class="num">Middle</th><th class="num">High</th><th>Sources</th></tr></thead><tbody>'+
    est.lines.map(l=>'<tr><td>'+esc(l.label)+'</td><td>'+esc(quantityText(l))+'</td><td class="num">'+esc(usd(l.low))+'</td><td class="num">'+esc(usd(l.typical))+'</td><td class="num">'+esc(usd(l.high))+'</td><td class="refs">'+l.sourceIds.map(id=>numbers.get(id)).join(', ')+'</td></tr>').join('')+

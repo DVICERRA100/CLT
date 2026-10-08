@@ -126,3 +126,25 @@ test('the words on screen: ranges round outward, changes are to the nearest hund
   assert.equal(src.length,e2.lines.length);assert.ok(src.every(s=>s.sources.length&&s.sources.every(x=>/^https:\/\//.test(x.url)&&x.publisher&&x.retrieved)));
   const words=JSON.stringify([priceRange(e2),e2.lines.map(l=>l.label+(l.detail??'')),e2.unpriced,e2.notIncluded]);assert.ok(!/null|undefined|NaN/.test(words),'no raw values reach the owner');
 });
+
+test('pricing never changes the takeoff, and every starter gets the same estimate from a fresh build, with lines that add up',()=>{
+  for(const st of starters){
+    const p=st.project(),b=build(p),before=structuredClone(b.quantities),e=estimateCost(takeoffFromBuilt(p,b),table);
+    assert.deepEqual(b.quantities,before,st.id+': the takeoff is read, never changed');
+    assert.deepEqual(estimateCost(takeoffFromBuilt(p,build(st.project())),table),e,st.id+': deterministic across builds');
+    assert.equal(e.complete,true,st.id);assert.ok(e.lines.length>0&&e.low>0,st.id);
+    for(const l of e.lines)assert.ok(l.low<=l.typical&&l.typical<=l.high&&Math.abs(l.low-Math.round(l.qty*l.unitLow*100)/100)<0.011,st.id+' '+l.item);
+    for(const k of ['low','typical','high'])assert.ok(Math.abs(e[k]-e.lines.reduce((n,l)=>n+l[k],0))<0.02,st.id+' '+k+' adds up');
+    assert.ok(!e.lines.some(l=>e.unpriced.some(u=>u.item===l.item)),st.id+': an item is priced or unpriced, never both');
+  }
+});
+
+test('a wall\'s look moves the estimate: a painted bearing wall is priced as studs and drywall, a wood one as panels',()=>{
+  const p=applyBuilderCommand(house(),{type:'addWall',level:1,a:[144,0],b:[144,192]}),id=getFloor(p,1).walls.find(w=>w.source!=='exterior').id;
+  const look=finish=>{const q=applyBuilderCommand(p,{type:'setWall',level:1,id,patch:{finish,bearing:'candidate'}}),b=build(q);return {wall:getFloor(q,1).walls.find(w=>w.id===id),e:estimateBuilt(q,b,table),t:takeoffFromBuilt(q,b)};};
+  const wood=look('wood'),painted=look('painted'),qty=(x,item)=>x.t.lines.find(l=>l.item===item)?.qty??0;
+  assert.equal(wood.wall.construction,'clt');assert.equal(painted.wall.construction,'framed');assert.equal(painted.wall.bearing,'candidate');
+  assert.equal(qty(wood,'framing_2x4'),0);assert.ok(qty(painted,'framing_2x4')>0&&qty(painted,'drywall_half')>0,'studs and both faces of drywall');
+  assert.ok(qty(painted,'clt_panel')<qty(wood,'clt_panel'),'fewer panels bought');
+  assert.notEqual(painted.e.typical,wood.e.typical);
+});

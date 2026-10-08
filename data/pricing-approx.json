@@ -14,7 +14,7 @@
       "source_type": "industry_report",
       "retrieved": "2026-10-05",
       "published": "2025",
-      "note": "Modeled North American CLT panel price from a prototypical plant model, Q1 2024 to Q4 2024. Includes production and manufacturer margin; excludes transport. Not a transaction price and not Sterling's price."
+      "note": "Modeled North American CLT panel price from a prototypical plant model, Q1 2024 to Q4 2024. Includes production and manufacturer margin; excludes transport. Not a transaction price and not Sterling's price. Re-checked on 2026-10-07: the same figure was still published."
     },
     {
       "id": "ivey-glulam-5-1-8x15-1-8x20",
@@ -24,7 +24,7 @@
       "source_type": "listing",
       "retrieved": "2026-10-06",
       "published": null,
-      "note": "Retailer listing read on the retrieval date; shown out of stock."
+      "note": "Retailer listing read on the retrieval date; shown out of stock. Re-checked on 2026-10-07: the same figure was still published."
     },
     {
       "id": "dunn-glulam-5-1-2x12",
@@ -34,7 +34,7 @@
       "source_type": "listing",
       "retrieved": "2026-10-06",
       "published": null,
-      "note": "Retailer category listing read on the retrieval date; priced per linear foot."
+      "note": "Retailer category listing read on the retrieval date; priced per linear foot. Re-checked on 2026-10-07: the same figure was still published."
     },
     {
       "id": "menards-glulam-16",
@@ -74,7 +74,7 @@
       "source_type": "cost_guide",
       "retrieved": "2026-10-06",
       "published": "2026-03-25",
-      "note": "Retailer article quoting $6 to $34 per linear foot across sizes and grades. Used only as a cross-check, not in any range."
+      "note": "Retailer article quoting $6 to $34 per linear foot across sizes and grades. Used only as a cross-check, not in any range. Re-checked on 2026-10-07: the same figure was still published."
     },
     {
       "id": "lowes-6x6x8-df",
