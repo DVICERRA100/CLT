@@ -1,7 +1,7 @@
 // One deterministic envelope/surface producer for model, supports and comparison.
 // World coordinates and dimensions are inches; surface descriptors precede panels.
 import {createRecessDomains,createOccupiedPlanDomains} from './recess.mjs';
-import {exposedSurfaces,overhangs} from './floor-outlines.mjs';
+import {exposedSurfaces,overhangs,openAirBelow} from './floor-outlines.mjs';
 import {isCustomFootprint,effectiveFootprint,effectiveEnclosure,occupiedRectangles,expandedFootprintRectangles,slabParts,shellAtLevel,hasFloorOutlines,footprintBounds} from './footprint.mjs';
 import {compoundRoof,compoundRoofs,compoundRoofDomains} from './roof-wings.mjs';
 const EPS=1e-8;
@@ -90,6 +90,10 @@ export function createSupportContext(state,options={}){
   // Under a floor that overhangs the one below is covered space on the lower story: supports for the overhang stand there.
   const overhangGeometry=overhangs(s,{wallThickness:t});
   for(const o of overhangGeometry)[...o.covered,...o.edgeBands.map(r=>({...r,overhangEdge:true}))].forEach((r,i)=>{const st=stories[o.storyIndex];occupiedDomains.push({...r,id:`occupied-story-${st.index+1}-overhang-${i+1}`,storyIndex:st.index,ownerStoryIndex:st.index,baseZ:st.baseZ,covered:true,
+    polygon:[[r.x0,r.y0,st.baseZ],[r.x1,r.y0,st.baseZ],[r.x1,r.y1,st.baseZ],[r.x0,r.y1,st.baseZ]],localBounds:s.ridge==='length'?{u0:r.x0,u1:r.x1,v0:r.y0,v1:r.y1}:{u0:r.y0,u1:r.y1,v0:r.x0,v1:r.x1}});});
+  // Open air under a floor that reaches past the two floors below it: only the posts carried down from its overhang
+  // beams stand there (openBelow; no support line for a floor is planned in it).
+  for(const o of openAirBelow(s))o.rects.forEach((r,i)=>{const st=stories[o.storyIndex];occupiedDomains.push({...r,id:`occupied-story-${st.index+1}-open-below-${i+1}`,storyIndex:st.index,ownerStoryIndex:st.index,baseZ:st.baseZ,covered:true,openBelow:true,
     polygon:[[r.x0,r.y0,st.baseZ],[r.x1,r.y0,st.baseZ],[r.x1,r.y1,st.baseZ],[r.x0,r.y1,st.baseZ]],localBounds:s.ridge==='length'?{u0:r.x0,u1:r.x1,v0:r.y0,v1:r.y1}:{u0:r.y0,u1:r.y1,v0:r.x0,v1:r.x1}});});
   const exposedGeometry=exposedSurfaces(s,{wallThickness:t,floorThickness:ft,stories});
   const roofDomains=compound?compoundRoofDomains(topShell,compound,{roofThickness:rt,layup:s.roofPly}):[];

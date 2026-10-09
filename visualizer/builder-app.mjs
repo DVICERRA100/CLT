@@ -23,6 +23,7 @@ import {GLULAM,DEFLECTION} from './beam-sizing.mjs';
 import {resizeHouse,resizeFromWallPush,changeShell,fitShape} from './builder-resize.mjs';
 import {starters,starterProject} from './builder-starters.mjs';
 import {setExposedUse,openTops} from './floor-outlines.mjs';
+import {porchSpec,outlineSetbacks,outlineSetbacksForStories} from './porch-outlines.mjs';
 import {ROOM_USES} from './builder-model.mjs';
 import {stairGeometry,autoPlaceStair,fitStairNear,reshapedStair,reversedStair,turnedStair,stairShapeProblem,straightCeilingIn,STAIR_SHAPES} from './builder-stairs.mjs';
 import {applySliderPatch,withSupportsFrom,sliderSpec,sliderSpecs,endLength,withoutAutoSupports} from './builder-sliders.mjs';
@@ -516,9 +517,10 @@ function objectMenuHTML(){
   const joins=kind!=='exterior'&&names.length===2&&!o.open?'<p class="menu-note">Deleting it joins '+esc(names[0])+' and '+esc(names[1])+' into one room.</p>':'';
   let body='<p class="field-help">From '+dim(o.a[0])+', '+dim(o.a[1])+' to '+dim(o.b[0])+', '+dim(o.b[1])+'</p>';
   if(kind==='exterior'){
-   const edge=enclosureEdges(project().shell).find(e=>e.id===o.exteriorId);
-   body+='<form data-form="exterior"><div class="field-grid">'+field('offset','Push in (+) or out (−)',0)+field('length','Full wall length',edge.length)+'</div>'+submit('Move / resize wall')+'</form>';
-   if(footprintAPI.footprintEdges(project().shell).some(raw=>raw.id===edge.id&&JSON.stringify(raw.start)===JSON.stringify(edge.start)&&JSON.stringify(raw.end)===JSON.stringify(edge.end)))body+='<details><summary>Add a step in this wall</summary><form data-form="step"><div class="field-grid">'+field('start','Step starts at',edge.length*.25)+field('length','Step length',edge.length*.5)+field('depth','Step depth (inward)',24)+'</div>'+submit('Add step')+'</form></details>';
+   // An upper floor with its own outline has its own outside walls (floor outlines, porch-outlines.mjs).
+   const here=shellAtLevel(project().shell,floor().level),edge=enclosureEdges(here).find(e=>e.id===o.exteriorId)??{id:o.exteriorId,length:len,start:o.a,end:o.b};
+   body+='<form data-form="exterior"><div class="field-grid">'+field('offset','Push in (+) or out (−)',0)+(floor().level===1?field('length','Full wall length',edge.length):'')+'</div>'+submit(floor().level===1?'Move / resize wall':'Move wall')+'</form>';
+   if(footprintAPI.footprintEdges(here).some(raw=>raw.id===edge.id&&JSON.stringify(raw.start)===JSON.stringify(edge.start)&&JSON.stringify(raw.end)===JSON.stringify(edge.end)))body+='<details><summary>Add a step in this wall</summary><form data-form="step"><div class="field-grid">'+field('start','Step starts at',edge.length*.25)+field('length','Step length',edge.length*.5)+field('depth','Step depth (inward)',24)+'</div>'+submit('Add step')+'</form></details>';
   }else if(!o.open){
    body+='<form data-form="moveWall"><div class="field-grid">'+field('dx','Move X by',0)+field('dy','Move Y by',0)+'</div>'+submit('Move wall')+'</form><form data-form="stretch"><div class="field-grid">'+select('end','End',{a:'Start',b:'End'},'b')+field('position','Move that end to '+(o.a[1]===o.b[1]?'X':'Y'),o.a[1]===o.b[1]?o.b[0]:o.b[1])+'</div>'+submit('Stretch')+'</form><form data-form="split" class="inline-form">'+input('split','Split at %',50,'type="number" min="1" max="99" step="any"')+submit('Split')+'</form>';
   }
@@ -753,7 +755,8 @@ function categoryHTML(){
  if(category==='porch'){
   let h='<h2>Porch</h2>';
   for(const end of ['front','back']){
-   const r=s.recess[end],len=endLength(s);
+   // A balcony open to the sky is floor outlines; porchSpec reads it like a setback (porch-outlines.mjs).
+   const r=porchSpec(s,end),len=endLength(s);
    h+='<section class="porch-end"><h3>'+(end==='front'?'Front':'Back')+'</h3><div class="tiles three">'+tile('data-set="porch-'+end+':none"','None',!r,porchIcon('none',end))+tile('data-set="porch-'+end+':full"','Full width',Boolean(r&&!r.segment),porchIcon('full',end))+tile('data-set="porch-'+end+':part"','Part width',Boolean(r?.segment),porchIcon('part',end))+'</div>';
    if(r){
     h+=slider('recessDepth-'+end,'Depth',r.depth,{min:12,max:Math.max(24,Math.min(144,(s.ridge==='length'?s.length:s.width)/2)),step:1});
@@ -824,9 +827,13 @@ function porchBelowCard(end,r,stories){
  const enclosed=Boolean(r.startFloor);
  let h='<p class="mini-label">Below it</p><div class="segmented card-switch" role="group" aria-label="Below the setback"><button data-set="below-'+end+':open" aria-pressed="'+!enclosed+'">Open porch</button><button data-set="below-'+end+':enclosed" aria-pressed="'+enclosed+'">Rooms, balcony above</button></div>';
  if(!enclosed)return h;
+ // The balcony stays under the main roof between the side walls, or is open to the sky: then it is the floor's own
+ // outline, an open top like any other (a deck or a low roof, its walls shaped on the plan).
+ const sky=Boolean(r.outline),custom=!sky&&outlineSetbacks(project().shell).custom;
+ h+='<p class="mini-label">Balcony</p><div class="segmented card-switch" role="group" aria-label="Over the balcony"><button data-set="sky-'+end+':roofed" aria-pressed="'+!sky+'">Under the roof</button><button data-set="sky-'+end+':open" aria-pressed="'+sky+'"'+(custom?' disabled title="An upper floor has its own outline; use Match floor 1 in the Floors step first"':'')+'>Open to the sky</button></div>';
  if(stories>2)h+='<p class="mini-label">Steps back on</p><div class="tiles four">'+s_range(2,stories).map(n=>tile('data-set="stepback-'+end+':'+n+'"','Floor '+n,r.startFloor===n,balconyIcon(n,stories))).join('')+'</div>';
  const below=r.startFloor===2?'The ground floor keeps':'Floors 1–'+(r.startFloor-1)+' keep';
- return h+'<p class="note">'+below+' this end; floor '+r.startFloor+' steps back and its balcony sits on top of the rooms below.</p>';
+ return h+'<p class="note">'+below+' this end; floor '+r.startFloor+' steps back and its balcony sits on top of the rooms below'+(sky?', open to the sky: shape it on the plan, or make it a roof in the Floors step.':'.')+'</p>';
 }
 const s_range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 // Floor outlines. On an upper floor's plan, dragging an outside wall shapes that floor alone: smaller than the floor
@@ -837,8 +844,20 @@ function floorOutlinesHTML(){
  const s=project().shell;if(s.storyHeights.length<2)return '';
  return '<h3>Floor outlines</h3><p class="note">On the plan, drag an outside wall of floor 2 or above in or out to make that floor smaller or bigger than the floor below.</p>'+
   (s.floorOutlines??[]).map(f=>'<div class="button-row"><span class="mini-label">Floor '+f.level+' has its own outline</span><button type="button" data-floor-match="'+f.level+'">Match floor 1</button></div>').join('')+
-  openTops(s,{wallThickness:WALL_IN[s.wallPly]??4.125}).map(a=>'<p class="mini-label">Open top of floor '+a.level+' · '+Math.round(a.areaIn2/144)+' ft²</p><div class="segmented card-switch" role="group" aria-label="Open top of floor '+a.level+'">'+
-   '<button data-open-top="'+esc(a.id)+':balcony" aria-pressed="'+(a.use==='balcony')+'">Balcony</button><button data-open-top="'+esc(a.id)+':roof" aria-pressed="'+(a.use==='roof')+'">Roof</button></div>').join('');
+  openTops(s,{wallThickness:WALL_IN[s.wallPly]??4.125}).map(a=>'<p class="mini-label">Open top of floor '+a.level+' · '+Math.round(a.areaIn2/144)+' ft²</p>'+openTopSwitch(a)+
+   (a.pitch!==null?slider('lowroof:'+a.id+':pitch','Steepness',a.pitch,{min:1,max:6,step:.5,fmt:pitchText,limits:['Gentle','Steeper']}):'')+openTopNote(a)).join('');
+}
+// An open top is a balcony, a flat roof or a sloped roof (a shed falling away from the floor above); a slope needs the
+// open top to lie along one wall of the floor above.
+function openTopSwitch(a){
+ const use=a.use==='balcony'?'balcony':a.pitch!==null?'sloped':'roof',b=(v,label,extra='')=>'<button data-open-top="'+esc(a.id)+':'+v+'" aria-pressed="'+(use===v)+'"'+extra+'>'+label+'</button>';
+ return '<div class="segmented card-switch" role="group" aria-label="Open top of floor '+a.level+'">'+b('balcony','Balcony')+b('roof','Flat roof')+
+  b('sloped','Sloped roof',a.slopeable?'':' disabled title="A sloped roof needs the open top along one wall of the floor above"')+'</div>';
+}
+function openTopNote(a){
+ if(a.use==='balcony')return '<p class="note">Floor '+(a.level+1)+' opens onto it; it has a railing along its open edges.</p>';
+ if(a.pitch===null)return '<p class="note">A flat roof over floor '+a.level+(a.slopeable?'.':'; a sloped one needs the open top along one wall of floor '+(a.level+1)+'.')+'</p>';
+ return '<p class="note">Falls away from floor '+(a.level+1)+'’s wall, '+dim(a.slope.riseIn)+' higher there than at the edge; floor '+a.level+'’s walls rise to meet it.</p>';
 }
 function reshapeWith(shell,label){
  const r=changeShell(project(),shell);lastReshape={trimmed:r.trimmed,removed:r.removed,lostOpenings:r.lostOpenings};changedKeys=['floorOutlines'];
@@ -847,14 +866,14 @@ function reshapeWith(shell,label){
 function floorOutlineDrag(c){reshapeWith(footprintAPI.pushFloorOutlineWall(withoutAutoSupports(project().shell),c.level,c.id,c.offsetIn),'Floor '+c.level+' outline');}
 function matchFloor(level){reshapeWith(footprintAPI.matchGroundOutline(withoutAutoSupports(project().shell),level),'Floor '+level+' → match floor 1');}
 function openTopCard(piece,close,details){
- const roof=piece.exposedUse==='roof',id=piece.exposedAreaId,below=Number(/^open-floor-(\d+)/.exec(id)?.[1]??1);
+ const id=piece.exposedAreaId,s=project().shell,a=openTops(s,{wallThickness:WALL_IN[s.wallPly]??4.125}).find(x=>x.id===id);
+ const below=Number(/^open-floor-(\d+)/.exec(id)?.[1]??1),roof=a?a.use==='roof':piece.exposedUse==='roof';
  return '<header><strong>'+(roof?'Low roof':'Balcony')+'</strong><small>on top of floor '+below+'</small>'+close+'</header>'+
-  '<div class="segmented card-switch" role="group" aria-label="Open top"><button data-open-top="'+esc(id)+':balcony" aria-pressed="'+!roof+'">Balcony</button><button data-open-top="'+esc(id)+':roof" aria-pressed="'+roof+'">Roof</button></div>'+
-  '<p class="menu-note">'+(roof?'A flat roof over floor '+below+'.':'Floor '+(below+1)+' opens onto it; it has a railing along its open edges.')+'</p>'+(builderView?'<div class="menu-actions"><span class="push"></span>'+details+'</div>':'');
+  (a?openTopSwitch(a)+openTopNote(a).replace('class="note"','class="menu-note"'):'')+(builderView?'<div class="menu-actions"><span class="push"></span>'+details+'</div>':'');
 }
 function setOpenTop(spec){
  const at=spec.lastIndexOf(':'),id=spec.slice(0,at),use=spec.slice(at+1),s=project().shell,shell=setExposedUse(s,id,use,{wallThickness:WALL_IN[s.wallPly]??4.125});if(shell===s)return;
- changedKeys=['floorOutlines'];edited(()=>session.replace(applyBuilderCommand(project(),{type:'setShell',shell}),{allowAutomatic:true}),{auto:true,label:use==='roof'?'Open top → Roof':'Open top → Balcony'});
+ changedKeys=['floorOutlines'];edited(()=>session.replace(applyBuilderCommand(project(),{type:'setShell',shell}),{allowAutomatic:true}),{auto:true,label:'Open top → '+({roof:'Flat roof',sloped:'Sloped roof'}[use]??'Balcony')});
 }
 // Turn a design patch into a full shell, keeping every other value.
 function tilePatch(spec){
@@ -863,6 +882,19 @@ function tilePatch(spec){
  if(key==='stories'){const n=Number(value);return {storyHeights:Array.from({length:n},(_,i)=>s.storyHeights[i]??s.storyHeights.at(-1))};}
  if(key==='roof')return value==='flat'?{roof:'flat',pitch:0}:{roof:value,pitch:s.pitch||6};
  if(key==='ridge')return {ridge:value};
+ // A balcony open to the sky (floor outlines) keeps its own kind through the porch tiles; Open porch and Under the roof
+ // turn it back into a setback (shell.recess), and Open to the sky turns a balcony under the roof into floor outlines.
+ const end0=/^(?:porch|below|stepback|sky)-(front|back)$/.exec(key)?.[1],cur=end0?porchSpec(s,end0):null;
+ if(cur?.outline){
+  const sky={depth:cur.depth,segment:cur.segment,startFloor:cur.startFloor};
+  if(key.startsWith('porch-'))return {['outlineSetback-'+end0]:value==='none'?null:{...sky,segment:value==='part'?(cur.segment??{start:0,width:Math.round(endLength(s)/2)}):null}};
+  if(key.startsWith('stepback-'))return {['outlineSetback-'+end0]:{...sky,startFloor:Number(value)}};
+  if(key.startsWith('below-')&&value==='enclosed'||key.startsWith('sky-')&&value==='open')return {};
+  const recess=copy(s.recess);recess[end0]={depth:cur.depth,segment:cur.segment?{...cur.segment}:null,balconyFloor:value==='open'?null:cur.startFloor,accessRequired:true,...(value==='open'?{}:{startFloor:cur.startFloor})};
+  return {['outlineSetback-'+end0]:null,recess};
+ }
+ if(key.startsWith('sky-')){const recess=copy(s.recess),r=recess[end0];if(!r?.startFloor)throw Error('Choose rooms below the porch first');if(value!=='open')return {};
+  recess[end0]=null;return {recess,['outlineSetback-'+end0]:{depth:r.depth,segment:r.segment?{...r.segment}:null,startFloor:r.startFloor}};}
  const porch=/^porch-(front|back)$/.exec(key);
  if(porch){const end=porch[1],r=s.recess[end],recess={...copy(s.recess)};recess[end]=value==='none'?null:{depth:r?.depth??72,segment:value==='part'?(r?.segment??{start:0,width:Math.round(endLength(s)/2)}):null,balconyFloor:r?.balconyFloor??null,accessRequired:r?.accessRequired??true,...(r?.startFloor?{startFloor:r.startFloor}:{})};return {recess};}
  // What is under the setback: an open porch through every floor, or the ground floor's rooms with a balcony on top.
@@ -899,12 +931,17 @@ function setStories(n){
  const p=project(),extra=p.architecture.floors.filter(f=>f.level>n),rooms=extra.reduce((k,f)=>k+f.rooms.filter(r=>r.use||!/^Room \d+$/.test(r.name)).length,0);
  let next=p;
  for(const f of extra){for(const key of ['zones','columns'])for(const o of [...f[key]])next=applyBuilderCommand(next,{type:'remove',level:f.level,id:o.id});for(const w of f.walls.filter(w=>w.source!=='exterior'&&w.open!=='auto'))try{next=applyBuilderCommand(next,{type:'remove',level:f.level,id:w.id});}catch{}}
- const shell=withoutAutoSupports(next.shell);shell.storyHeights=Array.from({length:n},(_,i)=>shell.storyHeights[i]??shell.storyHeights.at(-1));
+ // Floors that go away take their own outlines with them (the house is back to one outline when none is left).
+ // A balcony open to the sky steps back on the new top floor at most, and becomes an open porch at one floor.
+ let shell=withoutAutoSupports(next.shell);const sky=outlineSetbacksForStories(shell,n);
+ if(sky)shell=sky;else{for(const l of (shell.floorOutlines??[]).map(f=>f.level).filter(l=>l>n).reverse())shell=footprintAPI.matchGroundOutline(shell,l);
+  shell.storyHeights=Array.from({length:n},(_,i)=>shell.storyHeights[i]??shell.storyHeights.at(-1));}
  for(const end of ['front','back']){const r=shell.recess[end];if(!r)continue;
   // A balcony over rooms needs a floor above them: it moves down to the new top floor, and with one floor left the
   // setback goes back to an open porch.
   if(r.startFloor>n){if(n>1)r.startFloor=r.balconyFloor=n;else{delete r.startFloor;r.balconyFloor=null;}}else if(r.balconyFloor>n)r.balconyFloor=null;}
- next=applyBuilderCommand(next,{type:'setShell',shell});const before=next;next=addMissingStairs(next);const stairAdded=next!==before;changedKeys=['storyHeights'];if(level>n)level=n;edited(()=>session.replace(next,{allowAutomatic:true}),{auto:true,label:n+(n===1?' floor':' floors')});maybeFit();
+ const reshaped=Boolean(sky)||(next.shell.floorOutlines??[]).length!==(shell.floorOutlines??[]).length;
+ next=reshaped?changeShell(next,shell).project:applyBuilderCommand(next,{type:'setShell',shell});const before=next;next=addMissingStairs(next);const stairAdded=next!==before;changedKeys=['storyHeights'];if(level>n)level=n;edited(()=>session.replace(next,{allowAutomatic:true}),{auto:true,label:n+(n===1?' floor':' floors')});maybeFit();
  if(stairAdded)toast('Added a stair up to floor '+n+'. Select it to turn or move it.');
  else if(extra.length&&(rooms||extra.some(f=>f.walls.some(w=>w.source!=='exterior'))))toast('Removed floor'+(extra.length>1?'s ':' ')+extra.map(f=>f.level).join(' and ')+(rooms?' and its '+rooms+' room'+(rooms===1?'':'s'):'')+'.');
 }
@@ -915,6 +952,7 @@ function describePatch(patch){
  const k=Object.keys(patch),v=patch[k[0]];
  if(k.includes('length')&&k.includes('width'))return 'Size → '+dim(patch.length)+' × '+dim(patch.width);
  const wing=roofWingWords(project().shell,k[0],v,{pitchText,dim});if(wing)return wing;
+ if(k[0].startsWith('lowroof:'))return 'Low roof steepness → '+pitchText(v);
  const words={length:'Length',width:'Width',pitch:'Steepness',eaveOverhang:'Eaves',rakeOverhang:'Gable ends'};
  if(words[k[0]])return words[k[0]]+' → '+(k[0]==='pitch'?pitchText(v):dim(v));
  if(k[0]==='roof')return 'Roof → '+v[0].toUpperCase()+v.slice(1);
@@ -922,12 +960,13 @@ function describePatch(patch){
  if(k[0]==='recess')return 'Changed the porch';
  if(/^height\d+$/.test(k[0]))return 'Floor '+(Number(k[0].slice(6))+1)+' ceiling → '+dim(v);
  if(/^recess/.test(k[0]))return 'Changed the porch';
+ if(k.some(x=>x.startsWith('outlineSetback-')))return 'Changed the balcony';
  return 'Changed the house';
 }
 function commitDesign(patch){
  changedKeys=Object.keys(patch);
  const next=sizedProject(patch);editLabel=describePatch(patch);edited(()=>session.replace(next,{allowAutomatic:true}),{auto:true});movedKeys=Object.keys(patch);
- if(['length','width','storyHeights','roof','ridge'].some(k=>k in patch)||Object.keys(patch).some(k=>/^(height|recess)/.test(k)))maybeFit();
+ if(['length','width','storyHeights','roof','ridge'].some(k=>k in patch)||Object.keys(patch).some(k=>/^(height|recess|outlineSetback)/.test(k)))maybeFit();
  const note=reshapeNote();if(note)toast(note[0].toUpperCase()+note.slice(1));
 }
 // Live preview while a slider moves: rebuild with the current construction; commit on release.
@@ -1209,6 +1248,9 @@ function revealNewSupports(p){
  // Porch posts are announced as porch posts; they stand outside, so no look inside is needed.
  const porch=added.filter(a=>a.id.startsWith('auto-porch-'));
  if(porch.length===added.length){const ends=[...new Set(porch.map(a=>a.id.split('-')[2]))];toast('Added posts at the '+ends.join(' and ')+' porch to hold up its roof',{undo:false,followUp:true,action:{name:'show-support:'+supportKey(porch[0]),label:'Show'}});return;}
+ // Overhang beams and posts stand outside under the overhang, so they too are announced in words without a look inside.
+ const overhang=added.filter(a=>a.id.startsWith('auto-setback-overhang-'));
+ if(overhang.length===added.length){const floors=[...new Set(overhang.map(a=>/-f(\d+)-/.exec(a.id)?.[1]))].join(' and '),posts=overhang.reduce((n,a)=>n+a.columns.length,0);toast('Added '+(overhang.length===1?'a beam':overhang.length+' beams')+' and '+posts+' post'+(posts===1?'':'s')+' under the floor '+floors+' overhang to hold it up',{undo:false,followUp:true,action:{name:'show-support:'+supportKey(overhang[0]),label:'Show'}});return;}
  const house=added.filter(a=>!a.id.startsWith('auto-porch-')),first=house[0],lvl=builderSupportLevel(p,first);
  // Say what went where, floor by floor: posts stand on the floor they are drawn on.
  const levels=[...new Set(house.map(a=>builderSupportLevel(p,a)))].sort((a,b)=>a-b);
@@ -1259,7 +1301,7 @@ const canonical=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Arr
 let guidancePending=false;
 function renderGuidance(){if(document.activeElement?.matches?.('input,select,textarea')){guidancePending=true;return;}guidancePending=false;renderHouse();}
 document.addEventListener('focusout',()=>{if(guidancePending)setTimeout(()=>{if(guidancePending)renderGuidance();},0);});
-const categoryKeys={size:k=>k==='length'||k==='width',floors:k=>/^height\d+$/.test(k),roof:k=>['pitch','eaveOverhang','rakeOverhang'].includes(k)||k.startsWith('wing:'),porch:k=>/^recess/.test(k)};
+const categoryKeys={size:k=>k==='length'||k==='width',floors:k=>/^height\d+$/.test(k)||k.startsWith('lowroof:'),roof:k=>['pitch','eaveOverhang','rakeOverhang'].includes(k)||k.startsWith('wing:'),porch:k=>/^recess/.test(k)};
 function requestSweeps(){
  sweepWorker?.terminate();sweepWorker=null;const p=project(),signature=builderSignature(p),id=++sweepId;
  const rank=k=>changedKeys.includes(k)||movedKeys.includes(k)?0:categoryKeys[category]?.(k)?1:2;
@@ -1357,7 +1399,7 @@ function openPackage({keepReceipt=false}={}){
  if(openings.length)h+='<section><h2>Doors and windows</h2><table><thead><tr><th>Floor</th><th>Type</th><th>Width × height</th><th>Sill</th><th>Over it</th></tr></thead><tbody>'+openings.map(({fl,o})=>{const hd=q.openings?.headers?.find(x=>x.openingId===o.id),inch2=v=>Math.round(v*1000)/1000+'″';return '<tr><td>'+fl.level+'</td><td>'+styleName(o)+'</td><td>'+dim(o.width)+' × '+dim(o.height)+'</td><td>'+(o.kind==='window'?dim(o.sill):'—')+'</td><td>'+(hd?(hd.framing?'Flat framed header':hd.ok?'Glulam header '+inch2(hd.widthIn)+' × '+inch2(hd.depthIn)+' (preliminary)':'No header fits'):'—')+'</td></tr>';}).join('')+'</tbody></table><p class="field-help">Doors, windows and garage doors are machined out of the wall panels, which are still ordered whole. Header sizes are preliminary; an engineer confirms them and the panel around each opening.</p></section>';
   // Beams and posts, sized from the loads they carry.
  let sized=[];try{sized=sizeSupports(p,{...defaultLoads,...Object.fromEntries(Object.entries(s.supportLayout.loads??{}).filter(([,v])=>v!==null&&v!==undefined))}).report;}catch{}
- const inchText=v=>{const e=Math.round(v*8);return Math.floor(e/8)+['','⅛','¼','⅜','½','⅝','¾','⅞'][e%8]+'″';},where=x=>({ridge:'Ridge',header:'Stairwell edge',porch:'Porch',beam:x.supportedFloor==='roof'?'Under the roof':'Under floor '+x.supportedFloor}[x.kind]);
+ const inchText=v=>{const e=Math.round(v*8);return Math.floor(e/8)+['','⅛','¼','⅜','½','⅝','¾','⅞'][e%8]+'″';},where=x=>x.overhang?'Under the floor '+x.supportedFloor+' overhang':({ridge:'Ridge',header:'Stairwell edge',porch:'Porch',beam:x.supportedFloor==='roof'?'Under the roof':'Under floor '+x.supportedFloor}[x.kind]);
  if(sized.length)h+='<section><h2>Beams and posts</h2><table><thead><tr><th>Where</th><th>Glulam beam</th><th>Longest span</th><th>Load</th><th>Posts</th></tr></thead><tbody>'+sized.map(x=>'<tr><td>'+where(x)+' · floor '+x.level+'</td><td>'+inchText(x.widthIn)+' × '+inchText(x.depthIn)+(x.ok?'':' <strong>over limit</strong>')+'</td><td>'+(x.spanIn>0?dim(x.spanIn):'on walls')+'</td><td class="num">'+num(x.totalPlf,0)+' lb/ft</td><td>'+(x.posts.length?x.posts.map(q=>inchText(q.widthIn)+' × '+inchText(q.depthIn)+' ('+num(q.loadLb/1000,1)+'k lb)').join(', '):'none')+'</td></tr>').join('')+'</tbody></table><p class="field-help">Preliminary sizes from basic mechanics with the assumptions below; an engineer confirms them and designs the connections.</p></section>';
  h+='<section><h2>Parts</h2><table><thead><tr><th class="num">Qty</th><th>Sterling CLT panel</th><th>Product</th><th>Panel size</th></tr></thead><tbody>'+order.map(g=>'<tr><td class="num">'+g.count+'</td><td>'+esc(layups[g.layup]??g.layup)+'</td><td>'+esc(g.sku)+'</td><td>'+dim(g.width)+' × '+dim(g.length)+'</td></tr>').join('')+'</tbody></table><table style="margin-top:10px"><tbody><tr><td>CLT installed</td><td class="num">'+num(q.clt.installedFt2,0)+' ft²</td></tr>'+(q.openings?.cutoutFt2>0?'<tr><td>Taken out of those panels for openings</td><td class="num">'+num(q.openings.cutoutFt2,0)+' ft²</td></tr>':'')+(q.framing.partitionAreaFt2>0?'<tr><td>Stud partition walls</td><td class="num">'+num(q.framing.partitionAreaFt2,0)+' ft²</td></tr>':'')+(beams||posts?'<tr><td>Beams · posts (sizes above)</td><td class="num">'+beams+' · '+posts+'</td></tr>':'')+'</tbody></table></section>';
  const cost=priceData?estimateBuilt(p,b,priceData):null;if(cost)h+=priceSectionHTML(cost,priceData);
@@ -1546,6 +1588,8 @@ function submitForm(form){
  if(f==='split'){command({type:'splitWall',...at,t:nValue(form,'split')/100});return;}
  if(f==='step'){command({type:'setShell',shell:addFootprintStep(project().shell,o.exteriorId,{startIn:dValue(form,'start'),lengthIn:dValue(form,'length'),depthIn:dValue(form,'depth')})});return;}
  if(f==='exterior'){
+  // An upper floor's outside wall moves that floor's own outline (floor outlines), like dragging it on the plan.
+  if(at.level>1){const offset=dValue(form,'offset');if(offset)floorOutlineDrag({level:at.level,id:o.exteriorId,offsetIn:offset});return;}
   const offset=dValue(form,'offset'),len=dValue(form,'length'),edge=enclosureEdges(project().shell).find(e=>e.id===o.exteriorId);
   // Compute both shell changes before one commit so Move/resize remains atomic.
   let p=project();if(offset){const {pushEnclosureWall}=footprintAPI;p=applyBuilderCommand(p,{type:'setShell',shell:pushEnclosureWall(p.shell,o.exteriorId,offset)});}

@@ -76,13 +76,16 @@ test('a bigger upper floor overhangs: it builds its walls past the floor below, 
   assert.doesNotThrow(()=>autoBuild(q,catalog,joints,spans));
 });
 
-test('per-floor outlines follow resizes and outline edits, and an outline tile resets every floor to the new shape',()=>{
+test('per-floor outlines follow resizes and outline edits; an outline tile keeps a floor stepped back at an end and resets any other floor shape',()=>{
   const q=house(rect(0,0,360,216),[[2,rect(0,0,264,216)]]),r=resizeHouse(q,{length:400});
   assert.equal(r.shell.length,400);assert.ok(xs(r.shell.floorOutlines[0].vertices)[1]>264&&xs(r.shell.floorOutlines[0].vertices)[1]<400,'floor 2 grows with the house');
   assert.equal(footprintPreset(q.shell,'l').floorOutlines,undefined);
   const pushed=pushFootprintWall(q.shell,'exterior-wall-4',-24);
   assert.deepEqual(xs(pushed.floorOutlines[0].vertices),[24,288],'floors keep their place when the ground floor grows to the front');assert.equal(pushed.length,384);
-  assert.equal(fitShape(q,'l').project.shell.floorOutlines,undefined);
+  // Floor 2 stepped back at the back end is a balcony open to the sky (porch-outlines.mjs): the L keeps it, like a
+  // balcony under the roof. Any other floor shape (here an overhang) goes with the new outline.
+  const l=fitShape(q,'l').project.shell;assert.ok(l.footprint.vertices.length>4);assert.deepEqual(l.floorOutlines.map(f=>f.level),[2]);
+  assert.equal(fitShape(house(rect(0,0,300,216),[[2,rect(0,0,360,216)]]),'l').project.shell.floorOutlines,undefined);
 });
 
 test('an upper floor drawn the same as the ground floor builds exactly as a house without per-floor outlines',()=>{
@@ -114,12 +117,12 @@ test('the owner can make an open top a low roof instead: same panels, no railing
   assert.throws(()=>validate({...q.shell,floorOutlines:[{...q.shell.floorOutlines[0],lowRoofs:[]}]}),/low roofs/);
 });
 
-test('an overhang gets a beam under each of its open edges and a post at each outer corner, and builds',()=>{
+test('an overhang gets a beam under each of its open edges, a post at each outer corner and one under the ridge post, and builds',()=>{
   const q=house(rect(0,0,300,216),[[2,rect(0,0,360,216)]]),r=autoBuild(q,catalog,joints,spans),list=r.project.shell.supportLayout.assemblies;
   assert.equal(r.buildable,true);
   const edge=list.filter(a=>a.id.startsWith('auto-setback-overhang-f2'));assert.equal(edge.length,3,'both sides and the end');
   const posts=edge.flatMap(a=>a.columns.map(c=>a.axis==='length'?[c.at,a.position]:[a.position,c.at]));
-  assert.deepEqual(posts.map(p=>p.map(Math.round)).sort(),[[357,213],[357,3]].sort(),'one post at each outer corner');
+  assert.deepEqual(posts.map(p=>p.map(Math.round)).sort(),[[357,213],[357,3],[357,108]].sort(),'a post at each outer corner, and under the ridge post on the gable wall above');
   assert.ok(edge.every(a=>a.supportedFloor===2));assert.ok(!list.some(a=>a.id.endsWith('-below')),'nothing stacked into thin air');
   const m=r.built.model;assert.ok(pieces(m,'floor',0).some(x=>span([x],0)[1]>=360-1e-6),'the slab reaches the overhang\'s outer face');
 });
@@ -188,4 +191,108 @@ test('a hip L with a balcony over rooms on floor 2 builds with its wing roof fra
   const q=changeShell(p,sh).project,b=buildBuilderProject(q,catalog,joints);
   assert.ok(b.quantities.timber.hipFraming.compound,'the wing roof is framed');assert.ok(b.model.pieces.some(x=>x.application==='balcony'));
   assert.equal(autoBuild(q,catalog,joints,spans).buildable,true);
+});
+
+const overhangBeams=r=>r.project.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-'));
+test('overhang beams are sized for the floor and the wall they carry, with posts along the way only where no beam within the headroom can span',async()=>{
+  const {sizeSupports,loadsFor,areaLoads,maxDepthFor}=await import('./builder-sizing.mjs'),{overhangSpanLimitIn}=await import('./overhang-loads.mjs');
+  // A 4 ft overhang along the whole 40 ft side of a house.
+  const q=house(rect(0,0,480,240),[[2,rect(0,0,480,288)]],{length:480,width:288}),r=autoBuild(q,catalog,joints,spans);assert.equal(r.buildable,true);
+  const {report}=sizeSupports(r.project,loadsFor(r.project)),long=overhangBeams(r).find(a=>a.axis==='length'),x=report.find(x=>x.id===long.id);
+  assert.ok(x.overhang&&x.ok,'sized and within its limits');assert.ok(x.wallPlf>0&&x.carriedPlf>0,'it carries the wall above and the roof on that wall');
+  assert.ok(x.totalPlf>areaLoads(r.project.shell,2,loadsFor(r.project)).totalPsf*x.tributaryIn/12+x.wallPlf,'more than the floor strip alone');
+  const limit=overhangSpanLimitIn({totalPlf:x.totalPlf,livePlf:x.livePlf,kind:'floor',maxDepthIn:maxDepthFor(r.project,long,1)});
+  assert.ok(limit<long.end-long.start,'no beam within the headroom spans the whole 40 ft side');
+  assert.ok(long.columns.some(c=>/-span-\d+$/.test(c.id)),'so posts stand along the way');assert.ok(x.spanIn<=limit,'and every span is within reach');
+  assert.equal(x.widthIn,5.125,'the beam stays in the band under the wall: deeper, not wider');assert.ok(x.posts.every(p=>Math.min(p.widthIn,p.depthIn)===5.125));
+  // The short ends need none, and the receipt says so in words.
+  assert.ok(overhangBeams(r).filter(a=>a!==long).every(a=>!a.columns.some(c=>/-span-/.test(c.id))));
+  const d=r.decisions.find(d=>d.title.startsWith('Overhang beams and posts'));assert.ok(d&&/Floor 2 overhang · 3 beams/.test(d.value)&&/along the way/.test(d.note),'a plain receipt');
+});
+
+test('posts along an overhang keep clear of a door in the wall beside it',()=>{
+  const q=house(rect(0,0,480,240),[[2,rect(0,0,480,288)]],{length:480,width:288}),plain=autoBuild(q,catalog,joints,spans);
+  const at=overhangBeams(plain).find(a=>a.axis==='length').columns.find(c=>/-span-/.test(c.id)).at;
+  const door=applyBuilderCommand(q,{type:'addOpening',level:1,kind:'door',point:[at,240]}),r=autoBuild(door,catalog,joints,spans),o=getFloor(r.project,1).openings.find(o=>o.kind==='door'&&Math.abs(o.center[1]-240)<1);
+  assert.ok(o,'the door is in the wall under the overhang');assert.equal(r.buildable,true);
+  const posts=overhangBeams(r).find(a=>a.axis==='length').columns.filter(c=>/-span-/.test(c.id));
+  assert.ok(posts.length&&posts.every(c=>Math.abs(c.at-o.center[0])>=o.width/2+18-1e-6),'a walkway is left in front of the door');
+  assert.ok(!overhangBeams(r).some(a=>a.columns.some(c=>/-mid-/.test(c.id))),'the posts placed along the way are enough on their own');
+});
+
+test('a floor that reaches past the two floors below carries its overhang posts down to the ground',()=>{
+  for(const [name,q] of [['floor 3 past floors 1 and 2',house(rect(0,0,300,216),[[2,rect(0,0,300,216)],[3,rect(0,0,360,216)]],{n:3})],
+    ['floor 2 and floor 3 each reaching further',house(rect(0,0,300,216),[[2,rect(0,0,330,216)],[3,rect(0,0,360,216)]],{n:3})]]){
+    const r=autoBuild(q,catalog,joints,spans),list=overhangBeams(r);assert.equal(r.buildable,true,name);
+    const top=list.filter(a=>a.supportedFloor===3&&a.columns.length),ties=list.filter(a=>/-down-1$/.test(a.id));
+    assert.ok(top.length&&ties.length===top.length,name+': each floor 3 overhang beam with posts has a tie on the ground floor under it');
+    for(const a of top){const tie=ties.find(b=>b.id===a.id+'-down-1');assert.ok(tie&&tie.supportedFloor===2&&tie.position===a.position,name);
+      assert.deepEqual(tie.columns.map(c=>c.at),a.columns.map(c=>c.at),name+': its posts stand on posts of their own');}
+    const m=r.built.model,cols=m.supports.members.filter(b=>b.kind==='column'&&b.assemblyId.includes('-down-1'));
+    assert.ok(cols.length&&cols.every(b=>Math.abs(b.bounds.z0)<1e-6),name+': the lowest posts stand on the ground');
+  }
+});
+
+const lowRoofHouse=(extra={})=>house(rect(0,0,360,216),[[2,rect(0,0,264,216),extra]]);
+test('a low roof can slope: a gentle shed falling away from the wall above, its side walls rising to meet it',async()=>{
+  const {setLowRoofPitch,LOW_ROOF_PITCH}=await import('./floor-outlines.mjs');
+  const q=lowRoofHouse(),[top]=openTops(q.shell,{wallThickness:4.125});assert.equal(top.slopeable,true);assert.equal(top.pitch,null);
+  const sloped=setExposedUse(q.shell,top.id,'sloped',{wallThickness:4.125});
+  assert.deepEqual(sloped.floorOutlines[0].lowRoofPitch,{'exterior-wall-1':3,'exterior-wall-2':3,'exterior-wall-3':3},'a gentle 3 in 12 by default');
+  assert.doesNotThrow(()=>validate(sloped));assert.equal(openTops(sloped,{wallThickness:4.125})[0].pitch,LOW_ROOF_PITCH.default);
+  const p=applyBuilderCommand(q,{type:'setShell',shell:sloped}),m=buildBuilderProject(p,catalog,joints).model,t=4.125;
+  const z=m.stories[0].floorTopZ,low=pieces(m,'balcony',0).filter(x=>x.exposedUse==='roof'&&x.lowRoofPitch===3);assert.ok(low.length,'sloped CLT panels');
+  const at=x=>Math.max(...low.flatMap(q=>q.polygon.filter(p=>Math.abs(p[0]-x)<1e-6).map(p=>p[2])));
+  assert.ok(Math.abs(at(360-t)-z)<1e-6,'level with the slab at the floor below\'s end wall');assert.ok(Math.abs(at(264)-(z+3/12*(360-t-264)))<1e-6,'higher by 3 in 12 at floor 2\'s wall');
+  assert.ok(low.every(x=>x.lengthAxis[2]>0&&Math.abs(x.lengthAxis[0])>.9),'the panels run down the slope');assert.equal(m.guardOutlines.length,0,'a roof has no railing');
+  // The floor below's side walls rise with it; nothing else of floor 1 is taller than its slab.
+  assert.ok(pieces(m,'wall',0).every(x=>x.polygon.every(p=>p[2]<=z+1e-6)),'the walls below keep their height');
+  const side=pieces(m,'gable',0);
+  assert.ok(side.length&&side.every(x=>x.polygon.every(p=>p[1]===0||p[1]===216)),'a CLT infill on top of the two side walls only');
+  assert.ok(side.every(x=>x.regionId.includes('low-roof-infill')&&Math.min(...x.polygon.map(p=>p[2]))>=z-1e-6));
+  assert.ok(Math.abs(Math.max(...side.flatMap(x=>x.polygon.map(p=>p[2])))-at(264))<1e-6,'they reach the roof at floor 2\'s wall');
+  // Panels stay honest: Sterling CLT, priced as panels; it still builds.
+  assert.ok(low.every(x=>x.layup===p.shell.floorPly));const r=autoBuild(p,catalog,joints,spans);assert.equal(r.buildable,true);
+  // Steeper, flat again, and back to a balcony.
+  const steeper=setLowRoofPitch(sloped,top.id,4.5,{wallThickness:4.125});assert.equal(openTops(steeper,{wallThickness:4.125})[0].pitch,4.5);
+  assert.equal(setLowRoofPitch(sloped,top.id,12,{wallThickness:4.125}).floorOutlines[0].lowRoofPitch['exterior-wall-1'],6,'kept gentle: 6 in 12 at most');
+  const flat=setExposedUse(steeper,top.id,'roof',{wallThickness:4.125});assert.equal(flat.floorOutlines[0].lowRoofPitch,undefined);assert.equal(openTops(flat,{wallThickness:4.125})[0].use,'roof');
+  assert.equal(setExposedUse(flat,top.id,'sloped',{wallThickness:4.125}).floorOutlines[0].lowRoofPitch['exterior-wall-1'],3);
+  assert.equal(setExposedUse(steeper,top.id,'balcony',{wallThickness:4.125}).floorOutlines[0].lowRoofs,undefined);
+  assert.throws(()=>validate({...sloped,floorOutlines:[{...sloped.floorOutlines[0],lowRoofPitch:{'exterior-wall-1':9}}]}),/1 to 6 in 12/);
+});
+
+test('an open top that turns a corner stays flat; a sloped roof needs it along one wall of the floor above',()=>{
+  const q=house(rect(0,0,360,216),[[2,rect(0,0,264,168)]]),[top]=openTops(q.shell,{wallThickness:4.125});
+  assert.equal(top.slopeable,false);assert.throws(()=>setExposedUse(q.shell,top.id,'sloped',{wallThickness:4.125}),/one wall of the floor above/);
+  // A steepness saved on such an area builds flat rather than failing.
+  const roof=setExposedUse(q.shell,top.id,'roof',{wallThickness:4.125});roof.floorOutlines[0].lowRoofPitch=Object.fromEntries(roof.floorOutlines[0].lowRoofs.map(id=>[id,3]));
+  const m=buildBuilderProject(applyBuilderCommand(q,{type:'setShell',shell:roof}),catalog,joints).model;
+  assert.ok(pieces(m,'balcony',0).every(x=>x.polygon.every(p=>Math.abs(p[2]-m.stories[0].floorTopZ)<1e-6)));
+});
+
+test('low roofs wear the Look step\'s roofing and edge trim, not the plain roof colour',async()=>{
+  const {lookDisplayParts}=await import('./builder-look-parts.mjs');
+  const q=lowRoofHouse(),[top]=openTops(q.shell,{wallThickness:4.125});
+  for(const use of ['roof','sloped']){
+    const p=applyBuilderCommand(q,{type:'setShell',shell:setExposedUse(q.shell,top.id,use,{wallThickness:4.125})}),b=buildBuilderProject(p,catalog,joints),g=lookGeometry(p,b);
+    const roofing=g.roofing.filter(r=>r.lowRoof),fascia=g.fascia.filter(f=>f.lowRoof);
+    assert.equal(roofing.length,1,use+': roofing over the low roof');
+    const xs=roofing[0].top.map(v=>v[0]),ys=roofing[0].top.map(v=>v[1]);
+    assert.deepEqual([Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)],[use==='sloped'?264:259.875,360,0,216],use+': carried over the walls below to their outer faces');
+    assert.equal(fascia.length,3,use+': trim along the end and both sides');
+    const shown=lookDisplayParts(b.solids,{project:p,built:b});
+    const lowParts=shown.parts.filter(x=>x.regionId?.startsWith('low-roof')&&!x.displayOnly);assert.ok(lowParts.length&&lowParts.every(x=>x.lookColor!==undefined),use+': the CLT under it takes the roof colour');
+    assert.ok(shown.parts.some(x=>x.lookLayer&&x.id.includes('-roofing-low-')&&x.lookTexture!==undefined),use+': with the roofing material');
+    assert.ok(shown.parts.some(x=>x.id.startsWith('look-fascia-low-')),use+': and its trim');
+  }
+  assert.equal(lookGeometry(q,buildBuilderProject(q,catalog,joints)).roofing.filter(r=>r.lowRoof).length,0,'a balcony has none');
+});
+
+test('the low roof steepness is a slider like the other roof controls, applied in one step',async()=>{
+  const {sliderSpecs,applySliderPatch,shellValue}=await import('./builder-sliders.mjs');
+  const q=lowRoofHouse(),[top]=openTops(q.shell,{wallThickness:4.125}),p=applyBuilderCommand(q,{type:'setShell',shell:setExposedUse(q.shell,top.id,'sloped',{wallThickness:4.125})});
+  assert.equal(sliderSpecs(q.shell).some(x=>x.key.startsWith('lowroof:')),false,'none for a balcony');
+  const spec=sliderSpecs(p.shell).find(x=>x.key.startsWith('lowroof:'));assert.ok(spec&&spec.min===1&&spec.max===6&&spec.value===3&&spec.unit==='pitch');
+  const r=applySliderPatch(p,{[spec.key]:4}).project;assert.equal(shellValue(r.shell,spec.key),4);assert.equal(openTops(r.shell,{wallThickness:4.125})[0].pitch,4);
 });

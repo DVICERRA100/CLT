@@ -96,7 +96,7 @@ await journey('on floor 2\'s plan, its back wall drags in: floor 1 gets a balcon
  await page.locator('[data-view="house"]').click();await page.waitForTimeout(800);await shot(page,'shaped-balcony-3d');
  // Its card, from the deck in 3D: Balcony or Roof.
  const deck=tealCentre(await page.screenshot());assert.ok(deck,'the deck shows in 3D');await page.mouse.click(...deck);await page.waitForTimeout(500);
- assert.match(await page.locator('#objectMenu').innerText(),/^Balcony[\s\S]*on top of floor 1[\s\S]*Roof/,'the open top\'s card offers Balcony / Roof');await shot(page,'shaped-balcony-card');
+ assert.match(await page.locator('#objectMenu').innerText(),/^Balcony[\s\S]*on top of floor 1[\s\S]*Flat roof[\s\S]*Sloped roof/,'the open top\'s card offers Balcony / Flat roof / Sloped roof');await shot(page,'shaped-balcony-card');
  await page.keyboard.press('Escape');
  await step(page,'floors');assert.match(await page.locator('#houseBody').innerText(),/Open top of floor 1/);
  await page.locator('#houseBody [data-open-top$=":roof"]').click();await settle(page);assert.equal(await refused(page),null);
@@ -110,9 +110,25 @@ await journey('on floor 2\'s plan, its back wall drags out: it overhangs with po
  const at=await planMap(page);await dragOn(page,at,[430,40],[478,40]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
  assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
  const p=await stored(page);assert.ok(p.shell.length>440,'the house is longer overall: '+p.shell.length);
- const edge=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-f2'));assert.ok(edge.length>=3&&edge.reduce((n,a)=>n+a.columns.length,0)===2,'beams under the overhang, a post at each outer corner');
+ const edge=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-f2'));assert.ok(edge.length>=3,'beams under the overhang');
+ const corners=edge.flatMap(a=>a.columns.filter(c=>/-\d+$/.test(c.id)&&!/-(carry|span)-/.test(c.id)));assert.equal(corners.length,2,'a post at each outer corner');
+ assert.ok(edge.every(a=>a.columns.every(c=>/-(carry|span)-|-\d+$/.test(c.id))),'and only posts the overhang needs');
  await shot(page,'overhang-floor2-plan');await page.locator('#floorStack [data-level="1"]').click();await page.waitForTimeout(500);await shot(page,'overhang-floor1-plan');
  await page.locator('[data-view="house"]').click();await page.waitForTimeout(800);await shot(page,'overhang-3d');
+});
+await journey('floor 2 dragged out along the long side overhangs on posts along the way, sized for what it carries',async page=>{
+ // A 50 ft house: a 44 ft overhang is longer than the deepest beam the 9 ft ceiling below allows can span.
+ await starter(page,'family');await step(page,'size');await page.locator('[data-edit="length"]').click();await page.keyboard.type("50'");await page.keyboard.press('Enter');await settle(page);
+ await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);
+ const at=await planMap(page,72,600,288);await dragOn(page,at,[330,286],[330,334]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
+ const p=await stored(page);assert.ok(p.shell.width>320,'the house is wider overall: '+p.shell.width);
+ const edge=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-setback-overhang-f2')),long=edge.reduce((m,a)=>!m||a.end-a.start>m.end-m.start?a:m,null);
+ assert.ok(long.end-long.start>300,'a beam under the whole long side');assert.ok(long.columns.some(c=>/-span-/.test(c.id)),'posts along the way under the long side');
+ assert.ok(long.beam.width===5.125&&long.beam.depth>=9,'sized: '+JSON.stringify(long.beam));
+ await shot(page,'overhang-long-floor2-plan');await page.locator('#floorStack [data-level="1"]').click();await page.waitForTimeout(500);await shot(page,'overhang-long-floor1-plan');
+ await page.locator('[data-view="house"]').click();await page.waitForTimeout(900);await shot(page,'overhang-long-3d');
+ await page.locator('#viewsButton').click();await page.locator('[data-preset="right"]').click();await page.waitForTimeout(900);await shot(page,'overhang-long-side');
 });
 // With the Look step and roof wings: the balcony over rooms and open tops get real railings, the siding wraps every floor.
 const lookSet=async(page,spec)=>{await page.locator('[data-look="'+spec+'"]').first().click();await page.waitForTimeout(400);};
@@ -150,6 +166,54 @@ await journey('with siding: floor 2 dragged in to a low roof, and floor 2 dragge
  at=await planMap(page);await dragOn(page,at,[430,40],[478,40]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
  assert.equal(await refused(page),null);assert.equal(await asking(page),false,'the overhang builds');
  await page.locator('[data-view="house"]').click();await page.waitForTimeout(900);await shot(page,'look-overhang-3d');
+});
+await journey('floor 2 dragged in: its open top becomes a sloped low roof with the Look roofing and trim, and its steepness slides',async page=>{
+ await starter(page,'family');await step(page,'look');await lookSet(page,'roof.kind:metal');
+ await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);
+ const at=await planMap(page);await dragOn(page,at,[430,40],[334,40]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
+ await step(page,'floors');await page.locator('#houseBody [data-open-top$=":sloped"]').click();await settle(page);
+ assert.equal(await refused(page),null);assert.equal(await asking(page),false,'the sloped low roof builds');
+ let p=await stored(page);const pitch=p.shell.floorOutlines[0].lowRoofPitch;assert.ok(pitch&&Object.values(pitch).every(v=>v===3),'a gentle 3 in 12: '+JSON.stringify(pitch));
+ assert.match(await page.locator('#houseBody').innerText(),/Falls away from floor 2[\s\S]*higher there than at the edge/);
+ await page.locator('[data-view="house"]').click();await page.waitForTimeout(900);await shot(page,'sloped-low-roof-3d');
+ await page.locator('#viewsButton').click();await page.locator('[data-preset="front"]').click();await page.waitForTimeout(900);await shot(page,'sloped-low-roof-side');
+ // Steeper with the slider, one Undo step.
+ const range=page.locator('[data-slider^="lowroof:"]');await range.focus();await page.keyboard.press('End');await page.locator('body').click({position:{x:5,y:5}});await settle(page);
+ p=await stored(page);assert.ok(Object.values(p.shell.floorOutlines[0].lowRoofPitch).every(v=>v===6),'the slider sets its steepness');
+ await page.waitForTimeout(600);await shot(page,'sloped-low-roof-steeper-side');
+ // Flat again from the same switch.
+ await page.locator('#houseBody [data-open-top$=":roof"]').click();await settle(page);p=await stored(page);
+ assert.equal(p.shell.floorOutlines[0].lowRoofPitch,undefined);assert.ok(p.shell.floorOutlines[0].lowRoofs?.length,'a flat low roof');
+ await page.locator('#viewsButton').click();await page.locator('[data-preset="iso"]').click();await page.waitForTimeout(900);await shot(page,'flat-low-roof-look-3d');
+ // Down to one floor: floor 2's own outline goes with it.
+ await set(page,'stories:1');assert.equal(await refused(page),null);p=await stored(page);
+ assert.equal(p.shell.storyHeights.length,1);assert.equal(p.shell.floorOutlines,undefined,'no outline left for a floor that is gone');
+});
+await journey('the Porch step\'s balcony open to the sky is floor 2\'s own outline: shaped on the plan, a roof if wanted, and back under the roof',async page=>{
+ await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');
+ assert.equal(await page.locator('[data-set="sky-front:roofed"]').getAttribute('aria-pressed'),'true','under the roof by default, as before');
+ await set(page,'sky-front:open');assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
+ let p=await stored(page);assert.equal(p.shell.recess.front,null,'no porch setback left');assert.equal(p.shell.floorOutlines?.[0]?.level,2,'floor 2 has its own outline');
+ assert.deepEqual([Math.min(...p.shell.floorOutlines[0].vertices.map(v=>v[0])),Math.max(...p.shell.floorOutlines[0].vertices.map(v=>v[0]))],[72,432],'floor 2 steps back 6 ft');
+ assert.equal(await page.locator('[data-set="sky-front:open"]').getAttribute('aria-pressed'),'true');assert.match(await page.locator('#houseBody').innerText(),/open to the sky/);
+ await page.waitForTimeout(800);await shot(page,'sky-balcony-3d');
+ // The porch depth slider moves floor 2's wall.
+ await page.locator('[data-edit="recessDepth-front"]').click();await page.keyboard.type("8'");await page.keyboard.press('Enter');await settle(page);
+ p=await stored(page);assert.equal(Math.min(...p.shell.floorOutlines[0].vertices.map(v=>v[0])),96,'2 ft deeper');
+ // On floor 2's plan its front wall drags like any outline wall (no "change it in the Porch step").
+ await step(page,'rooms');await page.locator('[data-view="floor"]').click();await page.locator('#floorStack [data-level="2"]').click();await page.waitForTimeout(600);
+ const at=await planMap(page,96,432,288);await dragOn(page,at,[97,150],[121,150]);await page.locator('[data-action="plan-supports"]').click();await settle(page);
+ assert.equal(await refused(page),null);p=await stored(page);assert.equal(Math.min(...p.shell.floorOutlines[0].vertices.map(v=>v[0])),120,'dragged 2 ft further on the plan');
+ await shot(page,'sky-balcony-floor2-plan');
+ // A sloped low roof over it, from the Floors step.
+ await step(page,'floors');await page.locator('#houseBody [data-open-top$=":sloped"]').click();await settle(page);assert.equal(await refused(page),null);
+ await page.locator('[data-view="house"]').click();await page.waitForTimeout(800);await shot(page,'sky-balcony-as-sloped-roof-3d');
+ await page.locator('#houseBody [data-open-top$=":balcony"]').click();await settle(page);
+ // Back under the roof: a setback again, at the same depth.
+ await step(page,'porch');assert.equal(await page.locator('[data-slider="recessDepth-front"]').inputValue(),'120');
+ await set(page,'sky-front:roofed');assert.equal(await refused(page),null);p=await stored(page);
+ assert.equal(p.shell.floorOutlines,undefined);assert.equal(p.shell.recess.front.startFloor,2);assert.equal(p.shell.recess.front.depth,120);
+ await set(page,'below-front:open');p=await stored(page);assert.equal(p.shell.recess.front.startFloor,undefined,'an open porch again');
 });
 fs.writeFileSync(new URL('results.json',output),JSON.stringify({created:new Date().toISOString(),url,results},null,1));
 await browser.close();

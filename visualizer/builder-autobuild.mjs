@@ -15,7 +15,8 @@ import {recessCutRectangles,effectiveEnclosure as enclosureOf} from './footprint
 import {createSupportContext} from './support-context.mjs';
 import {OVERHANG_BEAM_IN} from './floor-outlines.mjs';
 import {stairGeometry,stairShape,HEADER_DEPTH_IN} from './builder-stairs.mjs';
-import {lineLoads,postSpacingIn,sizeSupports,supportPoints,defaultLoads,loadsFor} from './builder-sizing.mjs';
+import {lineLoads,postSpacingIn,sizeSupports,supportPoints,defaultLoads,loadsFor,maxDepthFor} from './builder-sizing.mjs';
+import {OVERHANG_PREFIX,overhangSpanLimitIn} from './overhang-loads.mjs';
 export {defaultLoads,loadsFor};
 import {resizeHouse} from './builder-resize.mjs';
 import {applySliderPatch,withSupportsFrom,sliderSpec,designShell,shellValue} from './builder-sliders.mjs';
@@ -211,6 +212,66 @@ export function withSetbackSupports(project){
   if(w.bearing!=='candidate')next=applyBuilderCommand(next,{type:'setWall',level,id,patch:{...(w.locked?{}:{construction:bearingConstruction(w)}),bearing:'candidate',segments:[]}});}
  return next;
 }
+/**
+ * Posts along the beams under an overhang, once every other support is placed (so it is re-run before every sizing):
+ *  - under every post standing on the wall above the beam (a ridge post at a gable wall), so its load goes straight
+ *    down instead of into the middle of the beam;
+ *  - along the run wherever no beam within the headroom (5⅛″ wide, up to the deepest the storey allows) can span the
+ *    load it carries (overhang-loads.mjs), evenly spaced and kept clear of the doors in the wall beside it and of open
+ *    areas;
+ *  - down to the ground under a floor that reaches past the floors below it: on each storey with open air under the
+ *    beam a tie beam on the same line carries its posts on posts of their own (…-down-N).
+ * Starts from the beam's own corner posts each time, so the result depends only on the house.
+ */
+export function withOverhangPosts(project){
+ const s=project.shell,list=s.supportLayout.assemblies,isOverhang=a=>a.id.startsWith(OVERHANG_PREFIX),tie=a=>isOverhang(a)&&/-down-\d+$/.test(a.id);
+ if(!list.some(isOverhang))return project;
+ const t=WALL_T[s.wallPly]??4.125,base=list.filter(a=>!tie(a)).map(a=>isOverhang(a)?{...clone(a),columns:a.columns.filter(c=>!/-(carry|span)-\d+$/.test(c.id))}:a);
+ const level=a=>a.supportedFloor-1,q=a=>a.axis==='length'?0:1,post=(a,id,at)=>({id,at:Math.min(a.end-POST/2,Math.max(a.start+POST/2,at)),material:'glulam',width:POST,depth:POST});
+ const beams=base.filter(isOverhang);
+ // Posts standing on the wall above, carried down onto the beam.
+ for(const a of beams){let n=0;const h=q(a);
+  for(const b of base)if(b!==a&&b.kind==='beam_columns'){let lb;try{lb=builderSupportLevel(project,b);}catch{continue;}if(lb!==level(a)+1)continue;
+   for(const c of b.columns){const p=pointOf(b,c);if(Math.abs(p[1-h]-a.position)>a.beam.width/2+t+2||p[h]<a.start-1e-6||p[h]>a.end+1e-6||a.columns.some(x=>Math.abs(x.at-p[h])<12))continue;
+    a.columns.push(post(a,a.id+'-carry-'+(++n),p[h]));}}
+  a.columns.sort((m,k)=>m.at-k.at);
+ }
+ let p=applyBuilderCommand(project,{type:'setShell',shell:{...clone(s),supportLayout:{...clone(s.supportLayout),assemblies:base}}});
+ // Along the run: as far apart as the deepest beam the headroom allows can span.
+ const loads=lineLoads(p,loadsFor(p)),next=clone(p.shell.supportLayout.assemblies);
+ for(const a of next.filter(isOverhang)){const load=loads.get(a.id);if(!load)continue;const h=q(a),lv=level(a);
+  const spacing=overhangSpanLimitIn({...load,maxDepthIn:maxDepthFor(p,a,lv)});if(!(spacing>2*POST))continue;
+  const floor=p.architecture.floors.find(f=>f.level===lv),reach=Math.max(a.end-a.start,s.length,s.width);
+  // Keep a walkway clear in front of each door in the wall beside the beam, and out of the owner's open areas.
+  const blocked=[...(floor?.openings??[]).filter(o=>o.kind!=='window'&&(o.axis==='x')===(h===0)&&Math.abs(o.center[1-h]-a.position)<reach).map(o=>[o.center[h]-o.width/2-18,o.center[h]+o.width/2+18]),
+   ...(floor?.zones??[]).flatMap(z=>polygonRectangles(z.polygon)).filter(r=>h===0?a.position>r.y0&&a.position<r.y1:a.position>r.x0&&a.position<r.x1).map(r=>h===0?[r.x0,r.x1]:[r.y0,r.y1])];
+  let n=0;
+  for(const sp of supportPoints(p,a).spans.filter(sp=>sp.length>spacing))for(const at of spacedClear(sp.from,sp.to,spacing,blocked))a.columns.push(post(a,a.id+'-span-'+(++n),at));
+  a.columns.sort((m,k)=>m.at-k.at);
+ }
+ // Down to the ground through open air, a storey at a time.
+ const ties=[];
+ for(const a of next.filter(isOverhang))for(let lv=level(a)-1,cols=a.columns;lv>=1&&cols.length;lv--){
+  const inside=effectiveEnclosure(shellAtLevel(p.shell,lv));if(cols.some(c=>pointInsideRing(pointOf(a,c),inside)))break;
+  ties.push({...clone(a),id:a.id+'-down-'+lv,supportedFloor:lv+1,columns:cols.map(c=>({...clone(c),id:c.id+'-down-'+lv}))});
+ }
+ return applyBuilderCommand(p,{type:'setShell',shell:{...clone(p.shell),supportLayout:{...clone(p.shell.supportLayout),assemblies:[...next,...ties]}}});
+}
+// Posts between from and to, no further apart than spacing: evenly spaced, each one in a blocked stretch moved to its
+// nearer clear edge; one more post at a time until every gap is within reach (evenly spaced if none works).
+function spacedClear(from,to,spacing,blocked){
+ const min=POST,len=to-from;
+ for(let n=Math.ceil(len/spacing);n<=Math.ceil(len/spacing)+4;n++){
+  const ats=[];let ok=true;
+  for(let i=1;i<n;i++){let at=from+len*i/n;const zone=blocked.find(([a,b])=>at>a&&at<b);
+   if(zone)at=[zone[0],zone[1]].filter(v=>v>from+min&&v<to-min).sort((m,k)=>Math.abs(m-at)-Math.abs(k-at))[0]??at;ats.push(at);}
+  ats.sort((m,k)=>m-k);const pts=[from,...ats,to];
+  for(let i=1;i<pts.length;i++)if(pts[i]-pts[i-1]>spacing+1e-6||pts[i]-pts[i-1]<min)ok=false;
+  if(ok)return ats;
+ }
+ const n=Math.ceil(len/spacing);return Array.from({length:n-1},(_,i)=>from+len*(i+1)/n);
+}
+const pointInsideRing=(p,poly)=>{let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[j],b=poly[i];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;};
 const fixedSupport=a=>a.id.startsWith(RIDGE_PREFIX)||a.id.startsWith(PORCH_PREFIX)||a.id.startsWith(STAIR_PREFIX)||a.id.startsWith(SETBACK_PREFIX);
 function withoutFixedSupports(p){const list=p.shell.supportLayout.assemblies,kept=list.filter(a=>!fixedSupport(a));return kept.length===list.length?p:applyBuilderCommand(p,{type:'setShell',shell:{...clone(p.shell),supportLayout:{...clone(p.shell.supportLayout),assemblies:kept}}});}
 /**
@@ -340,7 +401,7 @@ function evaluate(project,catalog,joints,spanTables,locks){
  // Choose layups from spans, rebuild if that changes geometry, and repeat once more if needed. Beams and posts are
  // sized for the loads they carry before every build.
  let sizing=[];
- const sized=q=>{const healed=withPostsWhereOverLimit(q);q=healed.project;sizing=healed.report;try{const {project:r}=sizeSupports(q,loadsFor(q));return applyBuilderCommand(q,{type:'setShell',shell:r.shell});}catch{return q;}};
+ const sized=q=>{try{q=withOverhangPosts(q);}catch{}const healed=withPostsWhereOverLimit(q);q=healed.project;sizing=healed.report;try{const {project:r}=sizeSupports(q,loadsFor(q));return applyBuilderCommand(q,{type:'setShell',shell:r.shell});}catch{return q;}};
  let p=sized(project),built=buildBuilderProject(p,catalog,joints),choice={};
  for(let i=0;i<3;i++){
   const spans=spansOf(built,p),loads=loadsFor(p);
@@ -562,7 +623,7 @@ export function wallFirstPlans(design,targets,spanTables,catalog){
    // Ridge beams are free lines on the roof level: the middle of a plain gable, or each gable wing's own ridge (roof-wings.mjs).
    const ridges=!g.at(-1).roof?[]:ctx.compoundRoof?ctx.compoundRoof.summary.wings.filter(w=>w.roof==='gable'&&w.ridgeLine&&(w.ridgeLine.axis==='width')===(c===0)).map(w=>w.ridgeLine.position):s.roof==='gable'?[(c===0?s.length:s.width)/2]:[];
    // The band along an overhang's open edge holds that edge's own beam (withSetbackSupports), not a line.
-   for(const d of ctx.occupiedDomains.filter(d=>d.storyIndex===g[0].level-1&&!d.overhangEdge)){
+   for(const d of ctx.occupiedDomains.filter(d=>d.storyIndex===g[0].level-1&&!d.overhangEdge&&!d.openBelow)){
     const u0=q===0?d.x0:d.y0,u1=q===0?d.x1:d.y1,v0=(c===0?d.x0:d.y0)-t/2,v1=(c===0?d.x1:d.y1)+t/2,full=r=>r.lo<=u0+1e-6&&r.hi>=u1-1e-6;
     // Under a compound roof a slope can run out over an open porch to the porch beam at its edge, so its bays start there.
     const reach=[v0,v1];if(ctx.compoundRoof&&g.at(-1).roof)for(const r of recessCutRectangles(s).filter(r=>!r.spec.balconyFloor&&(q===0?r.x1>u0&&r.x0<u1:r.y1>u0&&r.y0<u1))){const [a,b]=c===0?[r.x0,r.x1]:[r.y0,r.y1];if(Math.abs(b+t/2-v0)<1)reach[0]=a+3;if(Math.abs(a-t/2-v1)<1)reach[1]=b-3;}
@@ -892,6 +953,18 @@ function describe(input,result,sizing=[]){
      'An engineer sizes the hips and designs the hip, ridge and corner connections and the posts’ bearing.'+(h.needsDesign.length?' '+h.needsDesign.join(' '):'')});}}
  const porch=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(PORCH_PREFIX));
  for(const end of ['front','back']){const list=porch.filter(a=>a.id.startsWith(PORCH_PREFIX+end+'-'));if(list.length)out.push({area:'support',title:'Porch posts and beams',value:list.length+' beam'+(list.length===1?'':'s')+' · '+list.reduce((n,a)=>n+a.columns.length,0)+' posts · '+end+' porch',note:'The porch roof reaches further than a panel may overhang from the house wall (about 3 ft, Sterling Design Manual p.35), so it rests on beams with posts at the porch edge.',objectId:list[0].id});}
+ // Beams under an overhang (withSetbackSupports, withOverhangPosts), floor by floor, with what sized them.
+ const overhang=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(OVERHANG_PREFIX));
+ for(const level of [...new Set(overhang.map(a=>Number(/-f(\d+)-/.exec(a.id)?.[1])))].filter(Boolean).sort((a,b)=>a-b)){
+  const list=overhang.filter(a=>a.id.startsWith(OVERHANG_PREFIX+'f'+level+'-')),beams=list.filter(a=>!/-down-\d+$/.test(a.id)),ties=list.filter(a=>/-down-\d+$/.test(a.id)),reports=beams.map(a=>sized.get(a.id)).filter(Boolean);
+  const count=re=>beams.reduce((n,a)=>n+a.columns.filter(c=>re.test(c.id)).length,0),along=count(/-span-\d+$/),under=count(/-carry-\d+$/),posts=list.reduce((n,a)=>n+a.columns.length,0);
+  const deepest=reports.reduce((m,x)=>!m||x.depthIn>m.depthIn?x:m,null),heaviest=Math.max(0,...reports.map(x=>x.totalPlf)),over=reports.filter(x=>!x.ok).length;
+  out.push({area:'support',title:'Overhang beams and posts'+(deepest?' · up to '+sizeText(deepest):''),value:'Floor '+level+' overhang · '+many(beams.length,'beam')+' · '+many(posts,'post'),
+   note:'A floor can’t hang out past the walls below on its own under the published rules, so a beam runs under each open edge of the overhang. Each carries the overhanging floor and the outside wall standing on it, with what that wall holds up (up to '+Math.round(heaviest)+' lb per ft). '+
+    (along?many(along,'post')+(along===1?' stands':' stand')+' along the way where no beam the headroom allows'+(deepest?' (up to '+inch(deepest.maxDepthIn)+' deep)':'')+' can span; ':'No beam needs a post along the way; ')+'there is a post at each outer corner'+(under?', and under each post standing on the wall above':'')+'. '+
+    (ties.length?'Nothing is under the overhang down to the ground, so its posts carry on down, with a tie beam at each floor. ':'')+
+    (over?'Even the deepest allowed beam is over its limit on '+many(over,'beam')+'; it needs design. ':'Sized for bending, shear and deflection; ')+'preliminary, not an engineered design.',objectId:beams[0]?.id});
+ }
  const headers=p.shell.supportLayout.assemblies.filter(a=>a.id.startsWith(STAIR_PREFIX));
  if(headers.length)out.push({area:'support',title:'Stair opening headers',value:headers.length+' header beam'+(headers.length===1?'':'s')+' · '+headers.reduce((n,a)=>n+a.columns.length,0)+' posts',note:'The stairwell cuts the floor panels that span across it; header beams along its edges carry the cut ends.',objectId:headers[0].id});
  for(const a of p.shell.supportLayout.assemblies.filter(a=>isAutoSupport(a)&&!fixedSupport(a))){const x=sized.get(a.id);
