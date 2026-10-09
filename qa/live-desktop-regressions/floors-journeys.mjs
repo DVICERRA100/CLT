@@ -38,7 +38,7 @@ async function journey(name,fn){
 await journey('a three-floor house steps back on floor 3: floors 1 and 2 keep the end',async page=>{
  // The blank starter: the family home grows too tall for stock gable panels at three floors, porch or not.
  await starter(page,'blank');await step(page,'floors');await set(page,'stories:3');
- await step(page,'porch');await set(page,'porch-front:full');await set(page,'below-front:enclosed');
+ await step(page,'porch');await set(page,'porch-front:full');await set(page,'below-front:enclosed');await set(page,'sky-front:roofed');
  assert.ok(await page.locator('[data-set="stepback-front:3"]').isVisible(),'the floor choice shows on a three-floor house');
  await set(page,'stepback-front:3');assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
  const p=await stored(page);
@@ -47,13 +47,13 @@ await journey('a three-floor house steps back on floor 3: floors 1 and 2 keep th
  await plans(page,'floor3-balcony',[1,2,3]);
 });
 await journey('a part-width porch becomes rooms with a balcony above',async page=>{
- await starter(page,'family');await step(page,'porch');await set(page,'porch-front:part');await set(page,'below-front:enclosed');
+ await starter(page,'family');await step(page,'porch');await set(page,'porch-front:part');await set(page,'below-front:enclosed');await set(page,'sky-front:roofed');
  assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
  const p=await stored(page);assert.ok(p.shell.recess.front.segment&&p.shell.recess.front.startFloor===2);
  await plans(page,'part-balcony',[1,2]);
 });
 await journey('an L-shaped house can have a balcony over rooms',async page=>{
- await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');
+ await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');await set(page,'sky-front:roofed');
  await step(page,'size');await page.locator('[data-shape="l"]').click();await settle(page);
  assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
  const p=await stored(page);assert.ok(p.shell.footprint,'L-shaped');assert.equal(p.shell.recess.front.startFloor,2,'the balcony stays');
@@ -133,7 +133,7 @@ await journey('floor 2 dragged out along the long side overhangs on posts along 
 // With the Look step and roof wings: the balcony over rooms and open tops get real railings, the siding wraps every floor.
 const lookSet=async(page,spec)=>{await page.locator('[data-look="'+spec+'"]').first().click();await page.waitForTimeout(400);};
 await journey('an L house with a hip wing roof and a balcony over rooms on floor 2 has a picket railing along the balcony',async page=>{
- await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');
+ await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');await set(page,'sky-front:roofed');
  await step(page,'size');await page.locator('[data-shape="l"]').click();await settle(page);
  await step(page,'roof');const wings=page.locator('[data-roof-wing]');assert.ok(await wings.count()>1,'the L has a wing roof');
  await wings.nth(1).click();await page.waitForTimeout(300);
@@ -145,7 +145,7 @@ await journey('an L house with a hip wing roof and a balcony over rooms on floor
  await page.waitForTimeout(800);await shot(page,'look-l-hip-wing-balcony-3d');
 });
 await journey('an L hip house with a balcony over rooms on floor 2: hip framing under the wing roof, railing along the balcony',async page=>{
- await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');
+ await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');await set(page,'sky-front:roofed');
  await step(page,'size');await page.locator('[data-shape="l"]').click();await settle(page);
  await step(page,'roof');await set(page,'roof:hip');
  assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
@@ -191,8 +191,7 @@ await journey('floor 2 dragged in: its open top becomes a sloped low roof with t
 });
 await journey('the Porch step\'s balcony open to the sky is floor 2\'s own outline: shaped on the plan, a roof if wanted, and back under the roof',async page=>{
  await starter(page,'family');await step(page,'porch');await set(page,'below-front:enclosed');
- assert.equal(await page.locator('[data-set="sky-front:roofed"]').getAttribute('aria-pressed'),'true','under the roof by default, as before');
- await set(page,'sky-front:open');assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
+ assert.equal(await page.locator('[data-set="sky-front:open"]').getAttribute('aria-pressed'),'true','open to the sky by default');assert.equal(await refused(page),null);assert.equal(await asking(page),false,'it builds');
  let p=await stored(page);assert.equal(p.shell.recess.front,null,'no porch setback left');assert.equal(p.shell.floorOutlines?.[0]?.level,2,'floor 2 has its own outline');
  assert.deepEqual([Math.min(...p.shell.floorOutlines[0].vertices.map(v=>v[0])),Math.max(...p.shell.floorOutlines[0].vertices.map(v=>v[0]))],[72,432],'floor 2 steps back 6 ft');
  assert.equal(await page.locator('[data-set="sky-front:open"]').getAttribute('aria-pressed'),'true');assert.match(await page.locator('#houseBody').innerText(),/open to the sky/);

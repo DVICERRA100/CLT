@@ -902,7 +902,10 @@ function tilePatch(spec){
  // What is under the setback: an open porch through every floor, or the ground floor's rooms with a balcony on top.
  const below=/^below-(front|back)$/.exec(key);
  if(below){const end=below[1],recess=copy(s.recess),r=recess[end];if(!r)throw Error('Choose a porch first');
-  if(value==='enclosed'){r.startFloor=2;r.balconyFloor=2;}else{delete r.startFloor;}return {recess};}
+  // Rooms below with a balcony above starts open to the sky (user direction, 2026-10-09): the floors from floor 2 up are
+  // the floor's own outline, an open top the owner can drag or make a roof; "Under the roof" is one click away.
+  if(value==='enclosed'){recess[end]=null;return {recess,['outlineSetback-'+end]:{depth:r.depth,segment:r.segment?{...r.segment}:null,startFloor:2}};}
+  delete r.startFloor;return {recess};}
  // Which floor a setback over rooms starts on; its balcony is on that floor.
  const stepback=/^stepback-(front|back)$/.exec(key);
  if(stepback){const end=stepback[1],recess=copy(s.recess),r=recess[end];if(!r?.startFloor)throw Error('Choose rooms below the porch first');r.startFloor=r.balconyFloor=Number(value);return {recess};}

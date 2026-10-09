@@ -322,6 +322,8 @@ try{
  await suite('a porch can become rooms with a balcony above: the ground floor keeps its end, floor 2 steps back, and it builds',async page=>{
   await starter(page,'family');await step(page,'porch');
   await page.locator('[data-set="below-front:enclosed"]').click();await settle(page);await clean(page,'balcony over rooms');
+  assert.equal(await page.locator('[data-set="sky-front:open"]').getAttribute('aria-pressed'),'true','a balcony over rooms starts open to the sky');
+  await page.locator('[data-set="sky-front:roofed"]').click();await settle(page);await clean(page,'balcony under the roof');
   const p=await page.evaluate(()=>{const raw=JSON.parse(localStorage.getItem('sterling-house-builder-v3'));const d=typeof raw.draft==='string'?JSON.parse(raw.draft):raw.draft;const doc=typeof d.document==='string'?JSON.parse(d.document):d.document;const f=o=>o?.shell&&o?.architecture?o:o&&typeof o==='object'?Object.values(o).map(f).find(Boolean):null;return f(doc);});
   assert.equal(p.shell.recess.front.startFloor,2,'the setback starts on floor 2');
   const minX=f=>Math.min(...p.architecture.floors[f].rooms.flatMap(r=>r.polygon.map(q=>q[0])));

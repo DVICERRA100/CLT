@@ -428,7 +428,7 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
   const wallZ=()=>{const top=built?.model?.stories?.[level-1]?.wallTopZ??baseZ()+(project?.shell?.storyHeights?.[level-1]??108);return inspection==='floor'?Math.min(top,planCutZ()):top;};
   const planeZ=()=>baseZ()+.6;
   const planCutZ=()=>cutZ();
-  let audience='home',peekTimer=0,cutaway=null,noticeIds=new Map(),emphasisIds=[];
+  let audience='home',peekTimer=0,peekLevel=null,cutaway=null,noticeIds=new Map(),emphasisIds=[];
   const displayOptions=()=>({seams:audience==='builder',splines:audience==='builder',showProblems:audience==='builder'});
   // In 3D a floor chip cuts the house open at that floor, like the plan cut, with the floors below kept.
   const viewOptions=()=>inspection==='house'&&cutaway&&project?.architecture.floors.some(f=>f.level===cutaway)?{floorMode:'builder',floorLevel:cutaway,lowerContext:true,roofVisible:false,planCut:cutZ(cutaway),...displayOptions()}:({...builderInspectionOptions(inspection,level,lowerContext),planCut:inspection==='floor'?planCutZ():null,planBeams:inspection!=='floor',...displayOptions()});
@@ -459,13 +459,15 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
   function openingItems(){
     if(!project)return [];
     // In 3D a cutaway shows only the floors up to the cut, and cuts that floor's openings at plan height.
-    const items=[],levels=inspection==='house'?project.architecture.floors.map(f=>f.level).filter(l=>!cutaway||l<=cutaway):[level];
+    // A short peek at one floor (after the app adds a support there) cuts the openings the same way as the house.
+    const cutAt=peekLevel??cutaway;
+    const items=[],levels=inspection==='house'?project.architecture.floors.map(f=>f.level).filter(l=>!cutAt||l<=cutAt):[level];
     const box=(x0,x1,y0,y1,z0,z1)=>({vertices:[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],triangles:[[0,1,2],[0,2,3],[4,6,5],[4,7,6],[0,4,5],[0,5,1],[1,5,6],[1,6,2],[2,6,7],[2,7,3],[3,7,4],[3,4,0]]});
     // Doors take the owner's colour in the homeowner's 3D house; plans and builder view keep the plain brown.
     const styled=audience==='home'&&inspection==='house',doorHex=styled?parseInt(lookOf(project).door.slice(1),16):0x8b5e3c,frameHex=styled?parseInt(lookOf(project).windowFrame.slice(1),16):null,glass=styled;
     const t={TL300S:4.125,TL500S:6.875,TL700S:9.625}[project.shell.wallPly]??4.125,outline=effectiveEnclosure(project.shell),mid=[0,1].map(i=>(Math.min(...outline.map(p=>p[i]))+Math.max(...outline.map(p=>p[i])))/2);
     for(const lv of levels){
-      const f=getFloor(project,lv),base=baseZ(lv),cut=inspection==='floor'||cutaway===lv?cutZ(lv):Infinity;
+      const f=getFloor(project,lv),base=baseZ(lv),cut=inspection==='floor'||cutAt===lv?cutZ(lv):Infinity;
       // Stairs: one solid block per step, from the floor to the step's top, cut at the plan height on a floor view.
       const dragged=preview?.kind==='moveStair'&&preview.command?.id;
       for(const st of f.stairs??[]){
@@ -1036,8 +1038,8 @@ export async function createBuilderCanvas(canvas,{onSelect,onFinding,onCommand,o
     if(!project||inspection!=='house'||!project.architecture.floors.some(f=>f.level===atLevel))return false;
     clearTimeout(peekTimer);
     const cut=cutZ(atLevel);
-    viewer.setOptions({floorMode:'builder',floorLevel:atLevel,roofVisible:false,planCut:cut,highlightedSupportAssemblyIds:ids},{fit:false});scheduleOverlay();
-    peekTimer=setTimeout(()=>{if(disposed)return;viewer.setOptions({...viewOptions(),highlightedSupportAssemblyIds:[]},{fit:false});scheduleOverlay();},ms);
+    peekLevel=atLevel;viewer.setOptions({floorMode:'builder',floorLevel:atLevel,roofVisible:false,planCut:cut,highlightedSupportAssemblyIds:ids},{fit:false});rebuildAnnotations();scheduleOverlay();
+    peekTimer=setTimeout(()=>{if(disposed)return;peekLevel=null;viewer.setOptions({...viewOptions(),highlightedSupportAssemblyIds:[]},{fit:false});rebuildAnnotations();scheduleOverlay();},ms);
     return true;
   }
   const captureView=()=>viewer.captureDisplayState();
