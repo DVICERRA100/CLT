@@ -5,8 +5,9 @@
  <a class="brand" href="/" aria-label="Sterling house builder"><span class="brand-mark" aria-hidden="true">S</span><strong>Sterling</strong></a>
  <div class="project-identity"><input id="houseName" class="project-name" value="Untitled house" aria-label="House name" title="Click to rename" maxlength="80"><button id="historyButton" class="save-status" aria-haspopup="dialog" aria-expanded="false" title="Recent changes"><span id="saveStatus" role="status">Loading…</span><span class="history-hint">· History</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button><div id="historyMenu" class="history-menu" role="dialog" aria-label="Recent changes" hidden></div></div>
  <nav class="project-actions" aria-label="Project actions">
-  <button id="undo" class="icon-button" title="Undo · ⌘Z" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
-  <button id="redo" class="icon-button" title="Redo · ⇧⌘Z" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <button id="undo" class="icon-button labelled" title="Undo · ⌘Z" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button>
+  <button id="redo" class="icon-button labelled" title="Redo · ⇧⌘Z" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span>Redo</span></button>
+  <button type="button" id="startOver" class="icon-button labelled" data-action="start-over" title="Start a new house · Undo brings this one back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg><span>Start over</span></button>
   <button type="button" id="builderBadge" class="builder-badge" title="Leave builder view" hidden>Builder view <span aria-hidden="true">×</span></button>
   <button id="fileMenu" data-drawer="files" aria-controls="drawer" aria-expanded="false" aria-haspopup="dialog">File</button>
   <button id="getDesign" class="primary" data-action="open-package">Get my design</button>

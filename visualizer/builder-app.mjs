@@ -205,6 +205,8 @@ function sync({save=true,analyze=true}={}){
  canvas.setSelection(selection);
  renderLevelTabs();
  $('undo').disabled=!s.canUndo;$('redo').disabled=!s.canRedo;
+ // Say what Undo and Redo will do, in the words History uses.
+ $('undo').title=s.canUndo?'Undo: '+stepName(s.historyDepth)+' · ⌘Z':'Nothing to undo yet';$('redo').title=s.canRedo?'Redo: '+stepName(s.historyDepth+1)+' · ⇧⌘Z':'Nothing to redo';
  $('sizeLabel').textContent=dim(s.project.shell.length)+' × '+dim(s.project.shell.width)+' · '+num(polygonAreaFt2(effectiveEnclosure(s.project.shell)),0)+' ft² footprint';
  updateViewLabel();renderInspector();renderDrawer();renderHouse();renderResults();refreshSpatial();if(save)saveDraft();if(analyze&&builderView)scheduleAnalysis();
  if(!supportsPaused&&!currentSolve()&&pendingSolve?.inputSignature!==builderSignature(s.project))scheduleSolve();
@@ -1429,16 +1431,21 @@ function openPackage({keepReceipt=false}={}){
 const defaultLoadsText=()=>({livePsf:40,superimposedDeadPsf:20,snowPsf:30});
 // ---- Start screen: complete starter houses, so nobody begins at an empty box. ----
 function openStart(){
- $('startScreen').innerHTML='<div class="start-card"><h1>What would you like to build?</h1><p>Pick a starting point. You can change everything about it.</p><div class="starters">'+starters.map(st=>'<button type="button" class="starter" data-starter="'+st.id+'">'+st.svg+'<strong>'+esc(st.name)+'</strong><span>'+esc(st.summary)+'</span></button>').join('')+'</div><div class="start-foot"><p>Sterling CLT panels · construction is worked out for you as you design.</p>'+(session?action('close-start','Keep my current house'):'')+'</div></div>';
+ $('startScreen').innerHTML='<div class="start-card"><h1>'+(session?'Start a new house':'What would you like to build?')+'</h1><p>'+(session?'Pick a starting point, or Blank for an empty house. Your current house stays one Undo away; File → Save to file keeps a copy.':'Pick a starting point. You can change everything about it.')+'</p><div class="starters">'+starters.map(st=>'<button type="button" class="starter" data-starter="'+st.id+'">'+st.svg+'<strong>'+esc(st.name)+'</strong><span>'+esc(st.summary)+'</span></button>').join('')+'</div><div class="start-foot"><p>Sterling CLT panels · construction is worked out for you as you design.</p>'+(session?action('close-start','Keep my current house'):'')+'</div></div>';
  $('startScreen').hidden=false;
 }
 function startHouse(id){
  const st=starters.find(x=>x.id===id);let base=starterProject(id);try{base=addAccessDoors(base);}catch{}const next=solvedNow(base);
  $('startScreen').hidden=true;openDrawer(null);selection=null;level=1;homeView=null;shownSupports=null;
+ const previous=session&&current()?.historyDepth>0?$('houseName').value:null;
  edited(()=>session.replace(next),{label:'Started from '+(id==='blank'?'an empty house':st.name)});
- const name=id==='blank'?'My house':st.name;$('houseName').value=name;try{localStorage.setItem('sterling-house-name',name);}catch{}
+ const name=id==='blank'?'My house':st.name;
+ // The name goes with the house: undoing a fresh start brings the old name back too.
+ if(previous!==null)startNames.set(current().historyDepth,{before:previous,after:name});
+ setHouseName(name);
  setTool('select');setCategory('size');canvas.setPreset('iso');canvas.fit();revealNewSupports(project());
  try{if(!localStorage.getItem('sterling-gestures-seen'))toggleGestures(true);}catch{}
+ if(previous)toast('Started a new house. Undo brings back '+previous+'.');
 }
 function scheduleAnalysis({auto=true}={}){
  clearTimeout(analysisTimer);worker?.terminate();worker=null;analysis=null;stockRepair=null;analysisBusy=true;analysisError='';analysisId++;
@@ -1515,8 +1522,25 @@ function renderHistory(){
  for(let d=top;d>=Math.max(0,top-24);d--){const text=d===0?'Where this session started':historyLabels[d]??'An earlier change';rows.push('<button type="button" data-history="'+d+'" class="history-row'+(d===depth?' current':d>depth?' undone':'')+'" aria-current="'+(d===depth)+'"><span>'+esc(text)+'</span><small>'+(d===depth?'Now':d>depth?'Undone · Redo':'')+'</small></button>');}
  patchHTML($('historyMenu'),'<header><strong>Recent changes</strong><small>'+(storageAvailable?'Saved in this browser':'Not saved')+'</small></header><div class="history-list">'+rows.join('')+'</div>');
 }
+// One step back or forward, from the buttons, the keys or a receipt: the receipt says what changed and offers the way back.
+const startNames=new Map();
+function setHouseName(name){$('houseName').value=name;try{localStorage.setItem('sterling-house-name',name);}catch{}}
+// After moving through History, the house name is the one given at the latest fresh start at or before this step.
+function syncHouseName(from,to){
+ if(from===to)return;const lo=Math.min(from,to),hi=Math.max(from,to),crossed=[...startNames.keys()].filter(k=>k>lo&&k<=hi);if(!crossed.length)return;
+ if(to<from){const k=Math.min(...crossed);setHouseName(startNames.get(k).before);}else{const k=Math.max(...crossed);setHouseName(startNames.get(k).after);}
+}
+function stepName(d){return d===0?'where this session started':(historyLabels[d]??'the last change').replace(/^./,c=>c.toLowerCase());}
+function stepHistory(dir){
+ const st=current();if(dir<0?!st.canUndo:!st.canRedo)return;
+ const name=stepName(dir<0?st.historyDepth:st.historyDepth+1);
+ edited(()=>dir<0?session.undo():session.redo(),{nav:true});syncHouseName(st.historyDepth,current().historyDepth);
+ // Supports that come back with an Undo are part of that house, not new ones to announce.
+ shownSupports=null;revealNewSupports(project());
+ toast((dir<0?'Undid: ':'Redid: ')+name,dir<0?{undo:false,action:{name:'redo-step',label:'Redo'}}:{undo:true});
+}
 function goToHistory(k){
- edited(()=>{let st=current();while(st.historyDepth>k&&st.canUndo){session.undo();st=current();}while(st.historyDepth<k&&st.canRedo){session.redo();st=current();}},{nav:true});
+ const from=current().historyDepth;edited(()=>{let st=current();while(st.historyDepth>k&&st.canUndo){session.undo();st=current();}while(st.historyDepth<k&&st.canRedo){session.redo();st=current();}},{nav:true});syncHouseName(from,current().historyDepth);shownSupports=null;revealNewSupports(project());
  renderHistory();announce('Moved to: '+(k===0?'the start':historyLabels[k]??'an earlier change'));
 }
 // How to move around: shown once, then on ? in the dock.
@@ -1617,7 +1641,8 @@ import * as footprintAPI from './footprint.mjs';
 function solvedNow(p){try{const r=autoBuild(p,catalog,joints,spanTables);solveResult={...r,inputSignature:builderSignature(r.project),signature:r.signature,stockCount:null};return r.project;}catch{return p;}}
 function handleAction(name){
  if(name==='clear-selection'){selectObject(null);return;}
- if(name==='toast-undo'){hideToast();if(current().canUndo)edited(()=>session.undo(),{nav:true});return;}
+ if(name==='toast-undo'){hideToast();stepHistory(-1);return;}
+ if(name==='redo-step'){hideToast();stepHistory(1);return;}
  if(name.startsWith('show-support:')){
   // Supports are re-solved after edits, so they are found by where they are, not by an old name.
   const key=name.slice(13),auto=project().shell.supportLayout.assemblies.filter(a=>a.id.startsWith('auto-')),a=auto.find(x=>supportKey(x)===key||x.id===key)??auto.find(x=>!x.id.startsWith('auto-ridge-'));
@@ -1654,6 +1679,7 @@ function handleAction(name){
  if(name==='close-package'){$('designPackage').hidden=true;return;}
  if(name==='print-package'){window.print();return;}
  if(name==='open-start'){openDrawer(null);openStart();return;}
+ if(name==='start-over'){openDrawer(null);openStart();return;}
  if(name==='close-start'){$('startScreen').hidden=true;return;}
  if(name==='close-menu'){selectObject(null);return;}
  if(name==='summary-toggle'){summaryOpen=!summaryOpen;renderSummary();return;}
@@ -1775,7 +1801,7 @@ document.addEventListener('click',event=>guard(()=>{
  if(b.dataset.exportVariant)download('sterling-alternative.json',serializeBuilderProject(store.restoreVariant(b.dataset.exportVariant)));
  if(b.dataset.removeVariant){store.removeVariant(b.dataset.removeVariant);try{localStorage.removeItem('sterling-thumb:'+b.dataset.removeVariant);}catch{}renderDrawer();}
 }));
-$('undo').onclick=()=>guard(()=>edited(()=>session.undo(),{nav:true}));$('redo').onclick=()=>guard(()=>edited(()=>session.redo(),{nav:true}));
+$('undo').onclick=()=>guard(()=>stepHistory(-1));$('redo').onclick=()=>guard(()=>stepHistory(1));
 $('drawerClose').onclick=()=>openDrawer(null);$('errorClose').onclick=()=>{$('errorBanner').hidden=true;};
 $('inspectorClose').onclick=()=>guard(()=>{if(exactOpen&&!navTools.includes(tool)){exactOpen=false;renderInspector();return;}if(!navTools.includes(tool))setTool('select');else{detailsOpen=false;selectObject(null);}});
 $('lowerContext').onchange=()=>canvas?.setFloor(level,{lowerContext:$('lowerContext').checked});
@@ -1865,7 +1891,7 @@ $('importFile').onchange=async e=>{
 };
 document.addEventListener('keydown',e=>{
  if(e.target.closest?.('input,select,textarea,[contenteditable]')){if(e.key==='Escape'){if(e.target.closest('#objectMenu')){e.target.blur();selectObject(null);return;}if(e.target.closest('.side-panel,#drawer'))e.target.blur();}return;}
- if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();guard(()=>edited(()=>e.shiftKey?session.redo():session.undo(),{nav:true}));return;}
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();guard(()=>stepHistory(e.shiftKey?1:-1));return;}
  if(e.key==='Enter'&&['room','wall','column','zone'].includes(tool)){e.preventDefault();handleAction('exact-entry');return;}
  if(e.key==='Escape'){if(!$('contextMenu').hidden){hideContextMenu();return;}if(!$('gestureHelp').hidden){toggleGestures(false);return;}if(!$('viewsMenu').hidden||!$('historyMenu').hidden||noticesOpen){$('viewsMenu').hidden=true;$('historyMenu').hidden=true;noticesOpen=false;renderNotices();return;}if(hold){clearHold();renderObjectMenu();return;}if(!$('designPackage').hidden){$('designPackage').hidden=true;return;}if(!$('startScreen').hidden&&session){$('startScreen').hidden=true;return;}if(drawer){openDrawer(null);return;}if(comparison){handleAction('cancel-compare');return;}if(!$('errorBanner').hidden){$('errorBanner').hidden=true;return;}if(selection){selectObject(null);return;}if(!navTools.includes(tool)){setTool('select');return;}return;}
  if(!$('designPackage').hidden||!$('startScreen').hidden)return;

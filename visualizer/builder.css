@@ -590,3 +590,8 @@ button.offer:hover{background:var(--green-soft)}
 .package .price-by-part tfoot td{font-weight:650;border-top:2px solid var(--ink);border-bottom:0}
 .package .price-by-part td.refs{color:var(--muted);font-size:var(--t-small)}
 .package .price-disclaimer{margin:6px 0 10px;font-weight:600}
+
+/* Undo, Redo and Start over read as words, not just icons (they are how you get back to anything). */
+button.icon-button.labelled{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;font-size:var(--t-small);font-weight:600;color:var(--ink)}
+button.icon-button.labelled:disabled{color:var(--muted);opacity:.55}
+button.icon-button.labelled svg{width:16px;height:16px}

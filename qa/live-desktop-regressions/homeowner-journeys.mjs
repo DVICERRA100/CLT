@@ -331,6 +331,23 @@ try{
   await page.screenshot({path:new URL('balcony-over-rooms.png',output).pathname});
   await page.locator('[data-set="below-front:open"]').click();await settle(page);await clean(page,'back to an open porch');
  });
+ await suite('undo, redo and start over are in plain sight and say what they do; starting over is undoable, name and all',async page=>{
+  await starter(page,'family');
+  for(const id of ['undo','redo','startOver'])assert.ok(await page.locator('#'+id).isVisible(),id+' is in the top bar');
+  assert.match(await page.locator('#undo').innerText(),/Undo/);assert.match(await page.locator('#startOver').innerText(),/Start over/);
+  await step(page,'size');await page.locator('.slider[data-key="length"] [data-edit]').click();await page.keyboard.press('Meta+a');await page.keyboard.type("40'");await page.keyboard.press('Enter');await settle(page);
+  assert.match(await page.locator('#undo').getAttribute('title'),/^Undo: length/,'Undo says what it will undo');
+  await page.locator('#undo').click();await settle(page);
+  assert.match(await page.locator('#toast').innerText(),/Undid: length/,'the receipt says what was undone');
+  await page.locator('#toast [data-action="redo-step"]').click();await settle(page);
+  assert.match(await page.locator('#toast').innerText(),/Redid: length/);
+  await page.locator('#startOver').click();assert.match(await page.locator('#startScreen h1').innerText(),/Start a new house/);
+  await page.locator('[data-starter="blank"]').click();await settle(page);
+  assert.match(await page.locator('#toast').innerText(),/Undo brings back Two-storey family home/);
+  await page.keyboard.press('Meta+z');await settle(page);
+  assert.equal(await page.locator('#houseName').inputValue(),'Two-storey family home','the old house comes back with its name');
+  assert.equal(await page.locator('#toast').innerText().then(t=>/Added posts/.test(t)),false,'nothing is announced as newly added');
+ });
  await suite('a held wall says what holds it, in its menu, and one click releases it and deletes the wall',async page=>{
   const house=()=>page.evaluate(()=>{const els=[...document.querySelectorAll('svg polyline[stroke="#826941"]')];const r=els.map(e=>e.getBoundingClientRect());return {x0:Math.min(...r.map(b=>b.left)),x1:Math.max(...r.map(b=>b.right)),y0:Math.min(...r.map(b=>b.top)),y1:Math.max(...r.map(b=>b.bottom))};});
   const list=()=>page.locator('#houseBody .item-list button[data-kind="room"]').count();
