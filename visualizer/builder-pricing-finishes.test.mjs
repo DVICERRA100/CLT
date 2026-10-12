@@ -15,7 +15,7 @@ const solved=id=>{const r=autoBuild(starterProject(id),catalog,joints,spans);ret
 const styled=(project,...specs)=>{let look=lookOf(project);for(const s of specs)look=lookWith(look,s);return {...project,look};};
 const cents=v=>Math.round(v*100)/100;
 const text=html=>html.replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ');
-const cabin=solved('cabin'),family=solved('family'),ranch=solved('ranch');
+const cabin=solved('cabin'),family=solved('family'),ranch=solved('ranch'),carriage=solved('carriage');
 const finishes=e=>e.categories.find(c=>c.id==='finishes');
 const line=(e,item)=>e.lines.find(l=>l.item===item);
 const price=item=>table.records.get(item);
@@ -30,15 +30,16 @@ test('every look choice that adds a part is priced by a sourced record, and each
 });
 
 test('the finish lines are the Look step\'s own quantities, mapped by the look, and the arithmetic is quantity times price',()=>{
-  const {project:p,built:b}=family,q=finishQuantities(p,b),look=lookOf(p);
-  assert.equal(look.wall.kind,'batten');assert.equal(look.roof.kind,'shingle');assert.equal(look.rail,'cable');
+  // The family's porch is at the ground; give it a cable porch railing so every kind of finish line is present.
+  const b=family.built,p=styled(family.project,'porchRail:cable'),q=finishQuantities(p,b),look=lookOf(p);
+  assert.equal(look.wall.kind,'batten');assert.equal(look.roof.kind,'shingle');assert.ok(q.railing.byStyle.cable>0);
   const e=estimateBuilt(p,b,table),f=finishes(e);
   assert.equal(line(e,'siding_fiber_cement_panel').qty,q.cladding.areaFt2,'board and batten: panels over the clad wall area');
   assert.ok(Math.abs(line(e,'batten_fiber_cement').qty-q.cladding.areaFt2*12/8)<1e-9,'and a batten every 8 in, as drawn');
   assert.equal(line(e,'roofing_shingles').qty,q.roof.areaFt2);
   assert.ok(Math.abs(line(e,'trim_1x4').qty-(2*q.trim.cornersFt+q.trim.casingsFt))<1e-9,'two boards to a corner, plus casings');
   assert.equal(line(e,'fascia_1x8').qty,q.trim.fasciaFt);
-  assert.equal(line(e,'railing_cable').qty,q.railing.lengthFt);
+  assert.equal(line(e,'railing_cable').qty,q.railing.byStyle.cable,'railing priced by the style each run is built in');
   for(const l of f.lines){
     const r=price(l.item);assert.equal(l.unit,r.unit);
     assert.deepEqual([l.low,l.typical,l.high],[cents(l.qty*r.low),cents(l.qty*r.typical),cents(l.qty*r.high)],l.item);
@@ -61,11 +62,12 @@ test('changing a look moves the price, and only the finishes move',()=>{
   // Roof: shakes are the dearest; metal costs more than shingles at the typical price.
   const metal=at('roof.kind:metal'),shingle=at('roof.kind:shingle'),shake=at('roof.kind:shake');
   assert.ok(shake.typical>metal.typical&&metal.typical>shingle.typical);
-  // Railing: none removes it; cable (a full system with posts) is dearer than picket, picket than a simple rail.
-  const none=at('rail:none'),simple=at('rail:simple'),picket=at('rail:picket'),cable=at('rail:cable');
+  // Porch railing (none by default): cable (a full system with posts) is dearer than picket, picket than a simple rail.
+  const none=at('porchRail:none'),simple=at('porchRail:simple'),picket=at('porchRail:picket'),cable=at('porchRail:cable');
   assert.ok(!finishes(none).lines.some(l=>['railing_cable','railing_wood','lumber_pt_2x4'].includes(l.item)));
   assert.ok(cable.typical>picket.typical&&picket.typical>simple.typical&&simple.typical>none.typical);
-  assert.ok(Math.abs(line(simple,'lumber_pt_2x4').qty-3*finishQuantities(p,b).railing.lengthFt)<1e-9,'a cap and two rails');
+  assert.ok(Math.abs(line(simple,'lumber_pt_2x4').qty-3*finishQuantities(styled(p,'porchRail:simple'),b).railing.byStyle.simple)<1e-9,'a cap and two rails');
+  assert.equal(none.typical,base.typical,'the cabin starts with no porch railing');
   // Posts: a square post is the timber post (priced under Posts); round and tapered add a column cover per post.
   const square=at('post:square'),round=at('post:round'),tapered=at('post:tapered');
   assert.equal(finishQuantities(p,b).porchPosts.count,3);
@@ -75,6 +77,17 @@ test('changing a look moves the price, and only the finishes move',()=>{
   // Colours never move the price.
   assert.equal(at('wall.color:#5c4033','roof.color:#8a4b3c','trim:#3a3f44').typical,at().typical);
   for(const e of [wood,smooth,batten,shake,none,cable,round])assert.deepEqual(others(e),others(base),'the rest of the estimate is untouched');
+});
+
+test('balcony and porch railings are priced by the style each one is built in',()=>{
+  const {project:p,built:b}=carriage,q=finishQuantities(p,b),e=estimateBuilt(p,b,table);
+  assert.ok(q.railing.byStyle.cable>0,'the carriage house has a balcony railing');assert.equal(line(e,'railing_cable').qty,q.railing.byStyle.cable);
+  assert.equal(estimateBuilt(styled(p,'porchRail:picket'),b,table).typical,e.typical,'no porch at the ground, so the porch railing adds nothing');
+  const simple=estimateBuilt(styled(p,'rail:simple'),b,table);
+  assert.ok(!line(simple,'railing_cable'));assert.ok(Math.abs(line(simple,'lumber_pt_2x4').qty-3*q.railing.byStyle.cable)<1e-9);assert.ok(simple.typical<e.typical);
+  // Both kinds at once: a cabin with a picket porch railing has one picket line and no other railing line.
+  const c=styled(cabin.project,'porchRail:picket','rail:simple'),qc=finishQuantities(c,cabin.built),ec=estimateBuilt(c,cabin.built,table);
+  assert.deepEqual(Object.keys(qc.railing.byStyle),['picket']);assert.equal(line(ec,'railing_wood').qty,qc.railing.byStyle.picket);assert.ok(!line(ec,'lumber_pt_2x4'));
 });
 
 test('a look change keeps the built house, and the cached estimate follows the look',()=>{
@@ -101,7 +114,7 @@ test('stucco has no sourced price: it is listed as not priced, says why, and is 
 });
 
 test('the summary card and the package show Finishes by part, approximate and sourced like every other line',()=>{
-  const {project:p,built:b}=family,e=estimateBuilt(p,b,table);
+  const b=family.built,p=styled(family.project,'porchRail:cable'),e=estimateBuilt(p,b,table);
   const card=text(priceBreakdownHTML(e));assert.match(card,/Finishes \$[\d,]+ to \$[\d,]+/);
   const pkg=priceSectionHTML(e,table),t=text(pkg);
   assert.match(t,/Finishes [\d,]+ ft² of board and batten.* \$[\d,]+ \$[\d,]+ \$[\d,]+/);

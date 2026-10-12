@@ -62,7 +62,7 @@ try{
   await page.locator('#fileMenu').click();await page.locator('[data-action="open-start"]').click();await page.locator('[data-starter="family"]').click();await page.locator('#startScreen').waitFor({state:'hidden'});await settle();
   if(await page.locator('#gestureHelp').isVisible())await page.keyboard.press('Escape');
   await page.locator('#stepRail [data-category="size"]').click();await shot(page,'06b-family-card.png');
-  // 5b. Finishes: the family's look (board and batten, shingles, cable railing, tapered posts) is a "Finishes" row on the
+  // 5b. Finishes: the family's look (board and batten, shingles, tapered posts; no porch railing) is a "Finishes" row on the
   // card, and picking another look moves it and the total.
   const finishRow=()=>card.locator('.price-breakdown [data-category="finishes"]');
   await finishRow().waitFor();const amount=async()=>range('about '+(await finishRow().locator('.pb-amount').innerText()));
@@ -95,7 +95,7 @@ try{
   const fin=page.locator('#designPackage .price-by-part tr.cat-row',{hasText:'Finishes'});assert.equal(await fin.count(),1);
   assert.match(await fin.innerText(),/Finishes\s+[\d,]+ ft² of board and batten[^\n]*\$[\d,]+\s+\$[\d,]+\s+\$[\d,]+/);
   const subs=await page.locator('#designPackage .price-by-part tr.cat-sub td:first-child').allInnerTexts();
-  for(const part of ['Board and batten panels','Battens','Asphalt shingles','Trim boards','Fascia boards','Cable railing'])assert.ok(subs.includes(part),part+' under Finishes: '+subs.join(', '));
+  for(const part of ['Board and batten panels','Battens','Asphalt shingles','Trim boards','Fascia boards','Tapered porch columns'])assert.ok(subs.includes(part),part+' under Finishes: '+subs.join(', '));
   await fin.evaluate(e=>{e.scrollIntoView({block:'start'});document.getElementById('designPackage').scrollBy(0,-160);});await page.waitForTimeout(150);await shot(page,'12-package-finishes.png');
   await page.locator('[data-action="close-package"]').first().click();
   // 7. Builder view: the full breakdown.

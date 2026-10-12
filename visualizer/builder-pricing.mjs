@@ -144,7 +144,7 @@ export const FINISH_PRICES=Object.freeze({
 const CLADDING_WORDS={wood:'wood lap siding',smooth:'smooth siding',batten:'board and batten',stucco:'stucco'},ROOF_WORDS={metal:'metal roof',shingle:'shingle roof',shake:'shake roof'};
 /**
  * The finish lines for a house: siding by the wall look, roofing by the roof look, trim boards (two to a corner, plus door
- * and window casings), fascia, the railing by its style and a column cover for each round or tapered porch post. Square
+ * and window casings), fascia, each railing run by the style it is built in and a column cover for each round or tapered porch post. Square
  * posts are the timber posts themselves, already priced under Posts. Returns null when the look cannot be measured.
  */
 export function finishTakeoff(project,built){
@@ -155,11 +155,13 @@ export function finishTakeoff(project,built){
   const roof=FINISH_PRICES.roof[q.roof.material];if(roof)add(roof[0],roof[1],q.roof.areaFt2,'ft2');
   add('trim_1x4','Trim boards',2*q.trim.cornersFt+q.trim.casingsFt,'lf','corners and door and window casings');
   add('fascia_1x8','Fascia boards',q.trim.fasciaFt,'lf');
-  const rail=FINISH_PRICES.railing[q.railing.style],len=q.railing.lengthFt;
-  if(rail)rail[0]==='lumber_pt_2x4'?add(rail[0],rail[1],len*SIMPLE_RAIL_PIECES,'lf',Math.round(len)+' ft of railing, a cap and two rails'):add(rail[0],rail[1],len,'lf');
+  // Railings by the style each run is built in: the balcony and the porch railing can differ (railing.byStyle).
+  const byStyle=q.railing.byStyle??{[q.railing.style]:q.railing.lengthFt},len=Object.entries(byStyle).filter(([st])=>FINISH_PRICES.railing[st]).reduce((n,[,ft])=>n+ft,0);
+  for(const [style,[item,label]] of Object.entries(FINISH_PRICES.railing)){const ft=byStyle[style]??0;
+    item==='lumber_pt_2x4'?add(item,label,ft*SIMPLE_RAIL_PIECES,'lf',Math.round(ft)+' ft of railing, a cap and two rails'):add(item,label,ft,'lf');}
   const post=FINISH_PRICES.post[q.porchPosts.style];if(post)add(post[0],post[1],q.porchPosts.count,'each',plural(q.porchPosts.count,'column'));
   const n=v=>Math.round(v).toLocaleString('en-US'),words=[wall>EPS&&n(wall)+' ft² of '+(CLADDING_WORDS[q.cladding.kind]??'siding'),q.roof.areaFt2>EPS&&n(q.roof.areaFt2)+' ft² of '+(ROOF_WORDS[q.roof.material]??'roof'),
-   q.trim.lengthFt>EPS&&n(q.trim.lengthFt)+' ft of trim',rail&&len>EPS&&n(len)+' ft of railing',post&&q.porchPosts.count>0&&plural(q.porchPosts.count,'porch column')].filter(Boolean);
+   q.trim.lengthFt>EPS&&n(q.trim.lengthFt)+' ft of trim',len>EPS&&n(len)+' ft of railing',post&&q.porchPosts.count>0&&plural(q.porchPosts.count,'porch column')].filter(Boolean);
   return {lines,fact:words.length?{qty:wall,unit:'ft2',text:words.join(', ')}:null};
 }
 
