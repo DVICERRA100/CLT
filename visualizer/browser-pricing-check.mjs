@@ -62,6 +62,25 @@ try{
   await page.locator('#fileMenu').click();await page.locator('[data-action="open-start"]').click();await page.locator('[data-starter="family"]').click();await page.locator('#startScreen').waitFor({state:'hidden'});await settle();
   if(await page.locator('#gestureHelp').isVisible())await page.keyboard.press('Escape');
   await page.locator('#stepRail [data-category="size"]').click();await shot(page,'06b-family-card.png');
+  // 5b. Finishes: the family's look (board and batten, shingles, cable railing, tapered posts) is a "Finishes" row on the
+  // card, and picking another look moves it and the total.
+  const finishRow=()=>card.locator('.price-breakdown [data-category="finishes"]');
+  await finishRow().waitFor();const amount=async()=>range('about '+(await finishRow().locator('.pb-amount').innerText()));
+  results.familyFinishes=await amount();results.familyTotal=range(await card.locator('.price-line').innerText());
+  assert.match(await finishRow().innerText(),/^Finishes\s+\$[\d,]+ to \$[\d,]+/);
+  await card.evaluate(e=>e.scrollIntoView({block:'start'}));await shot(page,'10-family-card-finishes.png');
+  await page.locator('#stepRail [data-category="look"]').click();
+  await page.locator('[data-look="roof.kind:shake"]').click();await settle();await finishRow().waitFor();
+  results.shakeFinishes=await amount();results.shakeTotal=range(await card.locator('.price-line').innerText());
+  assert.ok(results.shakeFinishes[0]>results.familyFinishes[0]&&results.shakeTotal[1]>results.familyTotal[1],'wood shakes cost more than shingles: '+JSON.stringify([results.familyFinishes,results.shakeFinishes]));
+  await page.locator('[data-look="wall.kind:stucco"]').click();await settle();await finishRow().waitFor();
+  assert.match(await finishRow().innerText(),/stucco not priced/);results.stuccoFinishes=await amount();
+  assert.ok(results.stuccoFinishes[1]<results.shakeFinishes[1],'stucco has no price, so it leaves the total: '+JSON.stringify(results.stuccoFinishes));
+  await card.evaluate(e=>e.scrollIntoView({block:'start'}));await shot(page,'11-family-stucco-shakes-card.png');
+  await scan('family look changes');
+  // Back to the family's own look for the package and builder view.
+  for(let i=0;i<2;i++){await page.keyboard.press(process.platform==='darwin'?'Meta+z':'Control+z');await settle();}
+  results.undoneFinishes=await amount();assert.deepEqual(results.undoneFinishes,results.familyFinishes,'Undo brings the finishes price back');
   // 6. The design package: line-by-line table, the sentence, the sources.
   await page.locator('#getDesign').click();await page.locator('#designPackage .price-package').waitFor();
   const pkg=await page.locator('#designPackage .price-package').innerText();
@@ -72,6 +91,12 @@ try{
   const pkgBox=await page.locator('#designPackage .price-package').boundingBox();
   await page.screenshot({path:new URL('08-package-estimate-full.png',out).pathname,fullPage:false});
   assert.match(await page.locator('#designPackage').innerText(),/The cost above is approximate, from public online prices, and is not a quote/);
+  // The package's Finishes row and its parts.
+  const fin=page.locator('#designPackage .price-by-part tr.cat-row',{hasText:'Finishes'});assert.equal(await fin.count(),1);
+  assert.match(await fin.innerText(),/Finishes\s+[\d,]+ ft² of board and batten[^\n]*\$[\d,]+\s+\$[\d,]+\s+\$[\d,]+/);
+  const subs=await page.locator('#designPackage .price-by-part tr.cat-sub td:first-child').allInnerTexts();
+  for(const part of ['Board and batten panels','Battens','Asphalt shingles','Trim boards','Fascia boards','Cable railing'])assert.ok(subs.includes(part),part+' under Finishes: '+subs.join(', '));
+  await fin.evaluate(e=>{e.scrollIntoView({block:'start'});document.getElementById('designPackage').scrollBy(0,-160);});await page.waitForTimeout(150);await shot(page,'12-package-finishes.png');
   await page.locator('[data-action="close-package"]').first().click();
   // 7. Builder view: the full breakdown.
   await page.locator('#fileMenu').click();await page.locator('[data-action="toggle-builder"]').click();await page.keyboard.press('Escape');
