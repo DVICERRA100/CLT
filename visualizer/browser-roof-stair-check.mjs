@@ -5,14 +5,14 @@
 //    panels hidden shows the hip and ridge beams themselves.
 // 2. A beam drawn low over the stair is refused in words during the drag, the receipt offers a one-click fix that
 //    lands as one Undo step, and dragging that beam onto the stairwell is refused the same way.
-import {chromium} from './node_modules/playwright-core/index.mjs';
+import {launchBrowser} from '../qa/live-desktop-regressions/qa-browser.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const url=process.env.STERLING_QA_URL??'http://127.0.0.1:4184';
 const out=new URL('../qa/live-desktop-regressions/roof-stair/',import.meta.url);fs.mkdirSync(out,{recursive:true});
 const shot=(page,name)=>page.screenshot({path:new URL(name,out).pathname});
-const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+const browser=await launchBrowser();
 const errors=[],results=[];
 const settle=page=>page.waitForFunction(()=>document.body.dataset.solving==='false',null,{timeout:60000}).then(()=>page.waitForTimeout(200));
 const engineWords=/\b(hip-framing|support-\d+|auto-[a-z]+|undefined|NaN|null)\b/;

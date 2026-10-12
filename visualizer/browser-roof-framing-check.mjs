@@ -4,14 +4,14 @@
 //    hidden, the plan draws them dashed, a valley's card says what it hangs from, and the design package names them.
 // 2. A hip house's post where the hips meet has its own card on the top floor's plan: a room wall drawn under it can
 //    take over (the post goes, the wall holds up the roof, one Undo brings the post back), and it slides along the ridge.
-import {chromium} from './node_modules/playwright-core/index.mjs';
+import {launchBrowser} from '../qa/live-desktop-regressions/qa-browser.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const url=process.env.STERLING_QA_URL??'http://127.0.0.1:4185';
 const out=new URL('../qa/live-desktop-regressions/roof-framing/',import.meta.url);fs.mkdirSync(out,{recursive:true});
 const shot=(page,name)=>page.screenshot({path:new URL(name,out).pathname});
-const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+const browser=await launchBrowser();
 const errors=[],results=[];
 const settle=page=>page.waitForFunction(()=>document.body.dataset.solving==='false',null,{timeout:60000}).then(()=>page.waitForTimeout(300));
 const engineWords=/\b(hip-framing|support-\d+|auto-[a-z]+|wall-\d+|undefined|NaN|null)\b/;

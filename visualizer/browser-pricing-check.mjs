@@ -1,12 +1,12 @@
 // Desktop journey for the approximate cost, in headless Chrome at 1440 x 900 against a running server:
 //   STERLING_QA_URL=http://127.0.0.1:4185 node browser-pricing-check.mjs
 // Starter -> the card's one line moves with a resize -> the note -> a slider preview shows its change -> the package table -> builder view.
-import {chromium} from './node_modules/playwright-core/index.mjs';
+import {launchBrowser} from '../qa/live-desktop-regressions/qa-browser.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const url=process.env.STERLING_QA_URL??'http://127.0.0.1:4173',out=new URL('../qa/agent-pricing/',import.meta.url);fs.mkdirSync(out,{recursive:true});
 const shot=(page,name,opts={})=>page.screenshot({path:new URL(name,out).pathname,...opts});
-const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+const browser=await launchBrowser();
 const context=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true}),page=await context.newPage(),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 const settle=()=>page.waitForFunction(()=>document.body.dataset.solving==='false',null,{timeout:60000}).then(()=>page.waitForTimeout(200));
