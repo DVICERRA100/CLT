@@ -1,5 +1,6 @@
 // The browser the desktop journeys drive. Desktop Chrome by default; STERLING_QA_BROWSER=webkit runs the same journeys
 // in Playwright's WebKit (the engine behind Safari on the Mac), STERLING_QA_WEBKIT overriding where it is installed.
+// WebKit refuses some ports outright (4190 is one: "Not allowed to use restricted network port"); serve on 4191 or 4173.
 import os from 'node:os';
 import {chromium,webkit} from '../../visualizer/node_modules/playwright-core/index.mjs';
 
