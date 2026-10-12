@@ -10,6 +10,8 @@ const UNIT_TEXT={ft3:v=>Math.round(v).toLocaleString('en-US')+' ft³',bf:v=>Math
 export const quantityText=l=>l.unit==='each'?(l.detail??String(Math.round(l.qty))):(UNIT_TEXT[l.unit]?.(l.qty)??String(l.qty))+(l.detail?' ('+l.detail+')':'');
 const unitPriceText=l=>{const per={ft3:'ft³',bf:'board foot',lf:'ft',ft2:'ft²',each:'each'}[l.unit]??l.unit,money=v=>v>=100?usd(v):'$'+v.toFixed(2);return money(l.unitLow)+' to '+money(l.unitHigh)+(l.unit==='each'?'':' per '+per);};
 const CONFIDENCE={low:'low confidence',medium:'medium confidence',high:'high confidence'};
+// Categories whose parts are listed under them (framed walls by component, finishes by part), and who to ask when a part has no price.
+const SPLIT=new Set(['framed','finishes']),askWho=c=>c.id==='finishes'?'ask a supplier':'ask Sterling';
 // Links to a line's sources, numbering repeats from one publisher ("Menards 1, Menards 2").
 function sourceLinks(sources){
   const total={};for(const s of sources)total[s.publisher]=(total[s.publisher]??0)+1;const seen={};
@@ -46,7 +48,7 @@ export function priceBreakdownHTML(est,now=est){
     const delta=d?'<span class="stat-delta '+(d.amount>0?'more':'less')+'">'+esc(d.text)+'</span>':'';
     return '<li class="pb-row" data-category="'+esc(c.id)+'"><span class="pb-label">'+esc(c.label)+'</span>'+
      (r?'<span class="pb-amount">'+esc(r.text)+'</span>':'<span class="pb-amount pb-unpriced">not priced</span>')+delta+
-     (!r?'<small class="pb-sub">'+esc(categoryQuantityText(c))+' · ask Sterling</small>':c.status==='partial'?'<small class="pb-sub">'+esc(c.unpriced.map(u=>lower(u.label)).join(', '))+' not priced</small>':'')+'</li>';
+     (!r?'<small class="pb-sub">'+esc(categoryQuantityText(c))+' · '+askWho(c)+'</small>':c.status==='partial'?'<small class="pb-sub">'+esc(c.unpriced.map(u=>lower(u.label)).join(', '))+' not priced</small>':'')+'</li>';
   }).join('')+'</ul>';
 }
 
@@ -67,7 +69,7 @@ export function priceNoteHTML(est,table){
   if(!est?.complete||!est.lines.length)return '';
   const not=notCountedWords(est);
   return '<details class="price-note"><summary>How we estimated this</summary><div class="price-note-body">'+
-   '<p>Approximate, from public online prices read on '+esc(retrievedText(est.retrieved))+' (store listings and an industry report). Not a quote.</p>'+
+   '<p>Approximate, from public online prices read on '+esc(retrievedText(est.retrieved))+' (store listings, cost guides and an industry report). Not a quote.</p>'+
    '<p><strong>Counted:</strong> '+esc(joinWords(est.lines.map(l=>lower(l.label))))+'.</p>'+
    (not.length?'<p><strong>Not counted:</strong> '+esc(not.join('; '))+'.</p>':'')+
    '<p>The panel price is an industry estimate for this kind of panel. Sterling has not published its own, so a real quote may be different.</p>'+
@@ -92,15 +94,16 @@ export function priceSectionHTML(est,table,{builder=false}={}){
     return '<section class="builder-section price-builder"><h3>Cost estimate <small>approximate</small></h3>'+head+
      '<div class="price-total"><strong>'+esc(total.text)+'</strong><span>middle '+esc(usd(est.typical))+'</span></div>'+note+
      '<h4>By part</h4>'+shownCategories(est).map(c=>{const r=categoryRange(c),src=categorySources(c,table);
-      return '<div class="price-row price-cat"><div><strong>'+esc(c.label)+'</strong><small>'+esc(categoryQuantityText(c))+(c.confidence?' · '+esc(CONFIDENCE[c.confidence]):'')+'</small>'+(src.length?'<small>'+sourceLinks(src)+'</small>':'<small>not priced: ask Sterling</small>')+
-       (c.id==='framed'?c.lines.map(l=>'<small class="price-sub">'+esc(l.label)+' · '+esc(quantityText(l))+' · '+esc(usd(l.low))+' to '+esc(usd(l.high))+'</small>').join(''):'')+'</div><span class="num">'+(r?esc(r.text):'not priced')+'</span></div>';}).join('')+
+      return '<div class="price-row price-cat"><div><strong>'+esc(c.label)+'</strong><small>'+esc(categoryQuantityText(c))+(c.confidence?' · '+esc(CONFIDENCE[c.confidence]):'')+'</small>'+(src.length?'<small>'+sourceLinks(src)+'</small>':'<small>not priced: '+askWho(c)+'</small>')+
+       (SPLIT.has(c.id)?c.lines.map(l=>'<small class="price-sub">'+esc(l.label)+' · '+esc(quantityText(l))+' · '+esc(usd(l.low))+' to '+esc(usd(l.high))+'</small>').join('')+c.unpriced.map(u=>'<small class="price-sub">'+esc(u.label)+' · '+esc(quantityText(u))+' · not priced</small>').join(''):'')+'</div><span class="num">'+(r?esc(r.text):'not priced')+'</span></div>';}).join('')+
      '<h4>Line by line</h4>'+
      est.lines.map(l=>'<div class="price-row"><div><strong>'+esc(l.label)+'</strong><small>'+esc(quantityText(l))+' · '+esc(unitPriceText(l))+' · '+esc(CONFIDENCE[l.confidence]??l.confidence)+'</small><small>'+sourceLinks(groups.find(g=>g.item===l.item).sources)+'</small></div><span class="num">'+esc(usd(l.low))+' to '+esc(usd(l.high))+'</span></div>').join('')+
      (notCounted?'<h4>Not counted</h4><ul class="checklist">'+notCounted+'</ul>':'')+'</section>';
   }
   const cell=v=>'<td class="num">'+v+'</td>',byPart=shownCategories(est).map(c=>{const priced=c.status!=='unpriced',refs=c.sourceIds.map(id=>numbers.get(id)).join(', ');
-    return '<tr class="cat-row"><td><strong>'+esc(c.label)+'</strong></td><td>'+esc(categoryQuantityText(c))+'</td>'+(priced?cell(esc(usd(c.low)))+cell(esc(usd(c.typical)))+cell(esc(usd(c.high))):'<td class="num" colspan="3">not priced: ask Sterling</td>')+'<td class="refs">'+refs+'</td></tr>'+
-     (c.id==='framed'?c.lines.map(l=>'<tr class="cat-sub"><td>'+esc(l.label)+'</td><td>'+esc(quantityText(l))+'</td>'+cell(esc(usd(l.low)))+cell(esc(usd(l.typical)))+cell(esc(usd(l.high)))+'<td class="refs">'+l.sourceIds.map(id=>numbers.get(id)).join(', ')+'</td></tr>').join(''):'');}).join('');
+    return '<tr class="cat-row"><td><strong>'+esc(c.label)+'</strong></td><td>'+esc(categoryQuantityText(c))+'</td>'+(priced?cell(esc(usd(c.low)))+cell(esc(usd(c.typical)))+cell(esc(usd(c.high))):'<td class="num" colspan="3">not priced: '+askWho(c)+'</td>')+'<td class="refs">'+refs+'</td></tr>'+
+     (SPLIT.has(c.id)?c.lines.map(l=>'<tr class="cat-sub"><td>'+esc(l.label)+'</td><td>'+esc(quantityText(l))+'</td>'+cell(esc(usd(l.low)))+cell(esc(usd(l.typical)))+cell(esc(usd(l.high)))+'<td class="refs">'+l.sourceIds.map(id=>numbers.get(id)).join(', ')+'</td></tr>').join('')+
+      c.unpriced.map(u=>'<tr class="cat-sub cat-unpriced"><td>'+esc(u.label)+'</td><td>'+esc(quantityText(u))+'</td><td class="num" colspan="3">not priced</td><td class="refs"></td></tr>').join(''):'');}).join('');
   return '<section class="price-package"><h2>Approximate materials cost</h2>'+head+plain+note+
    '<h3>By part</h3><table class="price-by-part"><thead><tr><th>Part</th><th>Quantity</th><th class="num">Low</th><th class="num">Middle</th><th class="num">High</th><th>Sources</th></tr></thead><tbody>'+byPart+'</tbody><tfoot><tr><td colspan="2">Total, materials counted here</td>'+cell(esc(usd(est.low)))+cell(esc(usd(est.typical)))+cell(esc(usd(est.high)))+'<td></td></tr></tfoot></table>'+
    '<h3>Line by line</h3><table><thead><tr><th>Item</th><th>Quantity</th><th class="num">Low</th><th class="num">Middle</th><th class="num">High</th><th>Sources</th></tr></thead><tbody>'+

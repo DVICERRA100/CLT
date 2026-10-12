@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "currency": "USD",
-  "retrieved": "2026-10-06",
+  "retrieved": "2026-10-12",
   "region": "Austin, Texas is the intended region. No regional multiplier is applied because none was found from a public source; prices are national retail or industry figures.",
   "label": "Approximate, from public online prices; not a quote",
   "method": "Each price record lists the public listings or guides it comes from. Low is the cheapest observation, high the dearest, typical the median. Nothing was invented to fill a gap: an item without a sourced price is left out of every total and listed as not priced.",
@@ -485,6 +485,396 @@
       "retrieved": "2026-10-06",
       "published": null,
       "note": "Read through a search-engine snapshot; the retailer blocks automated page loads. A 6 ft kit; posts not confirmed as included."
+    },
+    {
+      "id": "menards-cedar-bevel-11-16x8x12",
+      "publisher": "Menards",
+      "title": "11/16 x 8 x 12' red cedar bevel siding (listing)",
+      "url": "https://www.menards.com/main/building-materials/siding/cedar-siding/11-16-x-8-red-cedar-bevel-siding/1078060/p-5832605973466401-c-5826.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Everyday price per 12 ft piece, before an 11% rebate that had expired; coverage stated as 6.25 sq ft per piece. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "schillings-cedar-bevel-11-16x8x12",
+      "publisher": "Schillings",
+      "title": "11/16 x 8 x 12' red cedar bevel siding lumber (listing)",
+      "url": "https://schillings.com/products/building-materials/siding-trim/natural-siding/11-16-x-8-x-12%E2%80%B2-red-cedar-bevel-siding-lumber/",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly on the retrieval date. Price per 12 ft piece, 7-1/4 in actual width, 6-1/4 in exposure with 1 in overlap, 6.25 sq ft coverage per piece."
+    },
+    {
+      "id": "dunn-cedar-bevel-stk-11-16x8",
+      "publisher": "Dunn Lumber",
+      "title": "Bevel siding, cedar, select tight knot, kiln dried, 11/16 x 8 (category listing, per lineal foot)",
+      "url": "https://www.dunnlumber.com/all-departments/lumber-plywood/sidings/cedar-sidings-profiles/beveled-siding.html",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly on the retrieval date: \"starting at\" $3.28 per lineal foot; price may vary by length. Converted with the 6-1/4 in exposure stated by Schillings and Menards for the same profile."
+    },
+    {
+      "id": "lowes-hardieplank-smooth-8-25",
+      "publisher": "Lowe's",
+      "title": "James Hardie primed HZ10 0.312 x 8.25 x 144 in fiber cement lap siding, smooth (listing)",
+      "url": "https://www.lowes.com/pd/James-Hardie-8-25-in-x-144-in-Hz10-HardiePlank-Smooth-Fiber-Cement-Lap-Siding/3162213",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per piece. Read through a search-engine snapshot that was about 15 months old; the retailer blocks automated page loads."
+    },
+    {
+      "id": "mccoys-hardieplank-smooth-8-25",
+      "publisher": "McCoy's Building Supply",
+      "title": "Hardie Plank HZ10 8.25 in x 144 in primed smooth fiber cement lap siding (listing)",
+      "url": "https://www.mccoys.com/shop/p/02122420/hardie-plank-215605-exterior-lap-siding-yellow-primed-144-in-l-8-14-in-w-0312-in-thick-7-sq-ft-coverage-area",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly on the retrieval date. Price per piece; 7 in exposure and 7 sq ft coverage per piece stated in the listing."
+    },
+    {
+      "id": "dunn-hardieplank-hz10-smooth",
+      "publisher": "Dunn Lumber",
+      "title": "James Hardie HZ10 HardiePlank lap siding, smooth, 5/16 x 8-1/4 in x 12 ft (category listing)",
+      "url": "https://www.dunnlumber.com/all-departments/lumber-plywood/sidings/hardie-sidings.html?p=2",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly on the retrieval date; price per piece. The same category lists HardieTrim rustic boards used for trim."
+    },
+    {
+      "id": "builders-warehouse-hardieplank-smooth",
+      "publisher": "Builders Warehouse",
+      "title": "James Hardie HardiePlank fiber cement smooth siding 8.25 x 144 in primed, 1 pc (listing)",
+      "url": "https://builderswarehouse.com/james-hardie-hardieplank-fiber-cement-smooth-siding-825x144-primed-1pc.html",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Special-order item; price per piece. Read through a search-engine snapshot; the site blocks automated page loads."
+    },
+    {
+      "id": "stine-hardiepanel-smooth-4x8",
+      "publisher": "Stine Home + Yard",
+      "title": "Hardie Panel 4 x 8 smooth, no groove (listing)",
+      "url": "https://www.stinehome.com/building-materials/house-siding/cement-siding/hardie-panel-4-x-8-smooth-no-groove/00736.html",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per 4 x 8 sheet. Read through a search-engine snapshot about a year old; the page loaded directly did not show the price."
+    },
+    {
+      "id": "mccoys-hardiepanel-smooth-4x8",
+      "publisher": "McCoy's Building Supply",
+      "title": "Primed Hardie Panel HZ10 5/16 in x 4 ft x 8 ft fiber cement smooth panel (listing)",
+      "url": "https://www.mccoys.com/shop/p/02120628/primed-hardie-panel-hz10-4x8x516-fiber-cement-smooth-panel",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly on the retrieval date ($68.99; a search snapshot the same day showed $67.79). Price per sheet, 32 sq ft."
+    },
+    {
+      "id": "cbm-hardiepanel-smooth-4x8",
+      "publisher": "CBM Construction Building Materials",
+      "title": "HardiePanel 4 x 8 smooth primed (listing)",
+      "url": "https://cbm1946.com/p/hardipanel-4x8-smooth-primed/HP48S",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per sheet. Read through a search-engine snapshot; the page loaded directly showed no text."
+    },
+    {
+      "id": "blackland-hardiepanel-smooth-4x8",
+      "publisher": "Blackland Building Supply",
+      "title": "Primed smooth 4' x 8' x 5/16\" siding HardiePanel vertical (listing)",
+      "url": "https://www.blacklandbs.com/p/primed-smooth-4x8x516-siding-hardiepanel-vertical/JHSM48",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per sheet. Read through a search-engine snapshot."
+    },
+    {
+      "id": "lowes-hardietrim-batten-smooth",
+      "publisher": "Lowe's",
+      "title": "James Hardie HardieTrim 4/4 2.5 in x 12 ft HZ10 primed batten, smooth (listing)",
+      "url": "https://www.lowes.com/pd/James-Hardie-HardieTrim-4-4-2-5-x-12-ft-HZ10-Primed-Batten-Smooth-Trim/5013232411",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per 12 ft batten. Read through a search-engine snapshot about nine months old; the retailer blocks automated page loads."
+    },
+    {
+      "id": "deckmart-hardiebatten-smooth",
+      "publisher": "DeckMart",
+      "title": "JamesHardie HardieBatten, primed for painting, smooth 3/4 x 2-1/2 in x 12 ft (listing)",
+      "url": "https://www.deckmart.com/products/jameshardie-hardiebatten-primed-for-painting",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per 12 ft batten. Read through a search-engine snapshot."
+    },
+    {
+      "id": "mccoys-hardietrim-batten-smooth",
+      "publisher": "McCoy's Building Supply",
+      "title": "Primed 4/4 Hardie Trim HZ10 2.5 in x 12 ft fiber cement smooth batten board (listing)",
+      "url": "https://www.mccoys.com/shop/p/02122409/primed-44-hardie-trim-hz10-25x12-fiber-cement-smooth-batten-board",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly on the retrieval date. Price per 12 ft batten."
+    },
+    {
+      "id": "dufrene-hardietrim-batten-smooth",
+      "publisher": "Dufrene Building Materials",
+      "title": "Hardie Trim HZ10 0.75 in x 2.5 in x 12 ft primed smooth fiber cement batten board (listing)",
+      "url": "https://dbmlumber.com/p/hardie-trim-hz10-075-in-x-25-in-x-12-ft-primed-smooth-fiber-cement-trim-batten-board/HT443S",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per 12 ft batten. Read through a search-engine snapshot; the page loaded directly showed no text."
+    },
+    {
+      "id": "menards-pro-rib-36x12",
+      "publisher": "Menards",
+      "title": "36\" x 12' Pro-Rib steel panel (listings, white, charcoal gray and midnight black)",
+      "url": "https://www.menards.com/main/building-materials/pole-barn-post-frame-materials/steel-panels/precut-pro-rib-reg-steel-panel/white1557507-01/p-1444448674897-c-5717.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "29 gauge exposed-fastener panel, 36 sq ft coverage stated. Everyday price before an 11% rebate that had expired. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "hd-union-ribbed-3x12-red",
+      "publisher": "The Home Depot",
+      "title": "Union Corrugating Ribbed 3/4 in x 3 ft x 12 ft 29-gauge galvanized steel roof/wall panel, red (listing)",
+      "url": "https://homedepot.com/p/Ribbed-3-4-in-x-3-ft-x-12-ft-29-Gauge-Galvanized-Steel-Roof-Wall-Panel-Red-SP-MR-8800-037/318763809",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price before a store-card offer. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "hd-union-ribbed-3x12-black",
+      "publisher": "The Home Depot",
+      "title": "Union Corrugating Ribbed 3/4 in x 3 ft x 12 ft 29-gauge galvanized steel roof/wall panel, black (listing)",
+      "url": "https://www.homedepot.com/p/Union-Corrugating-Ribbed-3-4-in-x-3-ft-x-12-ft-29-Gauge-Galvanized-Steel-Roof-Wall-Panel-Black-SP-MR-8800-053/322332519",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price before a store-card offer; 36 sq ft coverage stated. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "dunn-snap-loc-26ga",
+      "publisher": "Dunn Lumber",
+      "title": "Champion Snap-Loc roofing panels, 26 gauge, painted, 12\" standing seam (listing, per lineal foot)",
+      "url": "https://www.dunnlumber.com/all-departments/building-supplies/roofing/snap-loc-painted-26ga-steel-roofing-net-12-inches-snaplocpaint.html",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly on the retrieval date: $3.18 per lineal foot. The 12 in net coverage is from the product name and address. A standing-seam panel, the dearer kind of metal roof."
+    },
+    {
+      "id": "menards-cedar-shakes-24-medium",
+      "publisher": "Menards",
+      "title": "#1 grade 24\" medium western red cedar shakes (20 sq ft) (listing)",
+      "url": "https://www.menards.com/main/building-materials/roofing/specialty-roofing/1-grade-24-medium-western-red-cedar-shakes-20-sq-ft/1071055/p-1444425380357-c-5819.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per bundle before an 11% rebate; five bundles cover 100 sq ft at 10 in exposure. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "dunn-cedar-shakes-24-medium",
+      "publisher": "Dunn Lumber",
+      "title": "Cedar #1 select medium roofing shakes, 24\", 5 bundles/square @ 10\" exposure (listing)",
+      "url": "https://www.dunnlumber.com/cedar-1-select-medium-roofing-shakes-24-inches-5-bundles-square-10-inches-exposure-rfgcd1medsk.html",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly on the retrieval date: $211.88 per bundle, 20 sq ft per bundle at 10 in exposure. Shown out of stock."
+    },
+    {
+      "id": "homeadvisor-cedar-shakes",
+      "publisher": "HomeAdvisor",
+      "title": "How Much Does a Cedar Shake Roof Cost?",
+      "url": "https://www.homeadvisor.com/cost/roofing/cedar-wood-shakes/",
+      "source_type": "cost_guide",
+      "retrieved": "2026-10-12",
+      "published": "2026-06-17",
+      "note": "Cost guide stating cedar shakes at $600 to $1,500 per square or about $240 per bundle. Used only as a cross-check, not in any range."
+    },
+    {
+      "id": "hd-hardietrim-smooth-1x4x12",
+      "publisher": "The Home Depot",
+      "title": "James Hardie HardieTrim HZ10 0.75 in x 3.5 in x 12 ft primed smooth fiber cement trim board (listing)",
+      "url": "https://www.homedepot.com/p/James-Hardie-Hardie-Trim-HZ10-0-75-in-x-3-5-in-x-12-ft-Primed-Smooth-Fiber-Cement-Trim-Board-216662/100065417",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per board, before a bulk price. Read through a search-engine snapshot about eight months old; the retailer blocks automated page loads."
+    },
+    {
+      "id": "lowes-azek-1x4x12",
+      "publisher": "Lowe's",
+      "title": "AZEK 1 in x 4 in x 12 ft reversible PVC trim board (listing)",
+      "url": "https://www.lowes.com/pl/lumber-composites/pvc-trim-boards/azek/2820601687039-4294744980",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Category page; price of one named board read through a search-engine snapshot."
+    },
+    {
+      "id": "dunn-hardietrim-rustic",
+      "publisher": "Dunn Lumber",
+      "title": "HardieTrim rustic, primed, 1x4-12' and 1x8-12' (category listing)",
+      "url": "https://www.dunnlumber.com/all-departments/lumber-plywood/sidings/hardie-sidings.html",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly on the retrieval date; prices per 12 ft board."
+    },
+    {
+      "id": "menards-pvc-trim-1x4x12",
+      "publisher": "Menards",
+      "title": "1 x 4 x 12' white reversible PVC trim board (listing)",
+      "url": "https://www.menards.com/main/building-materials/siding/trim-boards/1-x-4-white-reversible-pvc-trim-board/1429204/p-1642874329079301-c-13411.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Everyday price before an 11% rebate that had expired. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "hd-hardietrim-smooth-1x8x12",
+      "publisher": "The Home Depot",
+      "title": "James Hardie HardieTrim HZ10 0.75 in x 7.25 in x 12 ft primed smooth fiber cement trim board (listing)",
+      "url": "https://homedepot.com/p/James-Hardie-HardieTrim-HZ10-75-in-x-7-25-in-x-144-in-Fiber-Cement-Smooth-Trim-Board-216652/202035442",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price per board, before a bulk price. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "lowes-azek-1x8x12",
+      "publisher": "Lowe's",
+      "title": "1 in x 8 in PVC trim boards category, AZEK 1 in x 8 in x 12 ft reversible",
+      "url": "https://www.lowes.com/pl/lumber-composites/pvc-trim-boards/1-in-x-8-in/2820601687039-4294400516",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Category page; price of one named board read through a search-engine snapshot."
+    },
+    {
+      "id": "menards-pvc-trim-1x8x12",
+      "publisher": "Menards",
+      "title": "1 x 8 x 12' white reversible PVC trim board (listing)",
+      "url": "https://www.menards.com/main/building-materials/siding/trim-boards/1-x-8-white-reversible-pvc-trim-board/1429231/p-1642874329077875-c-13411.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Everyday price before an 11% rebate that had expired. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "viewrail-cable-pricing",
+      "publisher": "Viewrail",
+      "title": "How Much Does Cable Railing Cost? (pricing guide)",
+      "url": "https://www.viewrail.com/cable-railing-pricing",
+      "source_type": "cost_guide",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Maker's published per-foot estimates \"as of August, 2026, before shipping and taxes\", installation not included; posts, handrail, infill and hardware included. The Express Cable with aluminum posts range is used."
+    },
+    {
+      "id": "muzata-cable-railing-cost",
+      "publisher": "Muzata",
+      "title": "Calculate Cable Railing Cost per Foot",
+      "url": "https://muzatarailing.com/pages/signature-cable-railing-cost",
+      "source_type": "cost_guide",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Seller's published estimate for a whole stainless system including posts, handrails, cable and hardware; the page says its prices include shipping and taxes. No date beyond a 2026 copyright."
+    },
+    {
+      "id": "hd-pt-2x4x8-gc",
+      "publisher": "The Home Depot",
+      "title": "2 in x 4 in pressure treated lumber category, #2 ground contact 2 x 4 x 8 ft (model 106147)",
+      "url": "https://www.homedepot.com/b/Lumber-Composites-Pressure-Treated-Lumber/2-in-x-4-in/N-5yc1vZc3srZ1z0n4we",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Category page; price of one named board, before a bulk price, read through a search-engine snapshot."
+    },
+    {
+      "id": "hd-weathershield-2x4x8",
+      "publisher": "The Home Depot",
+      "title": "WeatherShield 2 in x 4 in x 8 ft #2 prime ground contact pressure-treated southern yellow pine lumber (listing)",
+      "url": "https://www.homedepot.com/p/WeatherShield-2-in-x-4-in-x-8-ft-2-Prime-Ground-Contact-Pressure-Treated-Southern-Yellow-Pine-Lumber-291224/301836994",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Price before a bulk price. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "menards-ac2-2x4x8",
+      "publisher": "Menards",
+      "title": "AC2 2 x 4 x 8' #2 prime ground contact green pressure treated lumber (listing)",
+      "url": "https://www.menards.com/main/building-materials/lumber-boards/dimensional-lumber/ac2-reg-2-x-4-2-prime-ground-contact-green-pressure-treated-lumber/1110818/p-1444422742084-c-13125.htm",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Everyday price; a sale price with a rebate had ended. Read through a search-engine snapshot; the retailer blocks automated page loads. Store and ZIP not specified."
+    },
+    {
+      "id": "lowes-turncraft-round-8x8",
+      "publisher": "Lowe's",
+      "title": "Exterior columns and porch posts category, Turncraft 8 ft x 8 in unfinished fiberglass round hollow core column",
+      "url": "https://www.lowes.com/pl/columns-porch-posts-accessories/columns-porch-posts/exterior/4294425041-4294837992",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Category page; price of one named column read through a search-engine snapshot."
+    },
+    {
+      "id": "elite-round-frp-wrap-8",
+      "publisher": "Elite Trimworks",
+      "title": "8\" round column wrap, FRP (listing)",
+      "url": "https://elitetrimworks.com/products/round-column-post-wrap-8",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly from the store's product data on the retrieval date. 8 ft variant; a pre-split shaft with base, made to go around a post that stays in place."
+    },
+    {
+      "id": "elite-round-frp-8-non-tapered",
+      "publisher": "Elite Trimworks",
+      "title": "8\" round, non-tapered, FRP column (listing)",
+      "url": "https://elitetrimworks.com/products/8-round-non-tapered-frp-column",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly from the store's product data on the retrieval date. 8 ft variant split in half to wrap a support post; Tuscan capital and base included."
+    },
+    {
+      "id": "elite-tapered-pvc-6-12",
+      "publisher": "Elite Trimworks",
+      "title": "6/12 tapered PVC column wrap (listing)",
+      "url": "https://elitetrimworks.com/products/6-12-plain-tapered-pvc-column-wrap",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly from the store's product data on the retrieval date. 96 in variant with Georgian cap and base."
+    },
+    {
+      "id": "elite-tapered-pvc-8-12",
+      "publisher": "Elite Trimworks",
+      "title": "8/12 tapered PVC column wrap (listing)",
+      "url": "https://elitetrimworks.com/products/plain-tapered-pvc-column-wrap-8-12",
+      "source_type": "listing",
+      "retrieved": "2026-10-12",
+      "published": null,
+      "note": "Read directly from the store's product data on the retrieval date. 96 in variant with Georgian cap and base."
     }
   ],
   "records": [
@@ -1054,7 +1444,7 @@
       "id": "roofing_shingles",
       "label": "Asphalt shingle roofing",
       "unit": "ft2",
-      "scope": "Roof surface covered with architectural asphalt shingles. Shingles only: no underlayment, flashing, ridge cap or labor. Nothing in the builder counts roof covering yet, so this price is held for when it does.",
+      "scope": "Roof surface covered with architectural asphalt shingles. Shingles only: no underlayment, flashing, ridge cap or labor.",
       "confidence": "medium",
       "basis": "Each bundle price divided by the bundle's stated coverage; low cheapest, high dearest, typical the median of three.",
       "observations": [
@@ -1090,9 +1480,9 @@
     },
     {
       "id": "railing_wood",
-      "label": "Wood railing",
+      "label": "Wood picket railing",
       "unit": "lf",
-      "scope": "Pre-assembled pressure-treated wood railing kits, 6 ft long. Nothing in the builder counts railings yet, so this price is held for when it does.",
+      "scope": "Length of picket railing along porch and balcony edges, priced from pre-assembled pressure-treated wood railing kits with balusters, 6 ft long. Posts not included.",
       "confidence": "low",
       "basis": "Each 6 ft kit price divided by 6; low cheapest, high dearest, typical the midpoint of two.",
       "observations": [
@@ -1118,6 +1508,522 @@
       "source_ids": [
         "lowes-pt-railing-kit",
         "hd-prowood-railing-kit"
+      ]
+    },
+    {
+      "id": "siding_wood_lap",
+      "label": "Wood lap siding",
+      "unit": "ft2",
+      "scope": "Outside wall area clad in cedar bevel lap siding (11/16 x 8 in, knotty grades), net of doors and windows. Siding only: no stain, house wrap, flashing, fasteners or labor.",
+      "confidence": "medium",
+      "basis": "Each 12 ft piece price divided by the 6.25 sq ft of wall it covers at a 6-1/4 in exposure; low cheapest, high dearest, typical the median of three.",
+      "observations": [
+        {
+          "source_id": "menards-cedar-bevel-11-16x8x12",
+          "description": "Red cedar bevel siding 11/16 x 8 x 12 ft, one piece covering 6.25 sq ft",
+          "price_usd": 29.99,
+          "quantity": 6.25,
+          "unit_price_usd": 4.7984
+        },
+        {
+          "source_id": "schillings-cedar-bevel-11-16x8x12",
+          "description": "Red cedar bevel siding 11/16 x 8 x 12 ft, one piece covering 6.25 sq ft",
+          "price_usd": 32.79,
+          "quantity": 6.25,
+          "unit_price_usd": 5.2464
+        },
+        {
+          "source_id": "dunn-cedar-bevel-stk-11-16x8",
+          "description": "Cedar bevel siding STK 11/16 x 8 at $3.28 per lineal foot, a 12 ft piece covering 6.25 sq ft",
+          "price_usd": 39.36,
+          "quantity": 6.25,
+          "unit_price_usd": 6.2976
+        }
+      ],
+      "note": "Clear (knot-free) cedar costs several times more.",
+      "low": 4.7984,
+      "typical": 5.2464,
+      "high": 6.2976,
+      "source_ids": [
+        "menards-cedar-bevel-11-16x8x12",
+        "schillings-cedar-bevel-11-16x8x12",
+        "dunn-cedar-bevel-stk-11-16x8"
+      ]
+    },
+    {
+      "id": "siding_fiber_cement_lap",
+      "label": "Smooth fiber cement lap siding",
+      "unit": "ft2",
+      "scope": "Outside wall area clad in smooth, primed fiber cement lap siding (8-1/4 in plank), net of doors and windows. Siding only: no paint, house wrap, flashing, fasteners or labor.",
+      "confidence": "medium",
+      "basis": "Each 12 ft plank price divided by the 7 sq ft of wall it covers at a 7 in exposure; low cheapest, high dearest, typical the median of four.",
+      "observations": [
+        {
+          "source_id": "lowes-hardieplank-smooth-8-25",
+          "description": "HardiePlank HZ10 smooth 8.25 in x 12 ft, one plank covering 7 sq ft",
+          "price_usd": 13.76,
+          "quantity": 7,
+          "unit_price_usd": 1.9657
+        },
+        {
+          "source_id": "mccoys-hardieplank-smooth-8-25",
+          "description": "HardiePlank HZ10 smooth 8.25 in x 12 ft, one plank covering 7 sq ft",
+          "price_usd": 14.29,
+          "quantity": 7,
+          "unit_price_usd": 2.0414
+        },
+        {
+          "source_id": "dunn-hardieplank-hz10-smooth",
+          "description": "HardiePlank HZ10 smooth 5/16 x 8-1/4 in x 12 ft, one plank covering 7 sq ft",
+          "price_usd": 15.28,
+          "quantity": 7,
+          "unit_price_usd": 2.1829
+        },
+        {
+          "source_id": "builders-warehouse-hardieplank-smooth",
+          "description": "HardiePlank smooth 8.25 x 144 in primed, special order, one plank covering 7 sq ft",
+          "price_usd": 22.08,
+          "quantity": 7,
+          "unit_price_usd": 3.1543
+        }
+      ],
+      "note": "The builder's \"smooth paint\" look is priced as smooth fiber cement lap siding, painted on site.",
+      "low": 1.9657,
+      "typical": 2.1121,
+      "high": 3.1543,
+      "source_ids": [
+        "lowes-hardieplank-smooth-8-25",
+        "mccoys-hardieplank-smooth-8-25",
+        "dunn-hardieplank-hz10-smooth",
+        "builders-warehouse-hardieplank-smooth"
+      ]
+    },
+    {
+      "id": "siding_fiber_cement_panel",
+      "label": "Fiber cement siding panels",
+      "unit": "ft2",
+      "scope": "Outside wall area under a board-and-batten look, as smooth primed 4 x 8 ft fiber cement panels, net of doors and windows. Panels only: no paint, house wrap, flashing, fasteners or labor.",
+      "confidence": "medium",
+      "basis": "Each 4 x 8 ft sheet price divided by 32 sq ft; low cheapest, high dearest, typical the median of four.",
+      "observations": [
+        {
+          "source_id": "stine-hardiepanel-smooth-4x8",
+          "description": "Hardie Panel 4 x 8 smooth, no groove",
+          "price_usd": 58.84,
+          "quantity": 32,
+          "unit_price_usd": 1.8388
+        },
+        {
+          "source_id": "mccoys-hardiepanel-smooth-4x8",
+          "description": "Primed Hardie Panel HZ10 5/16 in x 4 x 8 smooth",
+          "price_usd": 68.99,
+          "quantity": 32,
+          "unit_price_usd": 2.1559
+        },
+        {
+          "source_id": "cbm-hardiepanel-smooth-4x8",
+          "description": "HardiePanel 4 x 8 smooth primed",
+          "price_usd": 69.99,
+          "quantity": 32,
+          "unit_price_usd": 2.1872
+        },
+        {
+          "source_id": "blackland-hardiepanel-smooth-4x8",
+          "description": "HardiePanel vertical primed smooth 4 x 8 x 5/16",
+          "price_usd": 73.21,
+          "quantity": 32,
+          "unit_price_usd": 2.2878
+        }
+      ],
+      "low": 1.8388,
+      "typical": 2.1715,
+      "high": 2.2878,
+      "source_ids": [
+        "stine-hardiepanel-smooth-4x8",
+        "mccoys-hardiepanel-smooth-4x8",
+        "cbm-hardiepanel-smooth-4x8",
+        "blackland-hardiepanel-smooth-4x8"
+      ]
+    },
+    {
+      "id": "batten_fiber_cement",
+      "label": "Battens",
+      "unit": "lf",
+      "scope": "Battens over the siding panels of a board-and-batten wall: one batten every 8 in, as the look draws it. Smooth primed fiber cement, 3/4 x 2-1/2 in. No paint, fasteners or labor.",
+      "confidence": "medium",
+      "basis": "Each 12 ft batten price divided by 12; low cheapest, high dearest, typical the median of four.",
+      "observations": [
+        {
+          "source_id": "dufrene-hardietrim-batten-smooth",
+          "description": "HardieTrim HZ10 0.75 x 2.5 in x 12 ft smooth batten",
+          "price_usd": 12.01,
+          "quantity": 12,
+          "unit_price_usd": 1.0008
+        },
+        {
+          "source_id": "deckmart-hardiebatten-smooth",
+          "description": "HardieBatten smooth 3/4 x 2-1/2 in x 12 ft",
+          "price_usd": 13.0,
+          "quantity": 12,
+          "unit_price_usd": 1.0833
+        },
+        {
+          "source_id": "lowes-hardietrim-batten-smooth",
+          "description": "HardieTrim 4/4 2.5 in x 12 ft HZ10 smooth batten",
+          "price_usd": 13.91,
+          "quantity": 12,
+          "unit_price_usd": 1.1592
+        },
+        {
+          "source_id": "mccoys-hardietrim-batten-smooth",
+          "description": "Hardie Trim HZ10 4/4 2.5 in x 12 ft smooth batten",
+          "price_usd": 13.99,
+          "quantity": 12,
+          "unit_price_usd": 1.1658
+        }
+      ],
+      "low": 1.0008,
+      "typical": 1.1212,
+      "high": 1.1658,
+      "source_ids": [
+        "dufrene-hardietrim-batten-smooth",
+        "deckmart-hardiebatten-smooth",
+        "lowes-hardietrim-batten-smooth",
+        "mccoys-hardietrim-batten-smooth"
+      ]
+    },
+    {
+      "id": "roofing_metal",
+      "label": "Metal roofing",
+      "unit": "ft2",
+      "scope": "Roof surface covered with steel roofing panels, from exposed-fastener ribbed panels to a standing-seam panel. Panels only: no underlayment, trim, flashing, ridge cap, fasteners or labor.",
+      "confidence": "low",
+      "basis": "Each panel price divided by the area it covers (36 sq ft for a 3 x 12 ft panel; 1 sq ft per lineal foot of a 12 in standing-seam panel); low cheapest, high dearest, typical the median of four.",
+      "observations": [
+        {
+          "source_id": "menards-pro-rib-36x12",
+          "description": "Pro-Rib 29 gauge steel panel 36 in x 12 ft, 36 sq ft coverage",
+          "price_usd": 48.45,
+          "quantity": 36,
+          "unit_price_usd": 1.3458
+        },
+        {
+          "source_id": "hd-union-ribbed-3x12-red",
+          "description": "Union Corrugating ribbed 29 gauge panel 3 x 12 ft, red",
+          "price_usd": 49.48,
+          "quantity": 36,
+          "unit_price_usd": 1.3744
+        },
+        {
+          "source_id": "hd-union-ribbed-3x12-black",
+          "description": "Union Corrugating ribbed 29 gauge panel 3 x 12 ft, black, 36 sq ft coverage",
+          "price_usd": 78.0,
+          "quantity": 36,
+          "unit_price_usd": 2.1667
+        },
+        {
+          "source_id": "dunn-snap-loc-26ga",
+          "description": "Champion Snap-Loc 26 gauge painted standing seam, 12 in net, one lineal foot",
+          "price_usd": 3.18,
+          "quantity": 1,
+          "unit_price_usd": 3.18
+        }
+      ],
+      "note": "A wide range: ribbed exposed-fastener panels sit at the low end, standing seam at the high end.",
+      "low": 1.3458,
+      "typical": 1.7706,
+      "high": 3.18,
+      "source_ids": [
+        "menards-pro-rib-36x12",
+        "hd-union-ribbed-3x12-red",
+        "hd-union-ribbed-3x12-black",
+        "dunn-snap-loc-26ga"
+      ]
+    },
+    {
+      "id": "roofing_shakes",
+      "label": "Wood shake roofing",
+      "unit": "ft2",
+      "scope": "Roof surface covered with 24 in medium hand-split western red cedar shakes at a 10 in exposure. Shakes only: no underlayment, interlayment, flashing, ridge cap or labor.",
+      "confidence": "low",
+      "basis": "Each bundle price divided by the 20 sq ft it covers at a 10 in exposure (five bundles to a 100 sq ft square); low the cheaper, high the dearer, typical the midpoint of two.",
+      "observations": [
+        {
+          "source_id": "menards-cedar-shakes-24-medium",
+          "description": "#1 grade 24 in medium western red cedar shakes, one bundle covering 20 sq ft",
+          "price_usd": 189.99,
+          "quantity": 20,
+          "unit_price_usd": 9.4995
+        },
+        {
+          "source_id": "dunn-cedar-shakes-24-medium",
+          "description": "Cedar #1 select medium roofing shakes 24 in, one bundle covering 20 sq ft",
+          "price_usd": 211.88,
+          "quantity": 20,
+          "unit_price_usd": 10.594
+        }
+      ],
+      "note": "Only two listings. A cost guide (cross-check) gives about $240 a bundle, so the high end may be low.",
+      "low": 9.4995,
+      "typical": 10.0467,
+      "high": 10.594,
+      "source_ids": [
+        "menards-cedar-shakes-24-medium",
+        "dunn-cedar-shakes-24-medium"
+      ],
+      "cross_check_source_ids": [
+        "homeadvisor-cedar-shakes"
+      ]
+    },
+    {
+      "id": "trim_1x4",
+      "label": "Trim boards",
+      "unit": "lf",
+      "scope": "Corner boards (two boards a corner) and door and window casings, as 3/4 x 3-1/2 in exterior trim boards in fiber cement or PVC. Boards only: no paint, fasteners, flashing or labor; no waste allowance.",
+      "confidence": "medium",
+      "basis": "Each 12 ft board price divided by 12; low cheapest, high dearest, typical the median of four.",
+      "observations": [
+        {
+          "source_id": "hd-hardietrim-smooth-1x4x12",
+          "description": "HardieTrim HZ10 0.75 x 3.5 in x 12 ft smooth",
+          "price_usd": 22.98,
+          "quantity": 12,
+          "unit_price_usd": 1.915
+        },
+        {
+          "source_id": "lowes-azek-1x4x12",
+          "description": "AZEK 1 x 4 x 12 ft reversible PVC trim board",
+          "price_usd": 25.46,
+          "quantity": 12,
+          "unit_price_usd": 2.1217
+        },
+        {
+          "source_id": "dunn-hardietrim-rustic",
+          "description": "HardieTrim rustic primed 1x4 x 12 ft",
+          "price_usd": 29.88,
+          "quantity": 12,
+          "unit_price_usd": 2.49
+        },
+        {
+          "source_id": "menards-pvc-trim-1x4x12",
+          "description": "1 x 4 x 12 ft white reversible PVC trim board",
+          "price_usd": 29.99,
+          "quantity": 12,
+          "unit_price_usd": 2.4992
+        }
+      ],
+      "low": 1.915,
+      "typical": 2.3059,
+      "high": 2.4992,
+      "source_ids": [
+        "hd-hardietrim-smooth-1x4x12",
+        "lowes-azek-1x4x12",
+        "dunn-hardietrim-rustic",
+        "menards-pvc-trim-1x4x12"
+      ]
+    },
+    {
+      "id": "fascia_1x8",
+      "label": "Fascia boards",
+      "unit": "lf",
+      "scope": "Fascia along the roof edges, as 3/4 x 7-1/4 in exterior trim boards in fiber cement or PVC. Boards only: no paint, drip edge, gutters, fasteners or labor; no waste allowance.",
+      "confidence": "medium",
+      "basis": "Each 12 ft board price divided by 12; low cheapest, high dearest, typical the median of four.",
+      "observations": [
+        {
+          "source_id": "hd-hardietrim-smooth-1x8x12",
+          "description": "HardieTrim HZ10 0.75 x 7.25 in x 12 ft smooth",
+          "price_usd": 36.0,
+          "quantity": 12,
+          "unit_price_usd": 3.0
+        },
+        {
+          "source_id": "lowes-azek-1x8x12",
+          "description": "AZEK 1 x 8 x 12 ft reversible PVC trim board",
+          "price_usd": 48.52,
+          "quantity": 12,
+          "unit_price_usd": 4.0433
+        },
+        {
+          "source_id": "menards-pvc-trim-1x8x12",
+          "description": "1 x 8 x 12 ft white reversible PVC trim board",
+          "price_usd": 59.98,
+          "quantity": 12,
+          "unit_price_usd": 4.9983
+        },
+        {
+          "source_id": "dunn-hardietrim-rustic",
+          "description": "HardieTrim rustic primed 1x8 x 12 ft",
+          "price_usd": 60.88,
+          "quantity": 12,
+          "unit_price_usd": 5.0733
+        }
+      ],
+      "low": 3.0,
+      "typical": 4.5208,
+      "high": 5.0733,
+      "source_ids": [
+        "hd-hardietrim-smooth-1x8x12",
+        "lowes-azek-1x8x12",
+        "menards-pvc-trim-1x8x12",
+        "dunn-hardietrim-rustic"
+      ]
+    },
+    {
+      "id": "railing_cable",
+      "label": "Cable railing",
+      "unit": "lf",
+      "scope": "Length of cable railing along porch and balcony edges, as a complete system: posts, top rail, cable and hardware. Materials only, before shipping where the maker says so; no installation.",
+      "confidence": "low",
+      "basis": "The low and high ends of two makers' published per-foot ranges for a complete system; low cheapest, high dearest, typical the median of the four ends.",
+      "observations": [
+        {
+          "source_id": "viewrail-cable-pricing",
+          "description": "Express cable with aluminum posts, low end of the stated range, per foot",
+          "price_usd": 60,
+          "quantity": 1,
+          "unit_price_usd": 60.0
+        },
+        {
+          "source_id": "viewrail-cable-pricing",
+          "description": "Express cable with aluminum posts, high end of the stated range, per foot",
+          "price_usd": 110,
+          "quantity": 1,
+          "unit_price_usd": 110.0
+        },
+        {
+          "source_id": "muzata-cable-railing-cost",
+          "description": "Whole stainless cable railing system, low end of the stated range, per foot",
+          "price_usd": 75,
+          "quantity": 1,
+          "unit_price_usd": 75.0
+        },
+        {
+          "source_id": "muzata-cable-railing-cost",
+          "description": "Whole stainless cable railing system, high end of the stated range, per foot",
+          "price_usd": 120,
+          "quantity": 1,
+          "unit_price_usd": 120.0
+        }
+      ],
+      "note": "Makers' own estimates, not store listings. Unlike the wood railing kits, these include the posts.",
+      "low": 60.0,
+      "typical": 92.5,
+      "high": 120.0,
+      "source_ids": [
+        "viewrail-cable-pricing",
+        "muzata-cable-railing-cost"
+      ]
+    },
+    {
+      "id": "lumber_pt_2x4",
+      "label": "Pressure-treated 2 x 4",
+      "unit": "lf",
+      "scope": "A simple railing as the look draws it: a cap and two rails between the posts, counted as three lengths of pressure-treated 2 x 4 for each foot of railing. Lumber only: no posts, fasteners, finish or labor.",
+      "confidence": "medium",
+      "basis": "Each 8 ft board price divided by 8; low cheapest, high dearest, typical the median of three.",
+      "observations": [
+        {
+          "source_id": "hd-pt-2x4x8-gc",
+          "description": "#2 ground contact pressure-treated 2 x 4 x 8 ft",
+          "price_usd": 4.68,
+          "quantity": 8,
+          "unit_price_usd": 0.585
+        },
+        {
+          "source_id": "hd-weathershield-2x4x8",
+          "description": "WeatherShield #2 prime ground contact 2 x 4 x 8 ft",
+          "price_usd": 4.78,
+          "quantity": 8,
+          "unit_price_usd": 0.5975
+        },
+        {
+          "source_id": "menards-ac2-2x4x8",
+          "description": "AC2 #2 prime ground contact 2 x 4 x 8 ft",
+          "price_usd": 7.14,
+          "quantity": 8,
+          "unit_price_usd": 0.8925
+        }
+      ],
+      "low": 0.585,
+      "typical": 0.5975,
+      "high": 0.8925,
+      "source_ids": [
+        "hd-pt-2x4x8-gc",
+        "hd-weathershield-2x4x8",
+        "menards-ac2-2x4x8"
+      ]
+    },
+    {
+      "id": "column_round",
+      "label": "Round porch columns",
+      "unit": "each",
+      "scope": "One round 8 in, 8 ft fiberglass column for each porch post styled round, made to go around the timber post (which is priced under Posts). Unfinished; no paint or labor.",
+      "confidence": "low",
+      "basis": "One listing price per column; low cheapest, high dearest, typical the median of three.",
+      "observations": [
+        {
+          "source_id": "lowes-turncraft-round-8x8",
+          "description": "Turncraft 8 ft x 8 in fiberglass round hollow core column",
+          "price_usd": 186.0,
+          "quantity": 1,
+          "unit_price_usd": 186.0
+        },
+        {
+          "source_id": "elite-round-frp-wrap-8",
+          "description": "8 in round FRP column wrap, 8 ft, pre-split",
+          "price_usd": 242.85,
+          "quantity": 1,
+          "unit_price_usd": 242.85
+        },
+        {
+          "source_id": "elite-round-frp-8-non-tapered",
+          "description": "8 in round non-tapered FRP column, 8 ft, split to wrap a post, with capital and base",
+          "price_usd": 299.9,
+          "quantity": 1,
+          "unit_price_usd": 299.9
+        }
+      ],
+      "note": "A post taller than 8 ft needs a taller, dearer column.",
+      "low": 186.0,
+      "typical": 242.85,
+      "high": 299.9,
+      "source_ids": [
+        "lowes-turncraft-round-8x8",
+        "elite-round-frp-wrap-8",
+        "elite-round-frp-8-non-tapered"
+      ]
+    },
+    {
+      "id": "column_tapered",
+      "label": "Tapered porch columns",
+      "unit": "each",
+      "scope": "One 8 ft tapered square PVC column wrap with cap and base for each porch post styled tapered, fitted over the timber post (which is priced under Posts). The separate pedestal the look draws is not priced. No paint or labor.",
+      "confidence": "low",
+      "basis": "One listing price per wrap; low the cheaper, high the dearer, typical the midpoint of two.",
+      "observations": [
+        {
+          "source_id": "elite-tapered-pvc-6-12",
+          "description": "6/12 tapered PVC column wrap, 96 in, Georgian cap and base",
+          "price_usd": 452.07,
+          "quantity": 1,
+          "unit_price_usd": 452.07
+        },
+        {
+          "source_id": "elite-tapered-pvc-8-12",
+          "description": "8/12 tapered PVC column wrap, 96 in, Georgian cap and base",
+          "price_usd": 475.93,
+          "quantity": 1,
+          "unit_price_usd": 475.93
+        }
+      ],
+      "note": "Only one store's listings were found with a published 8 ft price.",
+      "low": 452.07,
+      "typical": 464.0,
+      "high": 475.93,
+      "source_ids": [
+        "elite-tapered-pvc-6-12",
+        "elite-tapered-pvc-8-12"
       ]
     }
   ],
@@ -1167,28 +2073,34 @@
       "reason": "No labor rates were sourced."
     },
     {
-      "id": "roof_covering",
-      "label": "Roof covering and flashing",
-      "reason": "The builder does not count roof covering yet.",
-      "unless_items": [
-        "roofing_shingles"
+      "id": "roof_extras",
+      "label": "Roof underlayment, flashing and ridge caps",
+      "reason": "Only the roof covering itself is counted."
+    },
+    {
+      "id": "railing_posts",
+      "label": "Posts for wood railings",
+      "reason": "The wood railing prices are for rails and pickets only; the posts between them are not counted.",
+      "when_items": [
+        "railing_wood",
+        "lumber_pt_2x4"
       ]
     },
     {
-      "id": "railings",
-      "label": "Porch and balcony railings",
-      "reason": "The builder does not count railings yet.",
-      "unless_items": [
-        "railing_wood"
+      "id": "cladding_extras",
+      "label": "House wrap, flashing, paint and stain",
+      "reason": "Only the siding, trim and battens themselves are counted."
+    },
+    {
+      "id": "siding_stucco",
+      "label": "Stucco",
+      "reason": "Public materials-only stucco prices disagree more than tenfold (from under $1 to $9 per square foot) depending on whether lath and mesh are included, so no range is given.",
+      "when_items": [
+        "siding_stucco"
       ]
     },
     {
-      "id": "cladding",
-      "label": "Outside cladding and weatherproofing",
-      "reason": "No price was sourced for the cladding the builder may count later."
-    },
-    {
-      "id": "finishes",
+      "id": "interior_finishes",
       "label": "Flooring, cabinets and building systems",
       "reason": "Not part of the design."
     },

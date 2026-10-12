@@ -2,6 +2,8 @@
 // with a URL and a retrieval date; an item with no sourced price is left out of every total and listed as unpriced.
 // This is not a quote, not an availability statement and not a structural result. Pure and deterministic.
 import {wallFinish,openingWall} from './builder-model.mjs';
+import {finishQuantities} from './builder-look-parts.mjs';
+import {lookOf,lookKey} from './builder-look.mjs';
 
 export const PRICE_NOTICE='Approximate, from public online prices; not a quote';
 const EPS=1e-6,cents=v=>Math.round(v*100)/100;
@@ -26,7 +28,8 @@ export const PRICE_CATEGORIES=[
   {id:'posts',label:'Posts',items:['timber_post']},
   {id:'framed',label:'Framed walls',items:['framing_2x4','drywall_half']},
   {id:'openings',label:'Doors and windows',items:['door_interior','door_double_interior','door_exterior','door_double_exterior','window','garage_door_single','garage_door_double']},
-  {id:'cutouts',label:'Cutouts',items:['cutout_wall','cutout_stairwell']}
+  {id:'cutouts',label:'Cutouts',items:['cutout_wall','cutout_stairwell']},
+  {id:'finishes',label:'Finishes',items:['siding_wood_lap','siding_fiber_cement_lap','siding_fiber_cement_panel','batten_fiber_cement','siding_stucco','roofing_metal','roofing_shingles','roofing_shakes','trim_1x4','fascia_1x8','railing_cable','railing_wood','lumber_pt_2x4','column_round','column_tapered']}
 ];
 const CATEGORY_OF=new Map(PRICE_CATEGORIES.flatMap(c=>c.items.map(i=>[i,c.id]))),CONFIDENCE_RANK={low:0,medium:1,high:2};
 /** Group estimated lines (and the unpriced ones) into categories, each with its own low, typical and high and its own sources. */
@@ -122,15 +125,51 @@ export function takeoffFromBuilt(project,built){
   if(panelFt3>EPS)facts.panels={qty:panelFt3,unit:'ft3',text:plural(stocks.length,'panel')+', '+Math.round(panelFt3).toLocaleString('en-US')+' ft³'+(splineFt2>EPS?', plus '+Math.round(splineFt2)+' ft² of joint plywood':'')};
   if(q.framing.partitionAreaFt2>EPS)facts.framed={qty:q.framing.partitionAreaFt2,unit:'ft2',text:Math.round(q.framing.partitionAreaFt2).toLocaleString('en-US')+' ft² of wall'};
   if(cutFt2>EPS||wellFt2>EPS)facts.cutouts={qty:cutFt2+wellFt2,unit:'ft2',text:[cutFt2>EPS&&plural(cutCount,'cutout')+', '+Math.round(cutFt2)+' ft² removed',wellFt2>EPS&&plural(wells.length,'stairwell')].filter(Boolean).join(' and ')};
+  const finish=finishTakeoff(project,built);
+  if(finish){lines.push(...finish.lines);if(finish.fact)facts.finishes=finish.fact;}
   return {facts,complete,incompleteReason:complete?'':'Some pieces do not fit the available panel sizes yet, so the panel cost is not complete.',lines};
 }
 
+// ---- Finishes: the outside as the owner picked it in the Look step (counted by builder-look-parts.mjs), each part priced
+// by the record that matches the pick. The look is display only, so none of this touches built.quantities. ----
+const BATTEN_SPACING_IN=8; // the look draws a batten over every 8 in board joint (viewer-look.mjs)
+const SIMPLE_RAIL_PIECES=3; // a simple railing as drawn: a cap and two rails between the posts
+/** The record each look choice is priced by; a choice not listed (square posts, no railing) adds no line. */
+export const FINISH_PRICES=Object.freeze({
+  cladding:{wood:[['siding_wood_lap','Wood lap siding']],smooth:[['siding_fiber_cement_lap','Smooth siding']],batten:[['siding_fiber_cement_panel','Board and batten panels'],['batten_fiber_cement','Battens']],stucco:[['siding_stucco','Stucco']]},
+  roof:{metal:['roofing_metal','Metal roofing'],shingle:['roofing_shingles','Asphalt shingles'],shake:['roofing_shakes','Wood shakes']},
+  railing:{simple:['lumber_pt_2x4','Simple railing'],picket:['railing_wood','Picket railing'],cable:['railing_cable','Cable railing']},
+  post:{round:['column_round','Round porch columns'],tapered:['column_tapered','Tapered porch columns']}
+});
+const CLADDING_WORDS={wood:'wood lap siding',smooth:'smooth siding',batten:'board and batten',stucco:'stucco'},ROOF_WORDS={metal:'metal roof',shingle:'shingle roof',shake:'shake roof'};
+/**
+ * The finish lines for a house: siding by the wall look, roofing by the roof look, trim boards (two to a corner, plus door
+ * and window casings), fascia, the railing by its style and a column cover for each round or tapered porch post. Square
+ * posts are the timber posts themselves, already priced under Posts. Returns null when the look cannot be measured.
+ */
+export function finishTakeoff(project,built){
+  let q;try{q=finishQuantities(project,built);}catch{return null;}
+  const lines=[],add=(item,label,qty,unit,detail)=>{if(qty>EPS&&Number.isFinite(qty))lines.push({item,label,qty,unit,...(detail?{detail}:{})});};
+  const wall=q.cladding.areaFt2,clad=FINISH_PRICES.cladding[q.cladding.kind]??[];
+  for(const [item,label] of clad)item==='batten_fiber_cement'?add(item,label,wall*12/BATTEN_SPACING_IN,'lf','one every '+BATTEN_SPACING_IN+' in'):add(item,label,wall,'ft2');
+  const roof=FINISH_PRICES.roof[q.roof.material];if(roof)add(roof[0],roof[1],q.roof.areaFt2,'ft2');
+  add('trim_1x4','Trim boards',2*q.trim.cornersFt+q.trim.casingsFt,'lf','corners and door and window casings');
+  add('fascia_1x8','Fascia boards',q.trim.fasciaFt,'lf');
+  const rail=FINISH_PRICES.railing[q.railing.style],len=q.railing.lengthFt;
+  if(rail)rail[0]==='lumber_pt_2x4'?add(rail[0],rail[1],len*SIMPLE_RAIL_PIECES,'lf',Math.round(len)+' ft of railing, a cap and two rails'):add(rail[0],rail[1],len,'lf');
+  const post=FINISH_PRICES.post[q.porchPosts.style];if(post)add(post[0],post[1],q.porchPosts.count,'each',plural(q.porchPosts.count,'column'));
+  const n=v=>Math.round(v).toLocaleString('en-US'),words=[wall>EPS&&n(wall)+' ft² of '+(CLADDING_WORDS[q.cladding.kind]??'siding'),q.roof.areaFt2>EPS&&n(q.roof.areaFt2)+' ft² of '+(ROOF_WORDS[q.roof.material]??'roof'),
+   q.trim.lengthFt>EPS&&n(q.trim.lengthFt)+' ft of trim',rail&&len>EPS&&n(len)+' ft of railing',post&&q.porchPosts.count>0&&plural(q.porchPosts.count,'porch column')].filter(Boolean);
+  return {lines,fact:words.length?{qty:wall,unit:'ft2',text:words.join(', ')}:null};
+}
+
 const estimates=new WeakMap();
-/** The estimate for a built house, kept per built object so a repaint does not redo the arithmetic. */
+/** The estimate for a built house, kept per built object and look so a repaint does not redo the arithmetic. A look change keeps the built house, so the look is part of the key. */
 export function estimateBuilt(project,built,table){
   if(!table||!built?.quantities)return null;
-  let hit=estimates.get(built);if(hit&&hit.table===table)return hit.estimate;
-  const estimate=estimateCost(takeoffFromBuilt(project,built),table);estimates.set(built,{table,estimate});return estimate;
+  let look='';try{look=lookKey(lookOf(project));}catch{}
+  let hit=estimates.get(built);if(hit&&hit.table===table&&hit.look===look)return hit.estimate;
+  const estimate=estimateCost(takeoffFromBuilt(project,built),table);estimates.set(built,{table,look,estimate});return estimate;
 }
 
 // ---- Words and numbers for the screen ----

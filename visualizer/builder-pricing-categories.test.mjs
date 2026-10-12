@@ -36,7 +36,7 @@ test('framed walls are one category priced as a whole, with their components sti
 
 test('panels, beams, posts and doors and windows each carry their own range, confidence and sources',()=>{
   const p=start('family'),e=estimateBuilt(p,build(p),table);
-  assert.deepEqual(e.categories.map(c=>c.id),['panels','beams','posts','framed','openings','cutouts','other'].filter(id=>cat(e,id)));
+  assert.deepEqual(e.categories.map(c=>c.id),['panels','beams','posts','framed','openings','cutouts','finishes','other'].filter(id=>cat(e,id)));
   const clt=cat(e,'panels');assert.deepEqual(clt.lines.map(l=>l.item),['clt_panel','plywood_spline']);assert.equal(clt.confidence,'low','the least certain line sets it');
   assert.ok(clt.sourceIds.includes('mtpi-2025')&&clt.sourceIds.length>1);
   const openings=cat(e,'openings');assert.ok(openings.lines.every(l=>/door|window/.test(l.item)));assert.ok(openings.sourceIds.every(id=>table.sources.has(id)));
@@ -76,14 +76,15 @@ test('a cabin has cutouts for its five openings and no stairwell; a window adds 
 test('deterministic: the same house gives identical categories; an unknown priced line goes to Other, last',()=>{
   const p=start('cabin'),b=build(p),a=estimateCost(takeoffFromBuilt(p,b),table),c=estimateCost(takeoffFromBuilt(p,b),table);
   assert.deepEqual(a.categories,c.categories);
-  const t=takeoffFromBuilt(p,b),withRoof=estimateCost({...t,lines:[...t.lines,{item:'roofing_shingles',label:'Roof',qty:100,unit:'ft2'}]},table);
+  const extraTable=priceTable({...raw,records:[...raw.records,{id:'mystery',label:'Mystery',unit:'ft2',low:1,typical:2,high:3,confidence:'low',source_ids:['mtpi-2025']}]});
+  const t=takeoffFromBuilt(p,b),withRoof=estimateCost({...t,lines:[...t.lines,{item:'mystery',label:'Mystery',qty:100,unit:'ft2'}]},extraTable);
   assert.equal(withRoof.categories.at(-1).id,'other');assert.equal(cents(withRoof.categories.reduce((n,x)=>n+x.typical,0)),withRoof.typical);
-  assert.deepEqual(PRICE_CATEGORIES.map(x=>x.id),['panels','beams','posts','framed','openings','cutouts']);
+  assert.deepEqual(PRICE_CATEGORIES.map(x=>x.id),['panels','beams','posts','framed','openings','cutouts','finishes']);
 });
 
-test('the card breakdown: at most six rows, "label  $low to $high", unpriced shown plainly, no cost hidden, no builder words',()=>{
+test('the card breakdown: at most seven rows, "label  $low to $high", unpriced shown plainly, no cost hidden, no builder words',()=>{
   const p=start('family'),e=estimateBuilt(p,build(p),table),html=priceBreakdownHTML(e);
-  const rows=html.match(/<li /g);assert.ok(rows.length<=6&&rows.length>=4);assert.equal(shownCategories(e).length,rows.length);
+  const rows=html.match(/<li /g);assert.ok(rows.length<=7&&rows.length>=4);assert.equal(shownCategories(e).length,rows.length);
   assert.match(text(html),/CLT panels \$[\d,]+ to \$[\d,]+/);assert.match(text(html),/Framed walls \$[\d,]+ to \$[\d,]+/);
   assert.match(text(html),/Cutouts not priced \d+ cutouts, \d+ ft² removed and 1 stairwell · ask Sterling/);
   assert.ok(!/\b(ply|sku|layup|span|psf|null|undefined|NaN)\b|cutout_|clt_panel/i.test(text(html)));

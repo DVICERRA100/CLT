@@ -22,7 +22,7 @@ test('the card says "about" a rounded range, "approximate" and "materials only",
   assert.match(text(line),/\$\d{2},000 to \$\d{2},000/,'thousands, rounded outward');
   assert.doesNotMatch(text(line+note),builderWords);
   assert.match(text(note),/Approximate, from public online prices read on October \d+, 2026/);assert.match(text(note),/Not a quote/);
-  assert.match(text(note),/Counted: Sterling CLT panels, .*1\/2 inch drywall.*windows\./);assert.match(text(note),/Not counted: .*foundation and site work; delivery.*; crane and installation labor/);
+  assert.match(text(note),/Counted: Sterling CLT panels, .*1\/2 inch drywall.*windows, wood lap siding, metal roofing, trim boards, fascia boards and cable railing\./);assert.match(text(note),/Not counted: .*foundation and site work; delivery.*; crane and installation labor/);
   assert.match(text(note),/Sterling has not published its own/);
   assert.match(note,/How we estimated this/);assert.match(note,/Where the prices come from/);
   assert.doesNotMatch(note,/structural|approved|in stock|available/i);
@@ -52,7 +52,7 @@ test('the note lists every source of every counted line as a link to a public pa
 test('what is not counted follows the house: stairs only when it has stairs, and never silently',()=>{
   const flat=notCountedWords(est(cabin)),stairs=notCountedWords(est(family));
   assert.ok(!flat.some(w=>/stairs/.test(w)));assert.ok(stairs.some(w=>/stairs/.test(w)));
-  for(const w of ['connectors and fasteners','foundation and site work','crane and installation labor','roof covering and flashing','porch and balcony railings'])assert.ok(flat.includes(w),w);
+  for(const w of ['connectors and fasteners','foundation and site work','crane and installation labor','roof underlayment, flashing and ridge caps','house wrap, flashing, paint and stain'])assert.ok(flat.includes(w),w);
 });
 
 test('the package table is line by line, states it is approximate with the date, and numbers its sources',()=>{
