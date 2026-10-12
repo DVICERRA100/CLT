@@ -251,18 +251,23 @@ function guardRails(project,built,style){
  return runs;
 }
 function railSolid({uAxis,vAxis,u,v0,v1,z0,height,style}){
- // Boxes in (along the run, across it, up) coordinates.
+ // Boxes in (along the run, across it, up) coordinates. Proportions follow ordinary residential railings: a slim cap
+ // (2½″ × 1½″), 3″ posts, and infill that reads as a light screen rather than a fence (user feedback, 2026-10-10).
  const b=(a0,a1,c0,c1,zz0,zz1)=>{const lo=[0,0],hi=[0,0];lo[vAxis]=a0;hi[vAxis]=a1;lo[uAxis]=u+c0;hi[uAxis]=u+c1;return box(lo[0],hi[0],lo[1],hi[1],zz0,zz1);};
- const top=z0+height,solids=[],L=v1-v0,spacing=style==='cable'?48:72,bays=Math.max(1,Math.ceil(L/spacing)),post=3.5;
- solids.push(b(v0,v1,-1.75,1.75,top-1.75,top));
- for(let i=0;i<=bays;i++){const c=v0+post/2+(L-post)*i/bays;solids.push(b(c-post/2,c+post/2,-post/2,post/2,z0,top+1.5));}
- if(style==='simple'){solids.push(b(v0,v1,-.75,.75,z0+4,z0+5.5),b(v0,v1,-.75,.75,z0+(height-1.75)/2,z0+(height-1.75)/2+1.5));}
- else if(style==='picket'){
-  solids.push(b(v0,v1,-.75,.75,z0+4,z0+5.5));
-  const count=Math.max(1,Math.floor(L/5));for(let i=0;i<count;i++){const c=v0+(i+.5)*L/count;solids.push(b(c-.75,c+.75,-.75,.75,z0+5.5,top-1.75));}
+ const top=z0+height,solids=[],L=v1-v0,spacing=style==='cable'?48:60,bays=Math.max(1,Math.ceil(L/spacing)),post=3,cap=1.5;
+ solids.push(b(v0,v1,-1.25,1.25,top-cap,top));
+ for(let i=0;i<=bays;i++){const c=v0+post/2+(L-post)*i/bays;solids.push(b(c-post/2,c+post/2,-post/2,post/2,z0,top+.75));}
+ if(style==='simple'){
+  // Two slim rails between the posts.
+  solids.push(b(v0,v1,-.6,.6,z0+3.5,z0+4.75),b(v0,v1,-.6,.6,z0+(height-cap)/2,z0+(height-cap)/2+1.25));
+ }else if(style==='picket'){
+  // Slender ¾″ balusters on 4″ centres between a bottom rail and the cap.
+  solids.push(b(v0,v1,-.6,.6,z0+3.5,z0+4.75));
+  const count=Math.max(1,Math.floor(L/4));for(let i=0;i<count;i++){const c=v0+(i+.5)*L/count;solids.push(b(c-.375,c+.375,-.375,.375,z0+4.75,top-cap));}
  }else{
-  solids.push(b(v0,v1,-.75,.75,z0+4,z0+5.5));
-  for(let z=z0+9;z<top-5;z+=4)solids.push(b(v0,v1,-.25,.25,z,z+.5));
+  // Thin cables 3″ apart.
+  solids.push(b(v0,v1,-.6,.6,z0+3.5,z0+4.5));
+  for(let z=z0+7.5;z<top-cap-2;z+=3)solids.push(b(v0,v1,-.125,.125,z,z+.25));
  }
  return merge(solids);
 }

@@ -20,7 +20,7 @@ export const PALETTES={
  door:[sw('#244a63','Navy'),sw('#9b3d33','Red'),sw('#2f5a44','Forest'),sw('#c9a24a','Mustard'),sw('#7a4a2c','Walnut'),sw('#f4f1ea','White'),sw('#3a3f44','Charcoal')],
  frame:[sw('#f4f1ea','White'),sw('#3a3f44','Charcoal'),sw('#222222','Black'),sw('#6b4a34','Brown'),sw('#8a8f8b','Grey')],
 };
-export const DEFAULT_LOOK=Object.freeze({wall:{kind:'wood',color:'#d9bf88'},roof:{kind:'metal',color:'#6b7780'},trim:'#f4f1ea',door:'#7a4a2c',windowFrame:'#3a3f44',post:'square',rail:'simple'});
+export const DEFAULT_LOOK=Object.freeze({wall:{kind:'wood',color:'#d9bf88'},roof:{kind:'metal',color:'#6b7780'},trim:'#f4f1ea',door:'#7a4a2c',windowFrame:'#3a3f44',post:'square',rail:'cable'});
 const HEX=/^#[0-9a-f]{6}$/i,KEYS=['wall','roof','trim','door','windowFrame','post','rail'];
 const ids=list=>list.map(x=>x.id);
 const bad=what=>{throw Error('Look: '+what+' is not one of the available choices');};
@@ -78,7 +78,7 @@ const L=(wall,roof,trim,door,windowFrame,post,rail)=>({wall:{kind:wall[0],color:
 export const STARTER_LOOKS={
  cabin:L(['wood','#c58f4f'],['metal','#3f464a'],'#6b4a34','#9b3d33','#3a3f44','square','simple'),
  adu:L(['smooth','#a9b8a0'],['shingle','#6b7780'],'#f4f1ea','#2f5a44','#f4f1ea','tapered','simple'),
- family:L(['batten','#f2eee4'],['shingle','#3f464a'],'#3a3f44','#244a63','#3a3f44','tapered','picket'),
+ family:L(['batten','#f2eee4'],['shingle','#3f464a'],'#3a3f44','#244a63','#3a3f44','tapered','cable'),
  ranch:L(['stucco','#d9c7a3'],['shingle','#6a5240'],'#f4f1ea','#7a4a2c','#6b4a34','round','simple'),
  carriage:L(['batten','#5f7a8a'],['metal','#8a8f8b'],'#f4f1ea','#f4f1ea','#3a3f44','square','cable'),
 };
