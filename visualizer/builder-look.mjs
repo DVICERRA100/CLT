@@ -20,8 +20,10 @@ export const PALETTES={
  door:[sw('#244a63','Navy'),sw('#9b3d33','Red'),sw('#2f5a44','Forest'),sw('#c9a24a','Mustard'),sw('#7a4a2c','Walnut'),sw('#f4f1ea','White'),sw('#3a3f44','Charcoal')],
  frame:[sw('#f4f1ea','White'),sw('#3a3f44','Charcoal'),sw('#222222','Black'),sw('#6b4a34','Brown'),sw('#8a8f8b','Grey')],
 };
-export const DEFAULT_LOOK=Object.freeze({wall:{kind:'wood',color:'#d9bf88'},roof:{kind:'metal',color:'#6b7780'},trim:'#f4f1ea',door:'#7a4a2c',windowFrame:'#3a3f44',post:'square',rail:'cable'});
-const HEX=/^#[0-9a-f]{6}$/i,KEYS=['wall','roof','trim','door','windowFrame','post','rail'];
+export const DEFAULT_LOOK=Object.freeze({wall:{kind:'wood',color:'#d9bf88'},roof:{kind:'metal',color:'#6b7780'},trim:'#f4f1ea',door:'#7a4a2c',windowFrame:'#3a3f44',post:'square',rail:'cable',porchRail:'none'});
+// rail is the balcony railing (a guard at a drop); porchRail is the railing along a porch at the ground, none by default
+// (user feedback, 2026-10-12: porches came with a fence nobody asked for).
+const HEX=/^#[0-9a-f]{6}$/i,KEYS=['wall','roof','trim','door','windowFrame','post','rail','porchRail'];
 const ids=list=>list.map(x=>x.id);
 const bad=what=>{throw Error('Look: '+what+' is not one of the available choices');};
 const colour=(v,what)=>{if(typeof v!=='string'||!HEX.test(v))bad(what);return v.toLowerCase();};
@@ -35,6 +37,7 @@ export function validateLook(look){
  for(const k of ['trim','door','windowFrame'])if(look[k]!==undefined)out[k]=colour(look[k],k+' colour');
  if(look.post!==undefined)out.post=pick(look.post,POSTS,'porch post style');
  if(look.rail!==undefined)out.rail=pick(look.rail,RAILS,'railing style');
+ if(look.porchRail!==undefined)out.porchRail=pick(look.porchRail,RAILS,'porch railing style');
  return out;
 }
 /** The look a house shows: its own, or the default for houses saved before looks existed. */
@@ -55,6 +58,7 @@ export function lookWith(look,spec){
  else if(['trim','door','windowFrame'].includes(key))next[key]=colour(value,key+' colour');
  else if(key==='post')next.post=pick(value,POSTS,'porch post style');
  else if(key==='rail')next.rail=pick(value,RAILS,'railing style');
+ else if(key==='porchRail')next.porchRail=pick(value,RAILS,'porch railing style');
  else throw Error('Unknown look choice '+spec);
  return validateLook(next);
 }
@@ -70,11 +74,12 @@ export function describeLook(before,after){
  if(before.door!==after.door)return 'Doors → '+nameOfColour(after.door);
  if(before.windowFrame!==after.windowFrame)return 'Window frames → '+nameOfColour(after.windowFrame);
  if(before.post!==after.post)return 'Porch posts → '+find(POSTS,after.post).name;
- if(before.rail!==after.rail)return 'Railing → '+find(RAILS,after.rail).name;
+ if(before.rail!==after.rail)return 'Balcony railing → '+find(RAILS,after.rail).name;
+ if(before.porchRail!==after.porchRail)return 'Porch railing → '+find(RAILS,after.porchRail).name;
  return 'Changed the look';
 }
 // Tasteful starting looks for the starter houses. A house without one (a blank start, or a file from before looks) gets DEFAULT_LOOK.
-const L=(wall,roof,trim,door,windowFrame,post,rail)=>({wall:{kind:wall[0],color:wall[1]},roof:{kind:roof[0],color:roof[1]},trim,door,windowFrame,post,rail});
+const L=(wall,roof,trim,door,windowFrame,post,rail)=>({wall:{kind:wall[0],color:wall[1]},roof:{kind:roof[0],color:roof[1]},trim,door,windowFrame,post,rail,porchRail:'none'});
 export const STARTER_LOOKS={
  cabin:L(['wood','#c58f4f'],['metal','#3f464a'],'#6b4a34','#9b3d33','#3a3f44','square','simple'),
  adu:L(['smooth','#a9b8a0'],['shingle','#6b7780'],'#f4f1ea','#2f5a44','#f4f1ea','tapered','simple'),
@@ -87,5 +92,5 @@ export const lookKey=look=>JSON.stringify(look);
 /** The owner's choices in words, for the design package. */
 export function lookNames(look){
  const n=(list,id)=>list.find(x=>x.id===id).name;
- return {wall:n(CLADDING,look.wall.kind)+' · '+nameOfColour(look.wall.color),roof:n(ROOFING,look.roof.kind)+' · '+nameOfColour(look.roof.color),trim:nameOfColour(look.trim),door:nameOfColour(look.door),windowFrame:nameOfColour(look.windowFrame),post:n(POSTS,look.post),rail:n(RAILS,look.rail)};
+ return {wall:n(CLADDING,look.wall.kind)+' · '+nameOfColour(look.wall.color),roof:n(ROOFING,look.roof.kind)+' · '+nameOfColour(look.roof.color),trim:nameOfColour(look.trim),door:nameOfColour(look.door),windowFrame:nameOfColour(look.windowFrame),post:n(POSTS,look.post),rail:n(RAILS,look.rail),porchRail:n(RAILS,look.porchRail??'none')};
 }

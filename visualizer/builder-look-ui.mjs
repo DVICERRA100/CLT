@@ -32,12 +32,13 @@ export function finishesHTML(look,q){
   row('Outside walls',names.wall,n1(q.cladding.areaFt2)+' ft²')+row('Roof',names.roof,n1(q.roof.areaFt2)+' ft²')+
   row('Trim',names.trim,n1(q.trim.lengthFt)+' ft')+row('Doors',names.door,'')+row('Window frames',names.windowFrame,'')+
   (q.porchPosts.count?row('Porch posts',names.post,q.porchPosts.count+(q.porchPosts.count===1?' post':' posts')):'')+
-  (q.railing.lengthFt?row('Porch and balcony railing',names.rail,n1(q.railing.lengthFt)+' ft'):'')+
+  Object.entries(q.railing.byStyle??{}).filter(([,len])=>len>0).map(([st,len])=>row('Railing',lookNames({...look,rail:st}).rail,n1(len)+' ft')).join('')+
   '</tbody></table><p class="note">Measured from the 3D model, before any waste. Outside walls are net of doors and windows; trim is corner boards, roof edges and door and window casings. These are separate from the Sterling CLT panels above.</p></section>';
 }
 /**
  * @param look the owner's look (lookOf)
- * @param features {posts,edges}: whether the house has porch posts and an open porch or balcony edge to rail
+ * @param features {posts,edges,porches,balconies}: whether the house has porch posts, an open porch or balcony edge to rail,
+ *   and how many of those are porches at the ground and how many are balconies
  * @param tile the step panel's tile helper (attr,label,pressed,icon)
  */
 export function lookStepHTML({look,features,tile}){
@@ -51,6 +52,7 @@ export function lookStepHTML({look,features,tile}){
  const aside=text=>text?'<span>'+esc(text)+'</span>':'';
  h+='<h3>Porch'+(features.edges?'':' <small class="look-aside">shows once you add one</small>')+'</h3>'+
   '<p class="mini-label look-label">Posts'+aside(features.edges&&!features.posts?'none needed on this porch':'')+'</p><div class="tiles three">'+POSTS.map(p=>tile('data-look="post:'+p.id+'"',p.name,look.post===p.id,POST_ICONS[p.id])).join('')+'</div>'+
-  '<p class="mini-label look-label">Railing</p><div class="tiles four">'+RAILS.map(r=>tile('data-look="rail:'+r.id+'"',r.name,look.rail===r.id,RAIL_ICONS[r.id])).join('')+'</div>';
+  '<p class="mini-label look-label">Balcony railing'+aside(features.edges&&!features.balconies?'no balcony yet':'')+'</p><div class="tiles four">'+RAILS.map(r=>tile('data-look="rail:'+r.id+'"',r.name,look.rail===r.id,RAIL_ICONS[r.id])).join('')+'</div>'+
+  '<p class="mini-label look-label">Porch railing'+aside(features.edges&&!features.porches?'no porch at the ground yet':'along a porch at the ground')+'</p><div class="tiles four">'+RAILS.map(r=>tile('data-look="porchRail:'+r.id+'"',r.name,look.porchRail===r.id,RAIL_ICONS[r.id])).join('')+'</div>';
  return h;
 }

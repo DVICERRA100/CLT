@@ -595,3 +595,5 @@ button.offer:hover{background:var(--green-soft)}
 button.icon-button.labelled{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;font-size:var(--t-small);font-weight:600;color:var(--ink)}
 button.icon-button.labelled:disabled{color:var(--muted);opacity:.55}
 button.icon-button.labelled svg{width:16px;height:16px}
+/* Three-way card switches (wall look) can have two-word labels such as "Open, beam above": let them wrap rather than clip. */
+.segmented.card-switch.three>button{white-space:normal;line-height:1.15;overflow-wrap:anywhere}

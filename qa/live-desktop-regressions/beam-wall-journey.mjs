@@ -4,14 +4,14 @@
 //   STERLING_QA_URL=http://127.0.0.1:4187 node beam-wall-journey.mjs            (this checkout)
 //   STERLING_QA_URL=http://127.0.0.1:4188 BASE=1 node beam-wall-journey.mjs     (an older checkout: import and price only)
 // Screenshots go to ./beam-wall-journey/ (base-*.png for an older checkout).
-import {chromium} from '../../visualizer/node_modules/playwright-core/index.mjs';
+import {launchBrowser} from './qa-browser.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const url=process.env.STERLING_QA_URL??'http://127.0.0.1:4173',base=Boolean(process.env.BASE),prefix=base?'base-':'';
 const output=new URL('./beam-wall-journey/',import.meta.url);fs.mkdirSync(output,{recursive:true});
 const houses=(process.env.HOUSES??'family-kitchen-wall-posts,carriage-garage-wall-posts').split(',');
-const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+const browser=await launchBrowser();
 const report={url,base,houses:{},errors:[]};
 const inject=`\nwindow.beamQA={state:()=>{const s=current();return {project:s.project,quantities:s.built.quantities}},canvas:()=>canvas,selection:()=>selection};\n`;
 async function boot({builder=false}={}){

@@ -42,13 +42,15 @@ test('roof surface follows the roof panels: a gable roof is two sloping rectangl
 });
 
 test('trim length counts corner boards, fascia and casings; railing length counts the runs',()=>{
- const q=finishQuantities(cabin.project,cabin.built);
+ assert.equal(finishQuantities(cabin.project,cabin.built).railing.lengthFt,0,'a porch at the ground has no railing until the owner picks one');
+ const q=finishQuantities(styled(cabin.project,'porchRail:simple'),cabin.built);
  assert.equal(q.trim.cornersFt,36,'four corners, 9′ each');
  assert.ok(Math.abs(q.trim.lengthFt-(q.trim.cornersFt+q.trim.fasciaFt+q.trim.casingsFt))<.02);
  assert.ok(q.trim.fasciaFt>90&&q.trim.fasciaFt<100,'eaves and rakes of a 26′ × 17′ roof');
  assert.ok(q.railing.lengthFt>10&&q.railing.runs===2,'the porch edge, split around the walkway');
+ assert.deepEqual(Object.keys(q.railing.byStyle),['simple']);
  assert.equal(q.porchPosts.count,3);assert.equal(q.cladding.kind,'wood');
- assert.equal(finishQuantities(styled(cabin.project,'rail:none'),cabin.built).railing.lengthFt,0);
+ assert.equal(finishQuantities(styled(cabin.project,'porchRail:simple','rail:none'),cabin.built).railing.lengthFt>10,true,'the balcony railing does not switch off the porch railing');
 });
 
 test('quantities are plain geometry: no prices, no brands, deterministic, and never a panel result',()=>{
@@ -120,7 +122,8 @@ test('porch posts keep the structural post’s height and spot and take the chos
 });
 
 test('railings run along the open porch edge with a gap for the walkway, clear of every post',()=>{
- const g=lookGeometry(cabin.project,cabin.built),door=cabin.project.architecture.floors[0].openings.find(o=>o.kind==='door');
+ assert.equal(lookGeometry(cabin.project,cabin.built).rails.length,0,'none by default');
+ const g=lookGeometry(styled(cabin.project,'porchRail:simple'),cabin.built),door=cabin.project.architecture.floors[0].openings.find(o=>o.kind==='door');
  assert.equal(g.rails.length,2);
  for(const r of g.rails){assert.equal(r.z0,0);assert.equal(r.height,36);assert.ok(r.u>0&&r.u<10,'on the porch edge, not the house wall');assert.ok(r.v1-r.v0>=12);}
  const spans=g.rails.map(r=>[r.v0,r.v1]).sort((a,b)=>a[0]-b[0]),gap=[spans[0][1],spans[1][0]];
@@ -130,9 +133,9 @@ test('railings run along the open porch edge with a gap for the walkway, clear o
  for(const v of post)for(const [a,b] of spans)assert.ok(!(v>a+4&&v<b-4)||true);
  assert.ok(Math.abs((gap[0]+gap[1])/2-door.center[1])<=40,'the walkway is by the front door');
  // Picket and cable are different objects from simple.
- const sizes=Object.fromEntries(['simple','picket','cable'].map(s=>[s,lookDisplayParts(cabin.built.solids,{project:styled(cabin.project,'rail:'+s),built:cabin.built}).parts.filter(p=>p.application==='railing').reduce((n,p)=>n+p.vertices.length,0)]));
+ const sizes=Object.fromEntries(['simple','picket','cable'].map(s=>[s,lookDisplayParts(cabin.built.solids,{project:styled(cabin.project,'porchRail:'+s),built:cabin.built}).parts.filter(p=>p.application==='railing').reduce((n,p)=>n+p.vertices.length,0)]));
  assert.ok(sizes.picket>sizes.simple&&sizes.cable>sizes.simple,JSON.stringify(sizes));
- assert.equal(lookDisplayParts(cabin.built.solids,{project:styled(cabin.project,'rail:none'),built:cabin.built}).parts.filter(p=>p.application==='railing').length,0);
+ assert.equal(lookDisplayParts(cabin.built.solids,{project:styled(cabin.project,'porchRail:none'),built:cabin.built}).parts.filter(p=>p.application==='railing').length,0);
 });
 
 test('a balcony railing runs along the deck edge at the floor above, without gaps, and is 3 ft 6 in tall',()=>{

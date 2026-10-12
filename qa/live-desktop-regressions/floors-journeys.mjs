@@ -1,13 +1,13 @@
 // Floor-by-floor outlines, in desktop Chrome against the live app: balconies over rooms on any upper floor, on part of
 // an end and on drawn outlines. Uses only the controls a homeowner sees; screenshots go to ./floors/.
-import {chromium} from '../../visualizer/node_modules/playwright-core/index.mjs';
+import {launchBrowser} from './qa-browser.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 
 const url=process.env.STERLING_QA_URL??'http://127.0.0.1:4173';
 const output=new URL('./floors/',import.meta.url);fs.mkdirSync(output,{recursive:true});
-const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+const browser=await launchBrowser();
 const results=[];let failed=0;
 const settle=page=>page.waitForFunction(()=>document.body.dataset.solving==='false',null,{timeout:60000}).then(()=>page.waitForTimeout(200));
 async function starter(page,id){

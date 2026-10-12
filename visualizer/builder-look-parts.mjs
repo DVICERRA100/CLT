@@ -155,7 +155,7 @@ export function lookGeometry(project,built,look=lookOf(project)){
   if(part.application==='column')out.posts.push(postGeometry(part,look.post));
   else if(part.application==='beam')out.porchBeams.push(part.id);
  }
- out.rails=railGeometry(project,built,look.rail,baseZ);
+ out.rails=railGeometry(project,built,look,baseZ);
  return out;
 }
 // ---- Low roofs: the top of each low roof (model.lowRoofs) carried out over the tops of the walls below to their outer
@@ -204,8 +204,10 @@ function postGeometry(part,style){
  return {partId:part.id,style,center:[cx,cy],solid:merge(solids)};
 }
 // ---- Railings: along the open edge of a porch or balcony, never across a doorway or walkway. ----
-function railGeometry(project,built,style,baseZ){
- if(style==='none')return [];
+function railGeometry(project,built,look,baseZ){
+ // A porch at the ground takes the porch railing (none by default); balconies, porch-top balconies and open tops take
+ // the balcony railing, since they guard a drop.
+ const balcony=look.rail,porch=look.porchRail??'none';
  const shell=project.shell,stories=built.model.stories??[],uAxis=shell.ridge==='width'?1:0,vAxis=1-uAxis,U=uAxis===0?shell.length:shell.width,V=vAxis===0?shell.length:shell.width;
  const t=THICK[shell.wallPly]??4.125,floor1=project.architecture.floors.find(f=>f.level===1),runs=[];
  const postsAt=shell.supportLayout.assemblies.filter(a=>{try{return isPorchSupport(a,shell);}catch{return false;}});
@@ -216,7 +218,7 @@ function railGeometry(project,built,style,baseZ){
   const [vLo,vHi]=vAxis===0?[r.x0,r.x1]:[r.y0,r.y1],[uLo,uHi]=uAxis===0?[r.x0,r.x1]:[r.y0,r.y1],front=r.end==='front';
   const v0=vLo+(vLo<=EPS?t:0),v1=vHi-(vHi>=V-EPS?t:0);if(v1-v0<24)continue;
   const edgeU=front?uLo:uHi,lineU=front?edgeU+3:edgeU-3,bf=r.spec.balconyFloor;
-  const level=bf??1,z0=bf?(stories[bf-2]?.floorTopZ??baseZ(bf)):0,height=bf?42:36;
+  const level=bf??1,z0=bf?(stories[bf-2]?.floorTopZ??baseZ(bf)):0,height=bf?42:36,style=bf?balcony:porch;if(style==='none')continue;
   let cuts=[];
   if(!bf){
    // Where people walk onto the porch: in front of each door on the house wall behind it, otherwise the middle. A post is never in the gap.
@@ -235,7 +237,7 @@ function railGeometry(project,built,style,baseZ){
   let at=v0;const pieces=[];for(const [lo,hi] of cuts){if(lo-at>=12)pieces.push([at,lo]);at=hi;}if(v1-at>=12)pieces.push([at,v1]);
   for(const [a,b] of pieces)runs.push({end:r.end,level,z0,height,uAxis,vAxis,u:lineU,v0:a,v1:b,style,lengthIn:b-a});
  }
- runs.push(...guardRails(project,built,style));
+ if(balcony!=='none')runs.push(...guardRails(project,built,balcony));
  return runs.map(run=>({...run,solid:railSolid(run)}));
 }
 // Railings along the model's guard outlines for balconies over rooms and open tops: 3″ in from the outer face of the
@@ -316,7 +318,8 @@ export function lookDisplayParts(solids,{project,built,look=lookOf(project)}){
 export function lookFeatures(project){
  const shell=project.shell,porch=a=>{try{return isPorchSupport(a,shell);}catch{return false;}};
  let tops=0;try{tops=openTops(shell,{wallThickness:THICK[shell.wallPly]??4.125}).filter(a=>a.use==='balcony').length;}catch{}
- return {posts:shell.supportLayout.assemblies.filter(porch).reduce((n,a)=>n+(a.columns?.length??0),0),edges:recessCutRectangles(shell).length+tops};
+ const cuts=recessCutRectangles(shell),porches=cuts.filter(r=>!r.spec.startFloor&&!r.spec.balconyFloor).length;
+ return {posts:shell.supportLayout.assemblies.filter(porch).reduce((n,a)=>n+(a.columns?.length??0),0),edges:cuts.length+tops,porches,balconies:cuts.length-porches+tops};
 }
 /**
  * What the finishes need, as plain geometry (no prices, no brands): cladding area net of openings, roof surface, trim
@@ -329,7 +332,9 @@ export function finishQuantities(project,built){
   cladding:{kind:look.wall.kind,color:look.wall.color,areaFt2:ft2(sum(g.cladding,c=>c.areaIn2)),openingsFt2:ft2(sum(g.cladding,c=>c.grossIn2-c.areaIn2))},
   roof:{material:look.roof.kind,color:look.roof.color,areaFt2:ft2(sum(g.roofing,r=>r.areaIn2))},
   trim:{color:look.trim,lengthFt:ft(corners+fascia+casings),cornersFt:ft(corners),fasciaFt:ft(fascia),casingsFt:ft(casings),windowFrameColor:look.windowFrame,doorColor:look.door},
-  railing:{style:look.rail,lengthFt:ft(railing),runs:g.rails.length},
+  railing:{style:look.rail,porchStyle:look.porchRail,lengthFt:ft(railing),runs:g.rails.length,
+   // Length by the style each run is built in (balcony and porch railings can differ).
+   byStyle:Object.fromEntries([...new Set(g.rails.map(r=>r.style))].map(st=>[st,ft(sum(g.rails.filter(r=>r.style===st),r=>r.lengthIn))]))},
   porchPosts:{style:look.post,count:g.posts.length},
  };
 }

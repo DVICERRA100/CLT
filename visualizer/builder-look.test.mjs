@@ -35,14 +35,16 @@ test('picking a tile or swatch changes only that part of the look',()=>{
  assert.ok(wallPalette('batten').some(c=>c.hex===batten.wall.color));
  const sage=lookWith(batten,'wall.color:#a9b8a0');assert.equal(lookWith(sage,'wall.kind:stucco').wall.color,'#a9b8a0','a paint colour carries between painted claddings');
  assert.equal(lookWith(sage,'wall.kind:wood').wall.color,wallPalette('wood')[0].hex);
- for(const [spec,path] of [['roof.kind:shingle',['roof','kind']],['roof.color:#3f464a',['roof','color']],['trim:#3a3f44',['trim']],['door:#244a63',['door']],['windowFrame:#222222',['windowFrame']],['post:round',['post']],['rail:cable',['rail']]]){
+ for(const [spec,path] of [['roof.kind:shingle',['roof','kind']],['roof.color:#3f464a',['roof','color']],['trim:#3a3f44',['trim']],['door:#244a63',['door']],['windowFrame:#222222',['windowFrame']],['post:round',['post']],['rail:simple',['rail']],['porchRail:picket',['porchRail']]]){
   const next=lookWith(base,spec),was=structuredClone(base);let a=next,b=was;for(const k of path.slice(0,-1)){a=a[k];b=b[k];}a[path.at(-1)]=b[path.at(-1)];
   assert.deepEqual(next,was,spec+' touches only '+path.join('.'));
  }
  assert.throws(()=>lookWith(base,'wall.kind:brick'),/Look/);assert.throws(()=>lookWith(base,'nothing:1'),/Unknown/);
  assert.equal(describeLook(base,lookWith(base,'wall.kind:batten')),'Walls → Board and batten');
  assert.equal(describeLook(base,lookWith(base,'roof.color:#3f464a')),'Roof colour → Charcoal');
- assert.equal(describeLook(base,lookWith(base,'rail:picket')),'Railing → Picket');
+ assert.equal(describeLook(base,lookWith(base,'rail:picket')),'Balcony railing → Picket');
+ assert.equal(describeLook(base,lookWith(base,'porchRail:simple')),'Porch railing → Simple');
+ assert.equal(base.porchRail,'none','a porch at the ground starts without a railing');
  assert.equal(describeLook(base,lookWith(base,'post:tapered')),'Porch posts → Tapered');
 });
 

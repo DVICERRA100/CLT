@@ -2,14 +2,14 @@
 // Every journey starts from a starter house and uses only the controls a homeowner sees.
 // Pass criteria: no page errors, no refused change, no engine text, no builder vocabulary on the
 // design screen, readable text, and a design package that carries the parts and engineer checklist.
-import {chromium} from '../../visualizer/node_modules/playwright-core/index.mjs';
+import {launchBrowser} from './qa-browser.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const url=process.env.STERLING_QA_URL??'http://127.0.0.1:4173';
 const output=new URL('./journeys/',import.meta.url);fs.mkdirSync(output,{recursive:true});
 const report={phase:'homeowner journeys',created:new Date().toISOString(),url,checks:[],errors:[]};
-const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+const browser=await launchBrowser();
 // Words that belong to the builder view and the design package, never the homeowner's design screen.
 const builderWords=/\b(ply|psf|sku|TL[357]00S\d*|layup|span table|stock panel|saw cut|strong direction|keep-open|zone-\d+|wall-\d+|room-\d+|null|undefined|NaN)\b/i;
 const homeSurfaces=['#stepRail','#houseBody','#summaryCard','#objectMenu','#toast','#errorBanner','#viewBar','#modeBar','#noticePill','#toolDock'];
