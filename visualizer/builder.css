@@ -245,7 +245,7 @@ input.project-name:focus{background:#fff;border-color:var(--green-line)}
 .construction-options button{display:flex;align-items:center;text-align:left;line-height:1.3;font-size:var(--t-small);min-height:40px;padding:6px 8px}
 .construction-options button:last-child{grid-column:1/-1;min-height:34px}
 .construction-dot{width:10px;height:10px;border-radius:2px;display:inline-block;flex:0 0 10px;margin-right:7px;background:var(--construction,#b7b8a6)}
-.color-framed{--construction:#6f9a63}.color-clt{--construction:#9a6b3d}.color-beam_posts{--construction:#3f6f9e}.color-beam_clt{--construction:#7a4f9a}.color-mixed{--construction:#8a7f3a}
+.color-framed{--construction:#6f9a63}.color-clt{--construction:#9a6b3d}
 .field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .field-grid>label,.field-stack>label{min-width:0}
 .field-grid input,.field-grid select,.field-stack input:not([type=checkbox]),.field-stack select{width:100%}
@@ -532,3 +532,68 @@ button.offer:hover{background:var(--green-soft)}
 .tiles.beam-posts button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44px;padding:6px 4px;font-size:var(--t-small)}
 .tiles.beam-posts button small{color:var(--muted);font-weight:500}
 .tiles.beam-posts button[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+/* Approximate cost: one quiet line on the summary card, a note under it, a table in the package, a breakdown in builder view. */
+.summary-card .price-line{margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:var(--t-body);color:var(--muted);line-height:1.45;font-variant-numeric:tabular-nums}
+.summary-card .price-line strong{color:var(--ink);font-weight:650}
+.summary-card .price-line .stat-delta{margin-left:6px}
+.summary-card .price-tag{font-size:var(--t-small);font-style:italic}
+.price-note{margin-top:4px;font-size:var(--t-small);color:var(--muted)}
+.price-note>summary,.price-sources>summary{cursor:pointer;list-style:none;color:var(--green);font-weight:600;padding:2px 0}
+.price-note>summary::-webkit-details-marker,.price-sources>summary::-webkit-details-marker{display:none}
+.price-note>summary::after,.price-sources>summary::after{content:' ▾';font-size:10px}
+.price-note[open]>summary::after,.price-sources[open]>summary::after{content:' ▴'}
+.summary-card:has(.price-note[open]){width:320px}
+.price-note-body{max-height:470px;overflow:auto;padding:4px 2px 2px 0;line-height:1.5}
+.price-note-body p{margin:6px 0}
+.price-note-body ul{margin:4px 0 0;padding:0;list-style:none}.price-note-body li{margin:5px 0;line-height:1.45}
+.price-note-body a{color:var(--green);text-decoration:underline;text-underline-offset:2px}
+.price-sources{margin-top:6px}
+.price-builder h4{margin:12px 0 4px;font-size:var(--t-small);color:var(--muted)}
+.price-total{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0}.price-total strong{font-size:var(--t-label)}.price-total span{font-size:var(--t-small);color:var(--muted)}
+.price-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:var(--t-body)}
+.price-row>div{display:flex;flex-direction:column;gap:2px;min-width:0}.price-row small{color:var(--muted);font-size:var(--t-small);line-height:1.4}
+.price-row small a{color:var(--green)}.price-row .num{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.package .price-package{break-inside:auto}
+.package .price-package tfoot td{font-weight:650;border-top:2px solid var(--ink);border-bottom:0}
+.package .price-package td.refs{color:var(--muted);font-size:var(--t-small)}
+.package .price-sources-list{font-size:var(--t-small);color:var(--muted);line-height:1.5;padding-left:20px}.package .price-sources-list li{margin:3px 0;word-break:break-word}
+.package .price-package h3{margin:16px 0 6px}
+
+/* Door and window style tiles in an opening's card. */
+.tiles.five{grid-template-columns:repeat(5,1fr)}
+.object-menu .opening-styles{margin-bottom:8px;gap:4px}
+.opening-styles .tile{min-height:54px;padding:6px 2px;gap:3px}
+.opening-styles .tile span{font-size:11px;line-height:1.1;text-align:center}
+.opening-styles .tile svg{width:34px;height:22px}
+/* Roof wings (builder-roof-wings-ui.mjs): a small plan with the picked part shaded. */
+.roof-wings .tile svg .wing-outline{fill:#f0ede3}
+.roof-wings .tile svg .wing-part{fill:#e1743f;fill-opacity:.5;stroke:#b5541f}
+.roof-wing h3:first-child{margin-top:12px}
+.roof-match{margin:6px 0 10px}
+/* Estimate by part (builder-pricing-ui.mjs): always under the summary card's price line. */
+.summary-card:has(.price-breakdown){width:292px}
+.summary-card:has(.price-breakdown):has(.price-note[open]){width:320px}
+.summary-compact .summary-price{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.summary-compact .stat-delta{margin-left:6px}
+.price-breakdown{list-style:none;margin:7px 0 2px;padding:0;font-size:var(--t-body)}
+.price-breakdown .pb-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:0 10px;padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.price-breakdown .pb-row:first-child{border-top:0}
+.price-breakdown .pb-label{color:var(--muted);min-width:0}
+.price-breakdown .pb-amount{text-align:right;font-weight:600;white-space:nowrap;color:var(--ink)}
+.price-breakdown .pb-unpriced{font-weight:500;font-style:italic;color:var(--muted)}
+.price-breakdown .pb-sub{grid-column:1/-1;color:var(--muted);font-size:var(--t-small);line-height:1.35}
+.price-breakdown .stat-delta{grid-column:2;justify-self:end;margin:1px 0 0}
+.object-price{margin:0 0 6px;font-size:var(--t-small);color:var(--muted);font-variant-numeric:tabular-nums}.object-price strong{color:var(--ink);font-weight:650}.object-price span{font-style:italic}
+.price-cat .price-sub{padding-left:10px;border-left:2px solid var(--line)}
+.package .price-by-part .cat-sub td{color:var(--muted);font-size:var(--t-small)}
+.package .price-by-part .cat-sub td:first-child{padding-left:18px}
+.package .price-by-part tfoot td{font-weight:650;border-top:2px solid var(--ink);border-bottom:0}
+.package .price-by-part td.refs{color:var(--muted);font-size:var(--t-small)}
+.package .price-disclaimer{margin:6px 0 10px;font-weight:600}
+
+/* Undo, Redo and Start over read as words, not just icons (they are how you get back to anything). */
+button.icon-button.labelled{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;font-size:var(--t-small);font-weight:600;color:var(--ink)}
+button.icon-button.labelled:disabled{color:var(--muted);opacity:.55}
+button.icon-button.labelled svg{width:16px;height:16px}
+/* Three-way card switches (wall look) can have two-word labels such as "Open, beam above": let them wrap rather than clip. */
+.segmented.card-switch.three>button{white-space:normal;line-height:1.15;overflow-wrap:anywhere}

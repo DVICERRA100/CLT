@@ -90,6 +90,7 @@ takeoff('TL300S18', 2)
 Takeoff performs only rectangular billet geometry using exact nominal inches.
 Gross area and volume exclude machining, waste, joints and support detailing.
 Price remains null. It is not a quotation or panel-layout optimizer.
+Approximate prices from public online sources are kept apart in `data/pricing-approx.json` (every price traces to a dated source; see the builder guide). They never fill the null `price_usd` fields.
 
 ## Reproduce and validate
 

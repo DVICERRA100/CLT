@@ -2,9 +2,12 @@
 import {emptyRecess,cloneRecess,validateRecess} from './recess.mjs';
 import {emptySupportLayout,cloneSupportLayout,validateSupportLayout,createSupportGeometry} from './support-geometry.mjs';
 import {createSupportContext} from './support-context.mjs';
+import {lowRoofHeight} from './floor-outlines.mjs';
 import {validateProjectMetadata} from './project-state.mjs';
-import {cloneFootprint,validateFootprint,isCustomFootprint,footprintWallStrips,enclosureEdges,occupiedRectangles,resizeFootprint,rectangleDifference} from './footprint.mjs';
+import {cloneFootprint,validateFootprint,isCustomFootprint,footprintWallStrips,porchSideStrips,enclosureEdges,occupiedRectangles,resizeFootprint,rectangleDifference,shellAtLevel} from './footprint.mjs';
 import {measurePrismVolume} from './solid.mjs';
+import {cutoutsForPiece} from './openings-cut.mjs';
+import {validateRoofWings} from './roof-wings.mjs';
 const EPS = 1e-8;
 const LAYUPS = ['TL300S', 'TL500S', 'TL700S'];
 const FIXED_THICKNESS = { TL300S: 4.125, TL500S: 6.875, TL700S: 9.625 };
@@ -40,7 +43,7 @@ export const assumptions = Object.freeze([
   'CLT bearing walls use the sourced panel catalog and contribute to CLT purchases. Beam and post gross volumes remain separate glulam or generic timber quantities; procurement stock, machining, prices and structural capacity are unknown.',
   'Roof beam width is horizontal and chosen depth is vertical. Raked and segmented roof beams and roof-clipped posts follow actual underside planes as concept geometry; no standard rectangular glulam section or strength is inferred. Roof-face slope distances, projected plan distances and panel blank lengths are separate.',
 ]);
-export function cloneState(s) {return {...s,storyHeights:[...s.storyHeights],recess:cloneRecess(s.recess),supportLayout:cloneSupportLayout(s.supportLayout),footprint:cloneFootprint(s.footprint)};}
+export function cloneState(s) {return {...s,storyHeights:[...s.storyHeights],recess:cloneRecess(s.recess),supportLayout:cloneSupportLayout(s.supportLayout),footprint:cloneFootprint(s.footprint),...(s.roofWings?{roofWings:structuredClone(s.roofWings)}:{}),...(s.floorOutlines?{floorOutlines:structuredClone(s.floorOutlines)}:{})};}
 function ownFields(s, fields, label) {
   if (!s || typeof s !== 'object' || Array.isArray(s) ||
       Object.keys(s).some(k => !fields.includes(k)) || fields.some(k => !Object.hasOwn(s, k)))
@@ -51,7 +54,9 @@ function finite(n, label, min, max) {
   if (n < min || n > max) throw Error(`${label}: use ${min}–${max} inches`);
 }
 export function validate(s) {
-  ownFields(s, Object.keys(defaults), 'Design state');
+  // Optional: roofWings, the owner's settings for each wing of a drawn outline's roof (roof-wings.mjs); floorOutlines,
+  // upper floors with their own outline (footprint.mjs validateFloorOutlines).
+  ownFields(s, [...Object.keys(defaults), ...['roofWings','floorOutlines'].filter(k => Object.hasOwn(s ?? {}, k))], 'Design state');
   finite(s.length, 'Length', 48, 1200); finite(s.width, 'Width', 48, 1200);
   if (!Array.isArray(s.storyHeights) || s.storyHeights.length < 1 || s.storyHeights.length > 4 ||
       Object.keys(s.storyHeights).length !== s.storyHeights.length) throw Error('Stories: provide 1–4 clear wall heights');
@@ -76,6 +81,7 @@ export function validate(s) {
   const eaveZ = s.storyHeights.reduce((a, b) => a + b, 0) + (s.storyHeights.length - 1) * FIXED_THICKNESS[s.floorPly];
   const drop = s.roof === 'flat' ? 0 : (s.roof === 'hip' ? Math.max(s.eaveOverhang, s.rakeOverhang) : s.eaveOverhang) * s.pitch / 12;
   if (eaveZ - drop <= EPS) throw Error('Roof underside at an overhang must stay above the base datum; increase clear heights or reduce pitch/overhang');
+  validateRoofWings(s, eaveZ);
   return s;
 }
 const dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0);
@@ -83,6 +89,20 @@ const sub = (a, b) => a.map((v, i) => v - b[i]);
 const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
 const norm = a => Math.hypot(...a);
 const unit = a => a.map(v => v / norm(a));
+// The infill on a lower storey's outside wall strip that runs along the side of a sloped low roof on top of that storey
+// (floor-outlines.mjs exposedSurfaces): from the wall's top up to the roof's top, rising from the eave to the wall of the
+// floor above. Null for any other strip.
+function lowRoofInfill(exposed,level,horizontal,lo,hi,r,at,wallTop) {
+  for (const area of exposed?.areas ?? []) {
+    const s=area.slope;if(!s||area.level!==level||Math.abs(s.dir[horizontal?0:1])<.5)continue;
+    const R=s.rect,[c0,c1]=horizontal?[r.y0,r.y1]:[r.x0,r.x1],[s0,s1]=horizontal?[R.y0,R.y1]:[R.x0,R.x1];
+    if(Math.abs(c1-s0)>1e-6&&Math.abs(c0-s1)>1e-6)continue;
+    const [a0,a1]=horizontal?[R.x0,R.x1]:[R.y0,R.y1],from=Math.max(lo,a0),to=Math.min(hi,a1);if(to-from<=EPS)continue;
+    const h=v=>Math.max(wallTop,lowRoofHeight(s,s.z,at(v,0))),polygon=clean([at(from,wallTop),at(to,wallTop),at(to,h(to)),at(from,h(from))]);
+    return polygon.length>=3?polygon:null;
+  }
+  return null;
+}
 function clean(poly) {
   const out = [];
   for (const p of poly) if (!out.length || norm(sub(p, out.at(-1))) > EPS) out.push(p);
@@ -171,7 +191,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
   const floorDomains=supports.active?supports.floorDomains:context.floorDomains;
   const roofDomains=supports.active?(supports.roofDomains??context.roofDomains):context.roofDomains;
   const customFootprint=isCustomFootprint(s);
-  const exteriorMetadata=['exteriorSegmentId','exteriorSegmentIndex','exteriorSegmentLengthIn','exteriorSegmentStart','exteriorSegmentEnd','exteriorSegmentAxis','exteriorSegmentPosition','exteriorSegmentPerpendicularAxis','exteriorSegmentInwardNormal','exteriorSegmentOutwardNormal','editableFootprintWallId','sourceWallId','recessEnd','recessPart','recessField','footprintPolygon'];
+  const exteriorMetadata=['exteriorSegmentId','exteriorSegmentIndex','exteriorSegmentLengthIn','exteriorSegmentStart','exteriorSegmentEnd','exteriorSegmentAxis','exteriorSegmentPosition','exteriorSegmentPerpendicularAxis','exteriorSegmentInwardNormal','exteriorSegmentOutwardNormal','editableFootprintWallId','sourceWallId','recessEnd','recessPart','recessField','footprintPolygon','exposedUse','exposedAreaId','lowRoofPitch'];
   const horizontalClearance=s.joint==='half_lap'?rule.shoulder_clearance_in:s.joint==='recessed_spline'?(2*rule.recess_width_in+s.splinePanelGap-rule.spline_width_in)/2:null;
   const effectiveOverlap=s.joint==='half_lap'?rule.nominal_overlap_in-horizontalClearance:s.joint==='recessed_spline'?-s.splinePanelGap:0;
   const jointSource={kind:'joint_rule',ruleId:rule.id,provenance:rule.provenance,geometryRevision:'source-clearance-1',
@@ -183,7 +203,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
     sourceHorizontalClearanceIn:s.joint==='half_lap'?horizontalClearance:null,
     panelGapAssumption:s.joint==='recessed_spline'?{kind:'chosen_assumption',valueIn:s.splinePanelGap,sourceMaximumIn:rule.panel_gap_max_in,manufacturerFixedValue:false}:null,
     sourcedLimits:s.joint==='recessed_spline'?{panelGapMaxIn:rule.panel_gap_max_in,edgeClearanceMinIn:rule.spline_edge_clearance_min_in,edgeClearanceMaxIn:rule.spline_edge_clearance_max_in}:s.joint==='half_lap'?{shoulderClearanceIn:rule.shoulder_clearance_in}:null};
-  let pieces=[],seams=[],regions=[],serial=0,seamSerial=0;
+  let pieces=[],seams=[],regions=[],serial=0,seamSerial=0;const cutoutRecords=[];
   // Stairwells are cut out of the floor they pass through; the floor around them is panelled as usual.
   function cutRect(poly,r){let out=poly;for(const [axis,v,keepAbove] of [[0,r.x0,true],[0,r.x1,false],[1,r.y0,true],[1,r.y1,false]]){const next=[];for(let i=0;i<out.length;i++){const a=out[i],b=out[(i+1)%out.length],da=keepAbove?a[axis]-v:v-a[axis],db=keepAbove?b[axis]-v:v-b[axis];if(da>=-EPS)next.push([...a]);if((da>EPS&&db< -EPS)||(da< -EPS&&db>EPS)){const t=da/(da-db);next.push(a.map((q,j)=>q+(b[j]-q)*t));}}out=next;if(out.length<3)return [];}return out;}
   function floorAroundOpenings(domain,d){
@@ -231,6 +251,11 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
       if(supports.active||customFootprint)for(const key of ['targetKind','ownerStoryIndex','surfaceId','baseDomainId','faceId','roofFaceId','roofSegmentIndex','segmentId','footprintPolygon','panelSurfaceLengthIn','panelProjectedClearSpanIn','projectedPanelClearSpanIn','projectedClearSpanIn','slopeClearSpanIn','roofProjectedClearSpanIn','roofSlopeClearSpanIn','panelProjectedLengthIn','projectedPanelLengthIn','projectedIntervalIn','slopeIntervalIn','supportCondition','fullySupported','missingBearing','unsupportedStrip','spanMetric','stockLengthMeaning'])if(d[key]!==undefined)p[key]=structuredClone(d[key]);
       if(d.bayId){p.panelCutLengthIn=p.cutLength;p.requiredPanelLengthIn=p.cutLength;}
       if(p.cutWidth<=EPS||p.cutLength<=EPS)continue;
+      // Doors, windows and garage doors are machined out of the whole panel: its blank is unchanged, its net area is not.
+      if(wallAdapter?.cutouts?.length&&['wall','bearing_wall'].includes(d.application)){
+        const cut=cutoutsForPiece(p,wallAdapter.cutouts);
+        if(cut.operations.length){p.operations.push(...cut.operations);p.cutoutAreaIn2=cut.areaIn2;p.area=Math.max(0,p.area-cut.areaIn2);cutoutRecords.push(...cut.offcuts.map(o=>({...o,pieceId:p.id})));if(p.area<=EPS&&cut.areaIn2>EPS){cutoutRecords.length-=cut.offcuts.length;continue;}}
+      }
       pieces.push(p);group.push({p,bi,a,b});
     }
     for(let i=1;i<group.length;i++) {
@@ -319,7 +344,12 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
       }
       return Math.max(...points.map(p=>height(...p)));
     }
-    for(const st of storyRecords)for(const r of footprintWallStrips(s,{wallInsetIn:t})){
+    // Each story's walls follow its own outline (a setback that starts higher up leaves the floors below it whole).
+    const stripsFor=new Map(),stripsAt=level=>{const ls=shellAtLevel(s,level);if(!stripsFor.has(ls))stripsFor.set(ls,[...footprintWallStrips(ls,{wallInsetIn:t}),...porchSideStrips(ls,{wallInsetIn:t})]);return stripsFor.get(ls);};
+    // Under a compound roof each top-storey wall is split where the wing above it changes and seats under that wing.
+    const compound=context.compoundRoof,roofWingStrips=compound?compound.splitStrips(stripsAt(storyRecords.length)):null,wholeRoof={planes,height,roofClips,maximumInRectangle};
+    for(const st of storyRecords)for(const r of (roofWingStrips&&st.index===storyRecords.length-1?roofWingStrips:stripsAt(st.index+1))){
+      const planes=r.roofPlanes?r.roofPlanes.map(p=>({a:-p.normal[0]/p.normal[2],b:-p.normal[1]/p.normal[2],c:p.constant/p.normal[2]})):wholeRoof.planes,height=r.roofHeight??wholeRoof.height,roofClips=r.roofClips??wholeRoof.roofClips,maximumInRectangle=r.roofMaximum!==undefined?()=>r.roofMaximum:wholeRoof.maximumInRectangle;
       const e=r.edge,horizontal=e.axis==='length',n=e.inwardNormal,isTop=st.index===storyRecords.length-1;
       const pos=horizontal?(n[1]>0?r.y0:r.y1):(n[0]>0?r.x0:r.x1),lo=horizontal?r.x0:r.y0,hi=horizontal?r.x1:r.y1,depth=horizontal?r.y1-r.y0:r.x1-r.x0;
       const at=(v,z)=>horizontal?[v,pos,z]:[pos,v,z],stations=[lo,hi];
@@ -330,11 +360,16 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
       stations.sort((a,b)=>a-b);const top=stations.filter((v,i)=>!i||Math.abs(v-stations[i-1])>EPS).map(v=>{const p=at(v,0);return at(v,isTop?height(p[0],p[1]):st.wallTopZ);});
       const domain=clean([at(lo,st.baseZ),at(hi,st.baseZ),...top.reverse()]),maximum=isTop?maximumInRectangle(r):st.wallTopZ;
       const rawDomain=[at(lo,st.baseZ),at(hi,st.baseZ),at(hi,maximum),at(lo,maximum)];
-      panelize(domain,{application:'wall',layup:s.wallPly,thickness:depth,widthAxis:horizontal?[1,0,0]:[0,1,0],lengthAxis:[0,0,1],strongAxis:'vertical',extrusion:[n[0]*depth,n[1]*depth,0],rawDomain,clipPlanes:isTop?roofClips:[],regionId:`story-${st.index+1}-${r.stripId}`,storyIndex:st.index,
+      const wallDomain={application:'wall',layup:s.wallPly,thickness:depth,widthAxis:horizontal?[1,0,0]:[0,1,0],lengthAxis:[0,0,1],strongAxis:'vertical',extrusion:[n[0]*depth,n[1]*depth,0],rawDomain,clipPlanes:isTop?roofClips:[],regionId:`story-${st.index+1}-${r.stripId}`,storyIndex:st.index,
         exteriorSegmentId:e.id,exteriorSegmentIndex:e.index,exteriorSegmentLengthIn:e.length,exteriorSegmentStart:e.start,exteriorSegmentEnd:e.end,exteriorSegmentAxis:e.axis,exteriorSegmentPosition:e.position,exteriorSegmentPerpendicularAxis:e.perpendicularAxis,exteriorSegmentInwardNormal:e.inwardNormal,exteriorSegmentOutwardNormal:e.outwardNormal,editableFootprintWallId:e.editableFootprintWallId,sourceWallId:e.sourceWallId,recessEnd:e.recessEnd,recessPart:e.recessPart,recessField:e.recessField,footprintPolygon:r.polygon,
-        source:{kind:'conceptual_geometry',feature:'custom_footprint',wallSource:e.source,interpretation:'Exact composed exterior wall ring with one corner owner, chosen vertical grain and clipped underside seat. Reentrant corners, roof junctions, bearing and connections require engineering.',structuralApproval:false}});
+        source:{kind:'conceptual_geometry',feature:'custom_footprint',wallSource:e.source,interpretation:'Exact composed exterior wall ring with one corner owner, chosen vertical grain and clipped underside seat. Reentrant corners, roof junctions, bearing and connections require engineering.',structuralApproval:false}};
+      panelize(domain,wallDomain);
+      // A sloped low roof on top of this storey (floor-outlines.mjs): the wall along its side carries on up to meet it,
+      // a CLT infill from the slab at the eave to the roof's top against the wall of the floor above.
+      const infill=isTop?null:lowRoofInfill(context.exposedGeometry,st.index+1,horizontal,lo,hi,r,at,st.wallTopZ);
+      if(infill)panelize(infill,{...wallDomain,application:'gable',rawDomain:infill,clipPlanes:[],regionId:`story-${st.index+1}-${r.stripId}-low-roof-infill`});
     }
-    for(const d of [...floorDomains,...recessGeometry.balconyDomains])panelize(d.polygon,d);
+    for(const d of [...floorDomains,...recessGeometry.balconyDomains,...(context.exposedGeometry?.domains??[])])panelize(d.polygon,d);
   }else if(recessGeometry.active)for(const d of [...recessGeometry.wallDomains,...floorDomains,...recessGeometry.balconyDomains])panelize(d.polygon,d);
   // A stud bearing wall carries the panels above but is framing, not CLT stock.
   if(supports.active)for(const d of supports.wallDomains)if(d.layup!=='framed')panelize(d.polygon,d);
@@ -357,7 +392,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
     }
     if(points)partitionConnections.push({id:`RC${String(partitionConnections.length+1).padStart(3,'0')}`,application:'floor',storyIndex:a.storyIndex,regionIds:[a.regionId,b.regionId],points,lengthIn:norm(sub(points[1],points[0])),operationsModeled:false,status:'unmodeled',source:{kind:'conceptual_interface',interpretation:'Recess floor-domain boundary; panel matching, connection and bearing are unmodeled and require engineering'},structuralApproval:false});
   }
-  const guardOutlines=recessGeometry.guardOutlines.map(g=>{
+  const guardOutlines=[...recessGeometry.guardOutlines,...(context.exposedGeometry?.guardOutlines??[])].map(g=>{
     const balconyRegionId=`balcony-${g.source.end}-floor-${g.floorNumber}`;
     return {...g,points:g.points.map(p=>[...p]),balconyRegionId,participantIds:pieces.filter(p=>g.balconyRegionIds?g.balconyRegionIds.includes(p.regionId):p.regionId===balconyRegionId).map(p=>p.id)};
   });
@@ -366,7 +401,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
     balconyAreaIn2:recessGeometry.balconyAreaIn2??0,review:[...recessGeometry.review,...(partitionConnections.length?[`${partitionConnections.length} touching recess floor-domain interfaces have no modeled matching/profile connection; no cross-grain rotation, span splice or approval is inferred.`]:[])],structuralApproval:false};
   const splineArea=seams.reduce((n,j)=>n+(j.splineSpec?area(j.splineSpec.polygon):0),0);
   const customSplineVolume=customFootprint&&s.splineThickness!==null?seams.reduce((n,j)=>n+(j.splineSpec?measurePrismVolume({...j.splineSpec,operations:[]}):0),0):null;
-  const seamLength=seams.reduce((n,j)=>n+j.length,0),operationCount=pieces.reduce((n,p)=>n+p.operations.length,0);
+  const seamLength=seams.reduce((n,j)=>n+j.length,0),operationCount=pieces.reduce((n,p)=>n+p.operations.filter(o=>o.kind!=='cutout').length,0);
   const joint={id:s.joint,label:rule.label,nominalOverlapIn:s.joint==='half_lap'?rule.nominal_overlap_in:0,effectiveOverlapIn:effectiveOverlap,
     panelGapIn:s.joint==='recessed_spline'?s.splinePanelGap:null,horizontalClearanceIn:horizontalClearance,
     recessWidthIn:s.joint==='recessed_spline'?rule.recess_width_in:null,splineWidthIn:s.joint==='recessed_spline'?rule.spline_width_in:null,preferredRecessDepthIn:s.joint==='recessed_spline'?rule.preferred_recess_depth_in:null,
@@ -391,7 +426,7 @@ function geometry(s, info, rule, jointRules, mode, context, supportGeometry, wal
   supports.endSeams=supportEndSeams;
   supports.partitionConnections=(supports.partitionConnections||[]).map(connection=>({...connection,participantIds:pieces.filter(p=>connection.regionIds.includes(p.regionId)).map(p=>p.id),operationsModeled:false,status:'unmodeled',structuralStatus:'NOT_EVALUATED',structuralApproval:false}));
   if(supports.partitionConnections.length){joint.excludedJoints.push('roof support width-strip lateral domain interfaces');supports.review.push(`${supports.partitionConnections.length} roof width-strip interfaces have no modeled matching/profile connection; separate slope-face domains retain their grain, and lateral connections remain unresolved.`);}
-  return {pieces,seams:[...seams,...supportEndSeams],regions,joint,recess,supports,partitionConnections:[...partitionConnections,...supports.partitionConnections],guardOutlines,stories:storyRecords,t,rt,ft,floorSlabThickness:ft,U,V,rise,roofSlope:measuredRoofSlope,roofBlank:requiredRoofBlank,cos,eaveZ,roofPlanes:roofPlanes.map(p=>({...p,normal:[...p.normal]})),occupiedDomains:context.occupiedDomains,baseFloorDomains:context.floorDomains,baseRoofDomains:context.roofDomains,floorArea,balconyArea,splineArea,operationCount,...(customFootprint?{footprintGeometry:{...context.footprintGeometry,exteriorEdges:enclosureEdges(s),structuralApproval:false}}:{})};
+  return {pieces,cutouts:cutoutRecords,seams:[...seams,...supportEndSeams],regions,joint,recess,supports,partitionConnections:[...partitionConnections,...supports.partitionConnections],guardOutlines,stories:storyRecords,t,rt,ft,floorSlabThickness:ft,U,V,rise,roofSlope:measuredRoofSlope,roofBlank:requiredRoofBlank,cos,eaveZ,roofPlanes:roofPlanes.map(p=>({...p,normal:[...p.normal]})),occupiedDomains:context.occupiedDomains,baseFloorDomains:context.floorDomains,baseRoofDomains:context.roofDomains,floorArea,balconyArea,splineArea,operationCount,...(context.exposedGeometry?.areas?.some(a=>a.use==='roof')?{lowRoofs:context.exposedGeometry.areas.filter(a=>a.use==='roof')}:{}),...(customFootprint?{footprintGeometry:{...context.footprintGeometry,exteriorEdges:enclosureEdges(s),structuralApproval:false}}:{})};
 }
 function pack(pieces,catalog,kerf,order,stockTarget) {
   const stocks=[],bad=[];
@@ -444,11 +479,12 @@ export function buildWithWallDomains(state,catalog,jointRules,wallAdapter=null) 
   for(const piece of best.pieces){piece.stockId=null;piece.sku=null;}
   const byId=new Map(best.pieces.map(piece=>[piece.id,piece]));
   for(const st of best.stocks)for(const a of st.assignments){const piece=byId.get(a.piece);piece.stockId=st.id;piece.sku=st.sku;}
-  const installed=best.pieces.reduce((n,p)=>n+p.area,0),assigned=best.pieces.filter(p=>p.stockId),feasible=assigned.reduce((n,p)=>n+p.area,0);
+  const installed=best.pieces.reduce((n,p)=>n+p.area,0),assigned=best.pieces.filter(p=>p.stockId),feasible=assigned.reduce((n,p)=>n+p.area+(p.cutoutAreaIn2??0),0);
   const allBlank=best.pieces.reduce((n,p)=>n+p.cutWidth*p.cutLength,0),blank=assigned.reduce((n,p)=>n+p.cutWidth*p.cutLength,0);
   const offcuts=best.stocks.flatMap(st=>st.free.map(f=>({...f,stockId:st.id,area:f.w*f.l})));
   const reusable=offcuts.filter(f=>f.w>=12&&f.l>=12).reduce((n,f)=>n+f.area,0),remaining=offcuts.reduce((n,f)=>n+f.area,0),purchased=best.score[1];
   const incomplete=best.bad.length>0;
+  if(context.compoundRoof){best.roofWings=structuredClone(context.compoundRoof.summary);best.joint.excludedJoints.push('roof valleys and wing junctions');}
   const review=['Every panel seam and floor interface needs an engineered connection/support strategy.','Wall-top bevels/roof seats, ridge/hip miters and floor edges provide conceptual geometric contacts only.',
     ...(s.roof==='flat'?['Flat roof drainage, waterproofing and minimum service slope are unresolved.']:[]),
     ...(s.roof==='hip'?['Hip roof compound cuts use conservative blanks; hip connections and bearing are unresolved.']:[]),
@@ -456,7 +492,7 @@ export function buildWithWallDomains(state,catalog,jointRules,wallAdapter=null) 
     ...(s.joint==='half_lap'?['Half-lap source profiles are 4 in nominal with 0.25-in horizontal clearances; assembled overlap is 3.75 in. Vertical fabrication tolerances remain unresolved.']:[]),
     ...(best.pieces.some(p=>p.application==='floor')&&!rule.applications.includes('floor')?['Selected joint profile on floors is a conceptual extension outside the catalog rule application list.']:[]),
     ...(best.balconyArea>EPS?['Selected joint profile on balconies is a conceptual extension outside the catalog rule application list.']:[]),
-    ...(isCustomFootprint(s)?['Custom orthogonal enclosure and roof domains follow the actual outline. Roof planes use the overall bounding dimensions; reentrant corners, roof valleys/ridges, floor partitions and all connections remain conceptual and require engineering.']:[]),
+    ...(isCustomFootprint(s)?[context.compoundRoof?'Custom orthogonal enclosure follows the actual outline. Each wing has its own roof planes, run into the roof it joins until buried; reentrant corners, valleys, hips, ridges, the framing under them, floor partitions and all connections remain conceptual and require engineering. Walls under a valley at an inside corner are seated on one wing roof, leaving a small conceptual gap.':'Custom orthogonal enclosure and roof domains follow the actual outline. Roof planes use the overall bounding dimensions; reentrant corners, roof valleys/ridges, floor partitions and all connections remain conceptual and require engineering.']:[]),
     ...best.recess.review,
     ...best.supports.review,
     ...(incomplete?[`${best.bad.length} pieces exceed available stock; no cross-span split is made. Complete purchase, waste and utilization metrics are withheld.`]:[])];
@@ -467,7 +503,7 @@ export function buildWithWallDomains(state,catalog,jointRules,wallAdapter=null) 
       partialPurchasedFt2:purchased/144,partialBlankFt2:blank/144,partialReusableFt2:reusable/144,partialScrapFt2:Math.max(0,purchased-feasible-reusable)/144,
       partialKerfFt2:Math.max(0,purchased-blank-remaining)/144,floorFt2:best.floorArea/144,balconyFt2:best.balconyArea/144,splineAreaFt2:s.joint==='recessed_spline'?best.splineArea/144:0,
       splineLengthFt:best.joint.plywoodSplineLengthFt,splineVolumeIn3:best.joint.plywoodSplineVolumeIn3,splineStockCount:best.joint.plywoodSplineStockCount,
-      edgeProfileOperations:best.operationCount,physicalCltVolumeIn3:null,removedVolumeIn3:null,stockCount:incomplete?null:best.stocks.length,partialStockCount:best.stocks.length},
+      edgeProfileOperations:best.operationCount,...(best.cutouts.length?{cutoutFt2:best.pieces.reduce((n,p)=>n+(p.cutoutAreaIn2??0),0)/144,cutoutCount:best.cutouts.length,cutoutOffcutFt2:best.cutouts.reduce((n,o)=>n+o.areaIn2,0)/144,cutoutReusableFt2:best.cutouts.filter(o=>o.reusablePotential).reduce((n,o)=>n+o.areaIn2,0)/144}:{}),physicalCltVolumeIn3:null,removedVolumeIn3:null,stockCount:incomplete?null:best.stocks.length,partialStockCount:best.stocks.length},
   };
 }
 export function saveState(s) {

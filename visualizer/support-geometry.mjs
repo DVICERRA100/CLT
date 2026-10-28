@@ -3,6 +3,7 @@
 import {createSupportContext} from './support-context.mjs';
 import {recessCutRectangles} from './footprint.mjs';
 import {measurePrismVolume} from './solid.mjs';
+import {compoundRoofs} from './roof-wings.mjs';
 const EPS = 1e-8;
 const LAYUP_THICKNESS = Object.freeze({TL300S:4.125,TL500S:6.875,TL700S:9.625});
 // A load-bearing stud wall (2×4 framing, as walls are drawn). It is a support line for the panels above, not CLT stock.
@@ -147,8 +148,11 @@ function sharedBoundaries(a,b) {
     if(hi-lo>EPS)result.push([p.map((v,k)=>v+axis[k]*lo),p.map((v,k)=>v+axis[k]*hi)]);
   }return result;
 }
-const height=(planes,x,y)=>Math.min(...planes.map(p=>(p.constant-p.normal[0]*x-p.normal[1]*y)/p.normal[2]));
+// A compound roof (roof-wings.mjs) is the highest of its wings' roofs, not the lowest of all their planes.
+const height=(planes,x,y)=>compoundRoofs.get(planes)?.heightAt(x,y)??Math.min(...planes.map(p=>(p.constant-p.normal[0]*x-p.normal[1]*y)/p.normal[2]));
+const planesOver=(planes,b)=>compoundRoofs.get(planes)?.planesIn(b).map(p=>({normal:[-p.a,-p.b,1],constant:p.c}))??planes;
 function roofExtrema(planes,b) {
+  const compound=compoundRoofs.get(planes);if(compound)return compound.rangeIn(b);
   const points=rectangle(b,0).map(p=>p.slice(0,2)),linear=planes.map(p=>({a:-p.normal[0]/p.normal[2],b:-p.normal[1]/p.normal[2],c:p.constant/p.normal[2]}));
   const inside=(x,y)=>x>=b.x0-EPS&&x<=b.x1+EPS&&y>=b.y0-EPS&&y<=b.y1+EPS;
   for(let i=0;i<linear.length;i++)for(let j=i+1;j<linear.length;j++) {
@@ -201,8 +205,9 @@ function beamSpans(a,planes=null) {
   const cols=[...a.columns].sort((a,b)=>a.at-b.at||compareText(a.id,b.id)),size=c=>a.axis==='length'?c.width:c.depth;
   const profileLength=(start,end)=>{
     if(!planes)return end-start;
-    const point=at=>a.axis==='length'?[at,a.position]:[a.position,at],p=point(start),q=point(end),ts=[start,end];
-    for(let i=0;i<planes.length;i++)for(let j=i+1;j<planes.length;j++) {
+    const point=at=>a.axis==='length'?[at,a.position]:[a.position,at],p=point(start),q=point(end),ts=[start,end],compound=compoundRoofs.get(planes);
+    if(compound)ts.push(...compound.stationsAlong(p,q).map(f=>start+(end-start)*f));
+    else for(let i=0;i<planes.length;i++)for(let j=i+1;j<planes.length;j++) {
       const u=planes[i],v=planes[j],n=u.normal.map((x,k)=>x/u.normal[2]-v.normal[k]/v.normal[2]),c=u.constant/u.normal[2]-v.constant/v.normal[2];
       const d=n[0]*(q[0]-p[0])+n[1]*(q[1]-p[1]);if(Math.abs(d)>EPS){const f=(c-n[0]*p[0]-n[1]*p[1])/d;if(f>EPS&&f<1-EPS)ts.push(start+(end-start)*f);}
     }
@@ -228,7 +233,7 @@ function bodiesFor(a,state,c) {
       [[b.x0,b.y0,st.baseZ],[b.x0,b.y1,st.baseZ],[b.x0,b.y1,top],[b.x0,b.y0,top]];
     bodies.push({...partMeta,id:`support-wall-${a.id}`,kind:'bearing_wall',application:'bearing_wall',layup:a.layup,thickness:w,
       polygon,widthAxis:alongX?[1,0,0]:[0,1,0],lengthAxis:[0,0,1],strongAxis:'vertical',
-      extrusion:alongX?[0,w,0]:[w,0,0],clipPlanes:roof?c.roofPlanes.map(p=>({normal:[...p.normal],constant:p.constant})):[],
+      extrusion:alongX?[0,w,0]:[w,0,0],clipPlanes:roof?planesOver(c.roofPlanes,b).map(p=>({normal:[...p.normal],constant:p.constant})):[],
       regionId:`support-wall-${a.id}`,floorNumber:roof?null:a.supportedFloor,bounds:{...b,z0:st.baseZ,z1:top},
       footprint:footprint(b),footprintPolygon:rectangle(b,0).map(p=>p.slice(0,2)),source:source(a.id),status:'conceptual'});
   } else {
@@ -260,7 +265,7 @@ function bodiesFor(a,state,c) {
         z1=roof?roofExtrema(c.roofPlanes,bb).max-a.beam.depth:top-a.beam.depth,lengthIn=(roof?height(c.roofPlanes,x,y)-a.beam.depth:z1)-st.baseZ;
       bodies.push({...partMeta,id:`support-column-${col.id}`,columnId:col.id,application:'column',kind:'column',material:col.material,
         polygon:rectangle(bb,z1),extrusion:[0,0,st.baseZ-z1],thickness:z1-st.baseZ,widthAxis:[1,0,0],lengthAxis:[0,0,1],strongAxis:'vertical',
-        operations:[],clipPlanes:roof?c.roofPlanes.map(p=>({normal:[...p.normal],constant:p.constant-a.beam.depth*p.normal[2]})):[],
+        operations:[],clipPlanes:roof?planesOver(c.roofPlanes,bb).map(p=>({normal:[...p.normal],constant:p.constant-a.beam.depth*p.normal[2]})):[],
         bounds:{...bb,z0:st.baseZ,z1},footprint:footprint(bb),footprintPolygon:rectangle(bb,0).map(p=>p.slice(0,2)),
         sectionWidthIn:col.width,sectionDepthIn:col.depth,lengthIn,projectedLengthIn:lengthIn,
         source:source(a.id),status:'conceptual'});
@@ -319,18 +324,36 @@ function centerSegments(a,d,c) {
   if(end-start<=EPS)return null;const point=at=>alongX?[at,a.position,height(c.roofPlanes,at,a.position)]:[a.position,at,height(c.roofPlanes,a.position,at)];
   return {start,end,points:[point(start),point(end)]};
 }
+// Supports on one line count together: a beam that ends where a load-bearing wall carries on along the same line reaches
+// wall to wall with it, so the floor panels rest on both. Members within this distance of one line, and gaps along it no
+// longer than this, read as one line. Geometry only: the butt where the two meet is not evaluated.
+export const SUPPORT_LINE_TOLERANCE_IN=1;
+/** The stretches a set of collinear [start,end] intervals cover once touching ones (gap ≤ tolerance) are joined. */
+export function lineCoverage(intervals,tolerance=SUPPORT_LINE_TOLERANCE_IN){
+  const out=[];for(const [s,e] of [...intervals].sort((m,n)=>m[0]-n[0]||m[1]-n[1])){const last=out.at(-1);
+    if(last&&s<=last[1]+tolerance+EPS)last[1]=Math.max(last[1],e);else out.push([s,e]);}
+  return out;
+}
+/** The floor-target assemblies on the same line as `a` (same supported floor and axis, position within tolerance). */
+function collinear(a,assemblies){
+  return assemblies.filter(b=>b.supportedFloor===a.supportedFloor&&b.axis===a.axis&&Math.abs(b.position-a.position)<=SUPPORT_LINE_TOLERANCE_IN+EPS);
+}
 function bearingLines(state,c,assemblies) {
   const lines=[];
   for(const a of assemblies) {
     const m=meta(a,state),st=c.stories[m.storyIndex],width=a.kind==='bearing_wall'?c.layupThickness[a.layup]:a.beam.width;
     if(m.targetKind==='floor') {
       const alongX=a.axis==='length',point=at=>alongX?[at,a.position,st.clearTopZ]:[a.position,at,st.clearTopZ];
+      // The stretch of the line this member is part of, joined with every support that continues it.
+      const partners=collinear(a,assemblies),run=lineCoverage(partners.map(b=>[b.start,b.end])).find(([s,e])=>a.start>=s-EPS&&a.end<=e+EPS)??[a.start,a.end];
       const eligible=c.floorDomains.filter(d=>d.storyIndex===st.index&&a.axis!==state.floorAxis).some(d=>{
         const cross=extents(d.polygon,alongX?[1,0,0]:[0,1,0]),span=extents(d.polygon,alongX?[0,1,0]:[1,0,0]);
-        return a.start<=cross[0]+EPS&&a.end>=cross[1]-EPS&&a.position>span[0]+EPS&&a.position<span[1]-EPS;
+        return run[0]<=cross[0]+EPS&&run[1]>=cross[1]-EPS&&a.position>span[0]+EPS&&a.position<span[1]-EPS;
       });
+      const joined=eligible&&(a.start>run[0]+EPS||a.end<run[1]-EPS)?partners.filter(b=>b.id!==a.id&&b.start<run[1]+EPS&&b.end>run[0]-EPS).map(b=>b.id).sort(compareText):[];
       lines.push({...m,id:`bearing-${a.id}`,axis:a.axis,position:a.position,start:a.start,end:a.end,bearingWidthIn:width,
-        fullTransverse:eligible,eligibleForPanelBays:eligible,points:[point(a.start),point(a.end)],kind:a.kind,bearingStatus:'unresolved',source:source(a.id)});
+        fullTransverse:eligible,eligibleForPanelBays:eligible,points:[point(a.start),point(a.end)],kind:a.kind,bearingStatus:'unresolved',
+        ...(joined.length?{combinedWithAssemblyIds:joined}:{}),source:source(a.id)});
     } else for(const d of c.roofDomains) {
       const segment=centerSegments(a,d,c);if(!segment)continue;
       const projectedAxis=unit([d.lengthAxis[0],d.lengthAxis[1],0]),along=a.axis==='length'?[1,0,0]:[0,1,0],eligible=Math.abs(dot(projectedAxis,along))<=EPS;
@@ -356,11 +379,14 @@ function surfaceBays(state,c,lines) {
     // The manual states this for roof panels only (support-policy roofOverhang: roof_only); floors keep full-width bearing.
     const reach=w=>roof?[w[0]-wb[0]<=sideReach?wb[0]:w[0],wb[1]-w[1]<=sideReach?wb[1]:w[1]]:w;
     // Collinear beams with a short gap between them (a porch beam meeting an interior beam across the house wall)
-    // act as one line: a panel in the gap overhangs sideways from both ends.
+    // act as one line: a panel in the gap overhangs sideways from both ends. On a floor, supports that meet end to end
+    // on one line (a beam ending where a load-bearing wall carries on) are one line too, with no overhang between them.
+    const lineTol=roof?EPS:SUPPORT_LINE_TOLERANCE_IN+EPS;
     const raw=lines.filter(l=>l.supportedFloor===supportedFloor&&l.eligibleForPanelBays&&(!roof||l.faceId===(d.faceId??d.regionId)))
       .map(l=>({...l,own:extents(l.points,wa),at:dot(l.points[0],pa)})).sort((a,b)=>a.at-b.at||a.own[0]-b.own[0]),merged=[];
     for(const l of raw){const last=merged.at(-1);
-      if(last&&Math.abs(last.at-l.at)<=EPS&&l.own[0]-last.own[1]<=(roof?2*WEAK_AXIS_OVERHANG_IN:0)+EPS)last.own=[Math.min(last.own[0],l.own[0]),Math.max(last.own[1],l.own[1])];
+      if(last&&Math.abs(last.at-l.at)<=lineTol&&l.own[0]-last.own[1]<=(roof?2*WEAK_AXIS_OVERHANG_IN:SUPPORT_LINE_TOLERANCE_IN)+EPS){last.own=[Math.min(last.own[0],l.own[0]),Math.max(last.own[1],l.own[1])];
+        if(!roof&&l.assemblyId!==last.assemblyId)last.assemblyIds=[...new Set([...(last.assemblyIds??[last.assemblyId]),l.assemblyId])].sort(compareText);}
       else merged.push({...l,own:[...l.own]});}
     const relevant=merged.map(l=>({...l,w:reach(l.own)}));
     const
@@ -388,7 +414,7 @@ function surfaceBays(state,c,lines) {
           slopeClearSpanIn:roofClearKnown?slopeClearSpanIn:null,panelClearSpanIn:roofClearKnown?slopeClearSpanIn:null,clearPanelSpanIn:roofClearKnown?slopeClearSpanIn:null,
           panelSurfaceLengthIn,panelCutLengthIn:requiredPanelLengthIn,requiredPanelLengthIn,
           panelStockLengthIn:requiredPanelLengthIn,stockLengthIn:requiredPanelLengthIn,stockLengthMeaning:'required_panel_cut_length_compatibility_alias',
-          bearingIds:[left.id,right.id],endBearings:[left,right].map((b,j)=>({id:b.id,kind:b.kind,assemblyId:b.assemblyId??null,position:b.at,
+          bearingIds:[left.id,right.id],endBearings:[left,right].map((b,j)=>({id:b.id,kind:b.kind,assemblyId:b.assemblyId??null,...(b.assemblyIds?{assemblyIds:[...b.assemblyIds]}:{}),position:b.at,
             facePosition:j?clearEnd:clearStart,bearingWidthIn:b.bearingWidthIn,bearingStatus:b.bearingStatus,structuralStatus:'NOT_EVALUATED'})),
           missingBearing,fullySupported:!missingBearing,unsupportedStrip:roof&&!covered.length,
           // How far this strip reaches sideways past the end of the beams it rests on (weak-axis overhang), if at all.
@@ -411,7 +437,7 @@ function surfaceBays(state,c,lines) {
         const unique=pts.filter((p,i)=>!pts.slice(0,i).some(q=>norm(sub(p,q))<=EPS));if(unique.length<2)return;
         const ordered=unique.sort((a,b)=>dot(a,wa)-dot(b,wa)),points=[ordered[0],ordered.at(-1)];
         const seam={id:`support-end-seam-${line.assemblyId}-${sid}-${wi+1}`,application:roof?'roof':'floor',kind:'bearing_end_seam',
-          assemblyId:line.assemblyId,supportAssemblyId:line.assemblyId,supportedFloor,targetKind:roof?'roof':'floor',storyIndex:ownerStoryIndex,ownerStoryIndex,
+          assemblyId:line.assemblyId,supportAssemblyId:line.assemblyId,...(line.assemblyIds?{assemblyIds:[...line.assemblyIds]}:{}),supportedFloor,targetKind:roof?'roof':'floor',storyIndex:ownerStoryIndex,ownerStoryIndex,
           surfaceId:d.surfaceId??sid,baseDomainId:sid,faceId:roof?d.faceId??sid:null,points,bearingPoints:points.map(p=>p.map((v,i)=>v+d.extrusion[i])),
           length:norm(sub(points[1],points[0])),bayIds:[near.child.regionId,far.child.regionId],bearingId:line.id,jointId:'butt',status:'conceptual',
           operationIds:[],structuralStatus:'NOT_EVALUATED',structuralApproval:false,source:source(line.assemblyId,

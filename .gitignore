@@ -36,6 +36,7 @@ qa/**
 !qa/live-desktop-regressions/REPORT.md
 !qa/live-desktop-regressions/*.mjs
 !qa/live-desktop-regressions/fixtures/*.json
+!qa/live-desktop-regressions/fixtures/beam-walls/*.json
 !qa/live-desktop-regressions/final/results.json
 !qa/live-desktop-regressions/final/source-runtime-hashes.json
 !qa/live-desktop-release/results.json

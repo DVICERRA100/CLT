@@ -2,8 +2,9 @@ import {applyBuilderCommand,builderSignature,validateBuilderProject} from './bui
 import {buildBuilderProject} from './builder-build.mjs';
 import {isBuilderProposalCurrent,validateBuilderAlternative,compareBuilderProjects} from './builder-assist.mjs';
 import * as assistance from './builder-assist.mjs';
-import {pushEnclosureWall} from './footprint.mjs';
+import {pushEnclosureWall,pushFloorOutlineWall} from './footprint.mjs';
 import {refitOwnerBeams} from './builder-beams.mjs';
+import {fitOpenings} from './builder-headers.mjs';
 
 // Build before committing. A rejected command can never advance history or
 // replace the last valid physical model. Display state belongs to the canvas.
@@ -34,11 +35,18 @@ function getState(){return {beamNotes:[...beamNotes],project,built,canUndo:past.
  function advance(){revision++;mergeTarget=null;}
  // The owner's beams adapt to every design edit the way walls do (builder-beams.mjs); what changed is reported in words.
  let beamNotes=[];
- function commit(next,{allowAutomatic=false}={}){
-  beamNotes=[];try{const r=refitOwnerBeams(project,next);next=r.project;beamNotes=r.notes;}catch{}
+ // asSaved: a house opened from a file or a saved alternative is taken exactly as saved; its beams adapt from the next edit.
+ function commit(next,{allowAutomatic=false,asSaved=false}={}){
+  beamNotes=[];if(!asSaved)try{const r=refitOwnerBeams(project,next);next=r.project;beamNotes=r.notes;}catch{}
+  // An opening too wide for any header the wall above it leaves room for is narrowed by the least that works, in the same edit.
+  try{const r=fitOpenings(next);next=r.project;beamNotes.push(...r.notes);}catch{}
   validateBuilderProject(next);
   const beforeSignature=builderSignature(project),signature=builderSignature(next);
-  if(signature===beforeSignature){advance();return getState();}
+  if(signature===beforeSignature){
+   // A look is display only (builder-look.mjs): nothing to rebuild, but changing it is its own Undo step.
+   if(JSON.stringify(next.look??null)===JSON.stringify(project.look??null)){advance();return getState();}
+   past.push(project);if(past.length>80)past.shift();future.length=0;project=structuredClone(next);advance();return getState();
+  }
   const nextBuilt=buildBuilderProject(next,catalog,joints);
   const eligible=allowAutomatic&&geometryKey(next)!==geometryKey(project);
   past.push(project);if(past.length>80)past.shift();future.length=0;
@@ -46,9 +54,9 @@ function getState(){return {beamNotes:[...beamNotes],project,built,canUndo:past.
   if(eligible)mergeTarget={token:{id:`${sessionId}-edit-${++transactionSequence}`,revision,signature,beforeSignature},historyDepth:past.length};
   return getState();
  }
- function replace(next,{allowAutomatic=false}={}){return commit(next,{allowAutomatic});}
+ function replace(next,{allowAutomatic=false,asSaved=false}={}){return commit(next,{allowAutomatic,asSaved});}
  function command(c){return commit(applyBuilderCommand(project,c.type==='moveExterior'?
-  {type:'setShell',shell:pushEnclosureWall(project.shell,c.id,c.offsetIn)}:c),{allowAutomatic:true});}
+  {type:'setShell',shell:c.level>1?pushFloorOutlineWall(project.shell,c.level,c.id,c.offsetIn):pushEnclosureWall(project.shell,c.id,c.offsetIn)}:c),{allowAutomatic:true});}
  function travel(from,to){if(!from.length){advance();return getState();}const next=from.at(-1),nextBuilt=buildBuilderProject(next,catalog,joints);from.pop();to.push(project);project=next;built=nextBuilt;advance();return getState();}
  function applyProposal(proposal){
   if(!isBuilderProposalCurrent(project,proposal))throw Error('The house changed after this comparison. Review a fresh alternative.');

@@ -6,6 +6,7 @@ import {createBuilderProject,applyBuilderCommand as apply,validateBuilderProject
 import {cloneState,defaults,saveState} from './model.mjs';
 import {pushEnclosureWall,addFootprintStep,footprintPreset} from './footprint.mjs';
 import {starterProject} from './builder-starters.mjs';
+import {openWithBeam} from './builder-wall-beams.mjs';
 
 // Rooms are the spaces walls enclose; drawing a room draws its walls and names the space inside.
 const room=(p,a=[24,24],b=[120,120],level=1,name=`Room ${a}-${b}`)=>apply(p,{type:'addRoom',level,a,b,name});
@@ -33,8 +34,10 @@ test('full and partial adjacency planarize once; membership and construction ret
 });
 test('all construction switches retain endpoints, identity, room membership and independent bearing',()=>{
   let p=adjacent(),w=shared(p),stable={id:w.id,a:w.a,b:w.b,roomIds:w.roomIds};
-  for(const construction of ['clt','beam_posts','beam_clt','mixed','framed']){p=set(p,w,{construction});w=floor(p).walls.find(x=>x.id===w.id);assert.deepEqual({id:w.id,a:w.a,b:w.b,roomIds:w.roomIds},stable);assert.equal(w.bearing,'nonbearing');}
+  for(const construction of ['clt','framed']){p=set(p,w,{construction});w=floor(p).walls.find(x=>x.id===w.id);assert.deepEqual({id:w.id,a:w.a,b:w.b,roomIds:w.roomIds},stable);assert.equal(w.bearing,'nonbearing');}
   p=set(p,w,{bearing:'candidate'});assert.equal(shared(p).construction,'framed');
+  // A beam is never a wall construction (it is a beam assembly; builder-wall-beams.mjs), nor are walls built in pieces.
+  for(const construction of ['beam_posts','beam_clt','mixed'])unchangedOnThrow(p,{type:'setWall',level:1,id:w.id,patch:{construction}},/unsupported/);
 });
 test('shared boundary move updates both enclosed polygons and keeps adjoining assembly choices',()=>{
   let p=adjacent();for(const w of interior(p))p=set(p,w,{construction:'clt'});const w=shared(p),ids=interior(p).map(w=>w.id).sort();
@@ -49,9 +52,9 @@ test('endpoint stretch propagates connected perpendicular boundary without diago
   p=apply(p,{type:'stretchWall',level:1,id,end:'b',point:[144,24]});w=floor(p).walls.find(w=>w.id===id);assert.deepEqual(w.b,[144,24]);assert.equal(polygonAreaFt2(named(p,'Room 24,24-120,120').polygon),80);assert.doesNotThrow(()=>validateBuilderProject(p));
   unchangedOnThrow(p,{type:'stretchWall',level:1,id,end:'b',point:[145,25]},/along/);
 });
-test('split preserves first identity and records lineage; mixed intervals remap by actual position',()=>{
-  let p=wall(createBuilderProject()),w=interior(p)[0];p=set(p,w,{construction:'mixed',segments:[{t0:0,t1:.25,construction:'clt'},{t0:.25,t1:1,construction:'beam_posts'}]});
-  p=apply(p,{type:'splitWall',level:1,id:w.id,t:.5});const [first,second]=interior(p);assert.equal(first.id,w.id);assert.deepEqual(first.b,[72,24]);assert.deepEqual(second.lineage,{parentId:w.id,t0:.5,t1:1});assert.deepEqual(first.segments,[{t0:0,t1:.5,construction:'clt'},{t0:.5,t1:1,construction:'beam_posts'}]);assert.deepEqual(second.segments,[{t0:0,t1:1,construction:'beam_posts'}]);
+test('split preserves first identity, construction and records lineage',()=>{
+  let p=wall(createBuilderProject()),w=interior(p)[0];p=set(p,w,{construction:'clt'});
+  p=apply(p,{type:'splitWall',level:1,id:w.id,t:.5});const [first,second]=interior(p);assert.equal(first.id,w.id);assert.deepEqual(first.b,[72,24]);assert.deepEqual(second.lineage,{parentId:w.id,t0:.5,t1:1});assert.deepEqual([first.construction,second.construction],['clt','clt']);assert.deepEqual([first.segments,second.segments],[[],[]]);
   p=room(p,[24,24],[120,120]);assert.equal(interior(p).filter(x=>x.a[1]===24&&x.b[1]===24).length,2);
 });
 test('split room segment can move into a step and split point can stretch along its line',()=>{
@@ -71,20 +74,20 @@ test('room minima, overlapping rooms, diagonals and invalid mixed geometry rejec
   let p=adjacent(),r=named(p,'Room 24,24-120,120'),w=shared(p);p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{minAreaFt2:64}});
   unchangedOnThrow(p,{type:'moveWall',level:1,id:w.id,delta:[-1,0]},/minimum/i);
   // A room drawn inside another splits it: the closet takes its share.
-  const closet=room(apply(p,{type:'setRoom',level:1,id:r.id,patch:{minAreaFt2:0}}),[24,24],[60,60],1,'Closet');assert.equal(polygonAreaFt2(named(closet,'Closet').polygon),9);assert.equal(polygonAreaFt2(named(closet,'Room 24,24-120,120').polygon),55);unchangedOnThrow(p,{type:'addWall',level:1,a:[12,12],b:[20,21]},/diagonal/);unchangedOnThrow(p,{type:'setWall',level:1,id:w.id,patch:{construction:'mixed',segments:[{t0:0,t1:.4,construction:'clt'}]}},/whole/);
+  const closet=room(apply(p,{type:'setRoom',level:1,id:r.id,patch:{minAreaFt2:0}}),[24,24],[60,60],1,'Closet');assert.equal(polygonAreaFt2(named(closet,'Closet').polygon),9);assert.equal(polygonAreaFt2(named(closet,'Room 24,24-120,120').polygon),55);unchangedOnThrow(p,{type:'addWall',level:1,a:[12,12],b:[20,21]},/diagonal/);unchangedOnThrow(p,{type:'setWall',level:1,id:w.id,patch:{construction:'mixed',segments:[{t0:0,t1:.4,construction:'clt'}]}},/unsupported/);
 });
 test('keep-open tests full wall thickness and column extent, not just centerlines',()=>{
   let p=apply(createBuilderProject(),{type:'addZone',level:1,a:[60,60],b:[120,120]});unchangedOnThrow(p,{type:'addWall',level:1,a:[59,48],b:[59,132]},/keep-open/);unchangedOnThrow(p,{type:'addColumn',level:1,point:[58,90]},/keep-open/);p=apply(p,{type:'addColumn',level:1,point:[48,90]});const c=floor(p).columns[0];unchangedOnThrow(p,{type:'setColumn',level:1,id:c.id,patch:{width:30}},/keep-open/);
 });
-test('beam can cross explicit sufficient headroom while posts, piers and low beams still block',()=>{
-  let p=apply(createBuilderProject(),{type:'addZone',level:1,a:[72,72],b:[120,120]}),z=floor(p).zones[0];p=apply(p,{type:'setZone',level:1,id:z.id,patch:{locked:false}});p=apply(p,{type:'setZone',level:1,id:z.id,patch:{minHeadroomIn:90}});
-  // Create a beam outside the zone, switch construction, then move it across.
-  p=wall(p,[24,48],[168,48]);let w=interior(p)[0];p=set(p,w,{construction:'beam_posts'});p=apply(p,{type:'moveWall',level:1,id:w.id,delta:[0,48]});assert.equal(floor(p).walls.find(x=>x.id===w.id).a[1],96);
-  unchangedOnThrow(p,{type:'setZone',level:1,id:z.id,patch:{minHeadroomIn:97}},/keep-open/);unchangedOnThrow(p,{type:'moveWall',level:1,id:w.id,delta:[48,0]},/keep-open/);unchangedOnThrow(p,{type:'setWall',level:1,id:w.id,patch:{construction:'framed'}},/keep-open/);
+test('beam can cross explicit sufficient headroom while posts and low beams still block',()=>{
+  // An open edge with a beam above it across an open area: the 12-inch beam leaves 96 inches under it, its posts stand outside.
+  let p=wall(createBuilderProject({...cloneState(defaults),storyHeights:[108,108]}),[24,96],[168,96]);const w=interior(p)[0];p=openWithBeam(p,1,[w.id]);const beam=p.shell.supportLayout.assemblies[0];assert.equal(beam.id,'wallbeam-'+w.id);
+  p=apply(p,{type:'addZone',level:1,a:[72,72],b:[120,120]});const z=floor(p).zones[0];p=apply(p,{type:'setZone',level:1,id:z.id,patch:{locked:false}});p=apply(p,{type:'setZone',level:1,id:z.id,patch:{minHeadroomIn:90}});validateBuilderProject(p);
+  unchangedOnThrow(p,{type:'setZone',level:1,id:z.id,patch:{minHeadroomIn:97}},/keep-open/i);unchangedOnThrow(p,{type:'moveSupport',level:1,id:beam.id,delta:[48,0]},/keep-open/i);unchangedOnThrow(p,{type:'setOpenBoundary',level:1,id:w.id,open:false},/keep-open/i);
 });
 test('exterior resize keeps identity and construction and synchronizes attached room polygons',()=>{
-  let p=room(createBuilderProject(),[240,24],[360,120]),w=floor(p).walls.find(w=>w.source==='exterior'&&w.roomIds.length);p=set(p,w,{construction:'beam_clt'});const before=floor(p).walls.filter(w=>w.exteriorId==='exterior-wall-2').map(w=>w.id);
-  p=apply(p,{type:'setShell',shell:{...cloneState(p.shell),length:384}});assert.deepEqual(floor(p).walls.filter(w=>w.exteriorId==='exterior-wall-2').map(w=>w.id),before);assert.equal(floor(p).walls.find(x=>x.id===w.id).construction,'beam_clt');assert.equal(polygonAreaFt2(named(p,'Room 240,24-360,120').polygon),96);
+  let p=room(createBuilderProject(),[240,24],[360,120]),w=floor(p).walls.find(w=>w.source==='exterior'&&w.roomIds.length);p=set(p,w,{construction:'framed'});const before=floor(p).walls.filter(w=>w.exteriorId==='exterior-wall-2').map(w=>w.id);
+  p=apply(p,{type:'setShell',shell:{...cloneState(p.shell),length:384}});assert.deepEqual(floor(p).walls.filter(w=>w.exteriorId==='exterior-wall-2').map(w=>w.id),before);assert.equal(floor(p).walls.find(x=>x.id===w.id).construction,'framed');assert.equal(polygonAreaFt2(named(p,'Room 240,24-360,120').polygon),96);
 });
 test('shell changes respect footprint lock, locked attached room, minimum area and zones',()=>{
   let p=room(createBuilderProject(),[240,24],[360,120]),r=named(p,'Room 240,24-360,120');p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{minAreaFt2:80}});unchangedOnThrow(p,{type:'setShell',shell:{...cloneState(p.shell),length:348}},/minimum/);p=apply(p,{type:'setRoom',level:1,id:r.id,patch:{locked:true}});unchangedOnThrow(p,{type:'setShell',shell:{...cloneState(p.shell),length:384}},/locked/i);

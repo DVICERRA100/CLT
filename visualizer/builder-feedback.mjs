@@ -18,6 +18,7 @@ const plainRules=[
  [/The footprint is locked/,()=>'The footprint is locked in Construction details. Unlock it to change the outline.'],
  [/Occupied footprint is .* below the .* minimum/,()=>'That’s smaller than the minimum footprint set in Construction details.'],
  [/Overall dimensions must be 48–1200 inches/,()=>'Keep each side between 4 ft and 100 ft.'],
+ [/Support members .* overlap in positive volume/,()=>'Beams can’t cross. End it beside the other beam, or move one of them.'],
 ];
 export function conciseBuilderFeedback(message,project=null){
  const text=String(message??''),conflict=/^Column \S+ conflicts with (retained legacy )?keep-open zone (.+)$/.exec(text);

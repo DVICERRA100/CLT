@@ -1,0 +1,19 @@
+/* Look step: picture tiles (a sample of the surface in its current colour) and round colour swatches. */
+.look-tiles .tile{min-height:76px;padding:8px 6px 7px;gap:6px}
+.look-pic{display:block;width:100%;height:34px;border-radius:6px;border:1px solid #0000002e;background-color:var(--tint,#d9bf88);background-size:auto;position:relative;overflow:hidden}
+/* Each sample draws the pattern in grey over the colour, the way the 3D house tints its pattern. */
+.look-pic[data-pic=wood]{background-image:repeating-linear-gradient(0deg,#0000 0 7px,#00000052 7px 8px),linear-gradient(180deg,#ffffff24,#0000000f 50%,#ffffff14)}
+.look-pic[data-pic=smooth]{background-image:linear-gradient(180deg,#ffffff26,#0000001a)}
+.look-pic[data-pic=batten]{background-image:repeating-linear-gradient(90deg,#0000 0 9px,#00000047 9px 10px,#ffffff52 10px 14px,#00000047 14px 15px,#0000 15px 24px)}
+.look-pic[data-pic=stucco]{background-image:radial-gradient(#00000026 1px,#0000 1.5px),radial-gradient(#ffffff40 1px,#0000 1.5px),radial-gradient(#00000014 1px,#0000 1.5px);background-size:5px 5px,7px 7px,3px 4px;background-position:0 0,2px 3px,1px 1px}
+.look-pic[data-pic=metal]{background-image:repeating-linear-gradient(90deg,#ffffff4d 0 2px,#00000059 2px 3px,#0000 3px 14px)}
+.look-pic[data-pic=shingle]{background-image:repeating-linear-gradient(0deg,#00000040 0 1px,#0000 1px 8px),repeating-linear-gradient(90deg,#0000 0 11px,#0000002e 11px 12px),linear-gradient(180deg,#ffffff1f,#00000026)}
+.look-pic[data-pic=shake]{background-image:repeating-linear-gradient(0deg,#00000052 0 1px,#0000 1px 9px),repeating-linear-gradient(90deg,#0000 0 6px,#0000003d 6px 7px,#0000 7px 15px,#ffffff1f 15px 17px),linear-gradient(180deg,#ffffff14,#0000002e)}
+.look-label{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.look-label span{font-weight:500;color:var(--ink)}
+.look-aside{font-weight:500;color:var(--muted);font-size:var(--t-small);margin-left:4px}
+.swatches{display:flex;flex-wrap:wrap;gap:9px;margin:2px 0 4px}
+.swatches .swatch,.swatches .swatch[aria-pressed=true]{width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;background:var(--sw);border:1px solid #00000040;box-shadow:inset 0 0 0 1px #ffffff55}
+.swatches .swatch:hover{transform:scale(1.12);border-color:#00000080}
+.swatches .swatch[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--green)}
+.swatch:focus-visible{outline:2px solid var(--green);outline-offset:3px}

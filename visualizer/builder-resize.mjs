@@ -8,7 +8,8 @@
 // and nothing is left outside the shell. The app's own supports are dropped
 // and re-solved by builder-autobuild. Only explicit locks can refuse a resize.
 import {validateBuilderProject,attachOpenings,reshapeBuilderProject,refitStairs} from './builder-model.mjs';
-import {footprintPreset,effectiveEnclosure} from './footprint.mjs';
+import {footprintPreset,effectiveEnclosure,shellAtLevel} from './footprint.mjs';
+import {outlineSetbacks,withOutlineSetbacks} from './porch-outlines.mjs';
 
 const EPS=1e-6;
 const clone=value=>structuredClone(value);
@@ -110,6 +111,8 @@ export function resizeHouse(project,{length=project.shell.length,width=project.s
  const next=clone(project),ns=next.shell;
  ns.length=length;ns.width=width;
  if(ns.footprint)ns.footprint.vertices=s.footprint.vertices.map(map);
+ // Floors with their own outline follow the house the same way.
+ for(const [i,f] of (ns.floorOutlines??[]).entries())f.vertices=s.floorOutlines[i].vertices.map(map);
  const v=1-u,mv=v===0?mx:my;
  for(const end of ['front','back'])if(ns.recess[end]?.segment){const seg=s.recess[end].segment,a=mv(seg.start),b=mv(seg.start+seg.width);ns.recess[end].segment={start:a,width:b-a};}
  const retained=s.supportLayout.assemblies.filter(a=>!a.id.startsWith(AUTO_SUPPORT_PREFIX));
@@ -152,26 +155,32 @@ import {enclosureEdges as enclosureEdgesOf} from './footprint.mjs';
 export function changeShell(project,shell){
  const s=project.shell,next=clone(shell);
  next.supportLayout.assemblies=next.supportLayout.assemblies.filter(a=>!a.id.startsWith(AUTO_SUPPORT_PREFIX));
- let mapPoint=p=>p;
- if(s.ridge===next.ridge&&Math.abs(s.length-next.length)<EPS&&Math.abs(s.width-next.width)<EPS){
+ // Per floor: each floor's own porch ends (a setback that starts on a higher floor leaves the floors below it whole).
+ const mapFor=level=>{
+  if(!(s.ridge===next.ridge&&Math.abs(s.length-next.length)<EPS&&Math.abs(s.width-next.width)<EPS))return p=>p;
+  const was=shellAtLevel(s,level),now=shellAtLevel(next,level);
   // The occupied interior along the ridge runs between the full-width porch facades.
   const u=next.ridge==='length'?0:1,U=u===0?next.length:next.width;
   const range=st=>[st.recess.front&&!st.recess.front.segment?st.recess.front.depth:0,U-(st.recess.back&&!st.recess.back.segment?st.recess.back.depth:0)];
-  const [a0,b0]=range(s);let [a1,b1]=range(next);
+  const [a0,b0]=range(was);let [a1,b1]=range(now);
   // A full-width porch made part-width keeps the rooms where they are: the half the house gets back is new space beside
   // them (reshapeBuilderProject gives it to one room), rather than every room stretching out and being cut around the
   // porch that is left.
-  if(s.recess.front&&!s.recess.front.segment&&next.recess.front?.segment)a1=a0;
-  if(s.recess.back&&!s.recess.back.segment&&next.recess.back?.segment)b1=b0;
-  if(Math.abs(a0-a1)>EPS||Math.abs(b0-b1)>EPS){
-   if(b1-a1<24)throw Error('The porches leave no room inside the house. Make them shallower.');
-   const locked=project.architecture.floors.flatMap(f=>f.rooms.filter(r=>r.locked));
-   const inner=axisMap(b0-a0,b1-a1,locked.map(r=>extent(r.polygon,u).map(x=>x-a0)),{label:'house'});
-   const m=x=>x<=a0?a1+(x-a0):x>=b0?b1+(x-b0):a1+inner(x-a0);
-   mapPoint=p=>{const q=[...p];q[u]=m(p[u]);return q;};
-  }
- }
- return reshapeBuilderProject(project,next,{mapPoint});
+  if(was.recess.front&&!was.recess.front.segment&&now.recess.front?.segment)a1=a0;
+  if(was.recess.back&&!was.recess.back.segment&&now.recess.back?.segment)b1=b0;
+  // A floor that gets its porch back (the setback now starts above it) keeps its rooms too; the room at that end grows
+  // into the new space.
+  if(was.recess.front&&!now.recess.front&&next.recess.front)a1=a0;
+  if(was.recess.back&&!now.recess.back&&next.recess.back)b1=b0;
+  if(Math.abs(a0-a1)<=EPS&&Math.abs(b0-b1)<=EPS)return p=>p;
+  if(b1-a1<24)throw Error('The porches leave no room inside the house. Make them shallower.');
+  const locked=project.architecture.floors.filter(f=>f.level===level).flatMap(f=>f.rooms.filter(r=>r.locked));
+  const inner=axisMap(b0-a0,b1-a1,locked.map(r=>extent(r.polygon,u).map(x=>x-a0)),{label:'house'});
+  const m=x=>x<=a0?a1+(x-a0):x>=b0?b1+(x-b0):a1+inner(x-a0);
+  return p=>{const q=[...p];q[u]=m(p[u]);return q;};
+ };
+ const maps=new Map(project.architecture.floors.map(f=>[f.level,mapFor(f.level)]));
+ return reshapeBuilderProject(project,next,{mapPointAt:level=>maps.get(level)??(p=>p)});
 }
 /** The project after a porch or other shell change, rooms refitted. */
 export function refitForShell(project,shell){return changeShell(project,shell).project;}
@@ -203,15 +212,22 @@ const enclosedArea=shell=>{try{return polyArea(effectiveEnclosure(shell));}catch
  */
 export function fitShape(project,kind){
  const base=clone(project.shell);base.supportLayout.assemblies=base.supportLayout.assemblies.filter(a=>!a.id.startsWith(AUTO_SUPPORT_PREFIX));
- const preset=footprintPreset(base,kind),candidates=kind==='rectangle'?[preset]:shapeVariants(kind,base.length,base.width).map(v=>({...clone(preset),footprint:{...preset.footprint,vertices:v}}));
+ // A box is the plain rectangular plan (no drawn outline), so going back to it after an L or step restores the house
+ // exactly as it was built before: porch side walls, gable ends and panel layout included.
+ const preset=footprintPreset(base,kind),candidates=kind==='rectangle'?[{...preset,footprint:null}]:shapeVariants(kind,base.length,base.width).map(v=>({...clone(preset),footprint:{...preset.footprint,vertices:v}}));
+ // A balcony open to the sky (floor outlines written by the Porch step) is kept on the new shape.
+ const sky=outlineSetbacks(base),keep=!sky.custom&&(sky.front||sky.back)?{front:sky.front,back:sky.back}:null;
+ const withSky=shell=>{if(!keep)return shell;try{return withOutlineSetbacks(shell,keep);}catch{return shell;}};
  const before=enclosedArea({...base,footprint:null});
  const slight=shell=>{if(kind==='rectangle'||before===null)return false;const after=enclosedArea(shell),cut=base.length*base.width-polyArea(shell.footprint.vertices);return after===null||before-after<.6*cut;};
  let best=null,lastError=null;
- // Costs in order: a removed room, a room left with under half its area, a cut-out that misses the house, a smaller
- // cut-out (shapeVariants lists four corners per size, biggest first), then trimmed room area in square inches.
+ // Costs in order: a removed room, a room left with under half its area, a cut-out that misses the house, a door or
+ // garage door with no wall left, a smaller cut-out (shapeVariants lists four corners per size, biggest first), a lost
+ // window, then trimmed room area in square inches.
  for(const [i,shell] of candidates.entries()){
-  let r;try{r=changeShell(project,shell);}catch(e){lastError=e;continue;}
-  const cost=r.removed.length*1e12+crippled(project,r.project)*1e11+(slight(shell)?1e10:0)+Math.floor(i/4)*1e8+trimCost(project,r.project);
+  let r;try{r=changeShell(project,withSky(shell));}catch(e){lastError=e;continue;}
+  const lost=r.lostOpenings??{door:0,window:0,garage_door:0};
+  const cost=r.removed.length*1e12+crippled(project,r.project)*1e11+(slight(shell)?1e10:0)+(lost.door+lost.garage_door)*5e8+Math.floor(i/4)*1e8+lost.window*1e7+trimCost(project,r.project);
   if(!best||cost<best.cost)best={...r,cost};
   if(cost<1e-6)break;
  }

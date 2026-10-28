@@ -3,6 +3,7 @@
 import {createBuilderProject,applyBuilderCommand,addMissingStairs} from './builder-model.mjs';
 import {defaults} from './model.mjs';
 import {footprintPreset} from './footprint.mjs';
+import {starterLook} from './builder-look.mjs';
 
 const shellWith=patch=>({...structuredClone(defaults),...patch});
 const porch=(depth=72)=>({front:{depth,segment:null,balconyFloor:null,accessRequired:true},back:null});
@@ -46,4 +47,4 @@ export const starters=[
   svg:sketch(`<path d="M44 86V52h76v34z" ${g}/>`,`<path d="M36 54 82 26l46 28z" ${r}/>`),
   project:()=>createBuilderProject()},
 ];
-export function starterProject(id){const s=starters.find(x=>x.id===id);if(!s)throw Error('Choose one of the starter houses.');return s.project();}
+export function starterProject(id){const s=starters.find(x=>x.id===id);if(!s)throw Error('Choose one of the starter houses.');const p=s.project(),look=starterLook(id);return look?{...p,look}:p;}

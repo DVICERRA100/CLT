@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {applyBuilderCommand} from './builder-model.mjs';
 import {starterProject} from './builder-starters.mjs';
 import {autoBuild,loadsFor} from './builder-autobuild.mjs';
-import {beamOptions,sizeForPosts,freshSupportId,wallsUnderBeam,beamWallPlan,drawnBeam,sizedDrawnBeam,supportCarries,postsClearOfStairs} from './builder-beams.mjs';
+import {beamOptions,sizeForPosts,freshSupportId,wallsUnderBeam,beamWallPlan,drawnBeam,drawnBeamWords,sizedDrawnBeam,supportCarries,postsClearOfStairs} from './builder-beams.mjs';
 import {stairGeometry} from './builder-stairs.mjs';
 import {buildBuilderProject} from './builder-build.mjs';
 import {connectorDisplayParts} from './builder-canvas.mjs';
@@ -160,11 +160,18 @@ test('a beam drawn by the owner stops at the outside walls, gets posts only wher
   const q=applyBuilderCommand(p,across.command),a=q.shell.supportLayout.assemblies.find(x=>x.id===across.id);
   assert.match(a.id,/^support-\d+$/);assert.equal(a.supportedFloor,2);assert.equal(a.axis,'width');
   assert.ok(a.start>0&&a.end<288,'it stops at the inside faces');
-  const free=sizedDrawnBeam(p,1,[100,60],[200,60]);assert.ok(free.posts>=2,'both ends in mid-room get posts');
-  assert.match(drawnBeam(p,1,[100,60],[110,60]).reason,/longer/);
+  // A short stroke across the panels in mid-room runs wall to wall, so it holds the floor up at once.
+  const mid=sizedDrawnBeam(p,1,[150,100],[150,180]);assert.equal(mid.drawn.reached,true);
+  const m=applyBuilderCommand(p,mid.command).shell.supportLayout.assemblies.find(x=>x.id===mid.id);assert.ok(m.start<5&&m.end>280,'wall to wall');
+  // A line that runs into the stairwell stops a foot short of it, gets a post there, and says why it holds nothing.
+  const free=sizedDrawnBeam(p,1,[100,150],[200,150]),st=stairGeometry(p.shell,1,p.architecture.floors[0].stairs[0]).opening;
+  assert.equal(free.drawn.stairStop,true);assert.ok(free.drawn.assembly.end<=st.x0-12+1e-6,'clear of the stairwell edge');assert.ok(free.posts>=1,'a post where it ends in mid-room');
+  assert.match(drawnBeamWords(p,free.drawn).text,/stairwell/);
+  assert.match(drawnBeam(p,1,[240,120],[250,120]).reason,/Drag along/);
+  assert.match(drawnBeam(p,1,[230,140],[250,140]).reason,/stairwell/);
   // Crossing the app's own beam replaces it; crossing one of the owner's is refused in words.
-  const swap=sizedDrawnBeam(p,1,[100,150],[400,150]);assert.ok(swap.replaced.length>=1);
-  assert.match(sizedDrawnBeam(q,1,[100,150],[400,150]).reason,/can’t cross or overlap/);
+  const swap=sizedDrawnBeam(p,1,[100,272],[400,272]);assert.ok(swap.replaced.length>=1);
+  assert.match(sizedDrawnBeam(q,1,[100,272],[400,272]).reason,/can’t cross or overlap/);
   // The solver keeps it and plans around it.
   const solved=solveAgain(q);assert.ok(solved.shell.supportLayout.assemblies.some(x=>x.id===across.id));
 });
@@ -188,11 +195,30 @@ test('a wall the owner says holds up the floor counts at once, and planning alwa
 });
 
 test('a beam that stops short or runs with the panels says it carries nothing, and why',()=>{
-  const p=familyWith('length'),short=sizedDrawnBeam(p,1,[150,40],[150,150]),q=applyBuilderCommand(p,short.command),a=q.shell.supportLayout.assemblies.find(x=>x.id===short.id);
+  // A beam shortened by hand no longer reaches across.
+  const p=familyWith('length'),id=freshSupportId(p);
+  const q=applyBuilderCommand(p,{type:'addSupport',level:1,assembly:{id,supportedFloor:2,axis:'width',position:150,start:40,end:150,kind:'beam_columns',beam:{material:'glulam',width:5.125,depth:12},
+    columns:[{id:id+'-1',at:43,material:'glulam',width:6,depth:6},{id:id+'-2',at:147,material:'glulam',width:6,depth:6}]}}),a=q.shell.supportLayout.assemblies.find(x=>x.id===id);
   const c=supportCarries(q,buildBuilderProject(q,catalog,joints),{assembly:a});
   assert.equal(c.carries,false);assert.match(c.why,/doesn’t reach across/);assert.ok(c.reach[0]<5&&c.reach[1]>280,'it can reach wall to wall');
-  const along=sizedDrawnBeam(p,1,[100,150],[200,150]),r=applyBuilderCommand(p,along.command);
+  const along=sizedDrawnBeam(p,1,[100,272],[200,272]),r=applyBuilderCommand(p,along.command);
   assert.match(supportCarries(r,buildBuilderProject(r,catalog,joints),{assembly:r.shell.supportLayout.assemblies.find(x=>x.id===along.id)}).why,/same way/);
+  assert.equal(drawnBeamWords(p,along.drawn).turns,true);assert.match(drawnBeamWords(p,along.drawn,{waiting:true}).text,/^Plan supports turns the floor panels/);
+});
+
+test('planning turns the floor panels to rest on a beam the owner drew along them',()=>{
+  const st=autoBuild(starterProject('family'),catalog,joints,spans).project;assert.equal(st.shell.floorAxis,'length');
+  const along=sizedDrawnBeam(st,1,[100,272],[200,272]),r=applyBuilderCommand(st,along.command),solved=autoBuild(r,catalog,joints,spans);
+  assert.equal(solved.buildable,true);assert.equal(solved.project.shell.floorAxis,'width','the panels turned');
+  const own=solved.project.shell.supportLayout.assemblies.find(x=>x.id===along.id);assert.ok(own,'the owner’s beam is kept');
+  assert.equal(supportCarries(solved.project,solved.built,{assembly:own}).carries,true,'and the floor rests on it');
+});
+
+test('the stairwell beam is placed around the owner’s beams instead of failing',()=>{
+  const st=autoBuild(starterProject('family'),catalog,joints,spans).project;
+  for(const stroke of [[[100,150],[200,150]],[[100,250],[200,250]]]){const d=sizedDrawnBeam(st,1,...stroke);assert.deepEqual(d.replaced,[],'nothing of the app’s is removed');
+    const solved=autoBuild(applyBuilderCommand(st,d.command),catalog,joints,spans);assert.equal(solved.buildable,true,JSON.stringify(stroke));
+    assert.ok(solved.project.shell.supportLayout.assemblies.some(a=>a.id.startsWith('auto-stair-')),'the stairwell edge still has its beam');}
 });
 
 test('posts move off a stair to its nearer side',()=>{

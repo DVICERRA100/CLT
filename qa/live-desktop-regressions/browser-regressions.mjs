@@ -148,7 +148,7 @@ try{
   await page.fill('#objectMenu [data-rename]','Studio');await page.keyboard.press('Tab');await page.waitForFunction(id=>window.liveQA.snapshot().state.project.architecture.floors[0].rooms.find(r=>r.id===id)?.name==='Studio',room.id);
   const wall=(await project(page)).architecture.floors[0].walls.find(w=>w.source!=='exterior'&&w.roomIds.includes(room.id));await pickObject(page,wall.id);
   await revisionAfter(page,()=>page.locator('#objectMenu [data-construction="clt"]').click());let w=(await project(page)).architecture.floors[0].walls.find(x=>x.id===wall.id);assert.equal(w.construction,'clt');assert.equal(w.locked,true);
-  await revisionAfter(page,()=>page.locator('#objectMenu [data-construction="beam_posts"]').click());w=(await project(page)).architecture.floors[0].walls.find(x=>x.id===wall.id);assert.equal(w.construction,'beam_posts','A set wall can be changed again');
+  await revisionAfter(page,()=>page.locator('#objectMenu [data-construction="framed"]').click());w=(await project(page)).architecture.floors[0].walls.find(x=>x.id===wall.id);assert.equal(w.construction,'framed','A set wall can be changed again');
   await revisionAfter(page,()=>page.locator('#objectMenu [data-action="release-wall"]').click());w=(await project(page)).architecture.floors[0].walls.find(x=>x.id===wall.id);assert.equal(w.locked,false);assert.equal(await page.locator('#errorBanner').isVisible(),false);
   await page.locator('#objectMenu [data-action="more-details"]').click();assert.equal(await page.locator('#selectionCard').isVisible(),true);
   await page.keyboard.press('Escape');await flush(page);await page.locator('#builderCanvas').focus();await page.keyboard.press('Escape');
